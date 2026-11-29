@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { parseArgs } from 'node:util';
 import { openReferenceIndex } from '../references.mjs';
+import { readBrowseProjection } from './reference-catalog.mjs';
 
 const { values } = parseArgs({ options: { port: { type: 'string' } } });
 const explicit = values.port ?? process.env.PORT;
@@ -14,9 +15,10 @@ const port = explicit ?? '4178';
 if (!/^(0|[1-9][0-9]{0,4})$/.test(port) || Number(port) > 65535) throw Error('Expected a port from 0 to 65535');
 const revisionHeaders = previewRevisionHeaders(fileURLToPath(new URL('..', import.meta.url)));
 const read = name => readFile(new URL('../references/' + name, import.meta.url), 'utf8');
-const index = await read('index.json');
-const pin = await read('pin.json');
-const entries = (await openReferenceIndex(index, JSON.parse(pin))).list();
+const [index, pin, browse] = await Promise.all(['index.json', 'pin.json', 'browse.json'].map(read));
+const referencePin = JSON.parse(pin);
+const entries = (await openReferenceIndex(index, referencePin)).list();
+readBrowseProjection(browse, referencePin);
 // The package validator restricts IDs, owners, revisions and paths to URL-safe characters.
 const rows = entries.map(({ id, owner, revision, path }) =>
   '<li><a href="https://github.com/huijoohwee/' + owner + '/blob/' + revision + '/' + path + '">' + id + '</a> · ' + owner + '</li>');
@@ -35,6 +37,7 @@ const html = `<!doctype html>
 <h1>Gateway references</h1>
 <nav aria-label="Reference resources">
 <a href="/references/index.json">Reference index</a>
+<a href="/references/browse.json">Catalog data</a>
 <a href="/references/pin.json">Index pin</a>
 <a href="http://127.0.0.1:4180/">Design token catalog</a>
 </nav>
@@ -42,10 +45,28 @@ const html = `<!doctype html>
   ${SELECTION_TARGET_ATTRIBUTE}="gateway-reference-browser">
 <h2 id="reference-heading">Browse references</h2>
 <div id="reference-interactive" hidden>
+<div id="reference-filters">
+<label>Category
+<select id="reference-category">
+<option value="all">All entries</option>
+<option value="schema">Schemas</option>
+<option value="route-dictionary">Dictionaries</option>
+<option value="parameter">Parameters</option>
+<option value="skill">Skills</option>
+<option value="command">/ Commands</option>
+<option value="binding">@ Bindings</option>
+<option value="semantic"># Tags</option>
+</select>
+</label>
+<label>Search references
+<input id="reference-search" type="search" maxlength="128" placeholder="Name, token, or description">
+</label>
+</div>
 <section id="reference-toolbar" aria-label="Reference view controls"
   ${SELECTION_TARGET_ATTRIBUTE}="gateway-reference-views"></section>
 <p id="reference-selection"><span aria-live="polite">Select a reference to see its pinned source.</span>
 <a hidden>Open pinned source</a></p>
+<details id="reference-details" hidden><summary>Owner declaration</summary><pre></pre></details>
 <section id="reference-view" aria-label="Reference data viewport" tabindex="0"
   ${SELECTION_TARGET_ATTRIBUTE}="gateway-reference-data"></section>
 </div>
@@ -62,8 +83,12 @@ const assets = [
   ['/shared/base.js', 'text/javascript', new URL('./browser-data-view.js', baseCss)],
   ['/shared/annotation-targets.js', 'text/javascript', new URL(import.meta.resolve('agentic-design-system/annotation-targets'))],
 ];
-const routes = new Map([['/', ['text/html', html]], ['/references/index.json', ['application/json', index]],
-  ['/references/pin.json', ['application/json', pin]]]);
+const routes = new Map([
+  ['/', ['text/html', html]],
+  ['/references/index.json', ['application/json', index]],
+  ['/references/pin.json', ['application/json', pin]],
+  ['/references/browse.json', ['application/json', browse]],
+]);
 for (const [path, type, file] of assets) {
   const content = await readFile(file);
   if (content.length >= 500_000) throw new RangeError('Gateway preview asset exceeds the byte budget: ' + path);

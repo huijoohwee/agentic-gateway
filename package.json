@@ -87,7 +87,7 @@
     "node": ">=22.22.0"
   },
   "devDependencies": {
-    "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/7b2d45d8e5ae867b4dba4be1ebe043d268c5042b",
+    "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/1939fda9a5e4eedbbe8b46e41fa37b0f7d09b8dc",
     "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/d8e5fcb9f71f4731476216f176dfdd13f76ed3ef",
     "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/0cbc7e41a848ec0cd9983298f9abc419a3ac0b9d",
     "js-yaml": "4.3.2",
