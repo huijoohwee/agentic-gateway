@@ -50,6 +50,7 @@ export const marketRestRoutes = Object.freeze({
   quote_market_state: 'POST ' + root + 'market-state',
   quote_trading_days: 'GET ' + root + 'trading-days',
   quote_history_kline: 'GET ' + root + '{symbol}/history-kline',
+  quote_owner_plate: 'GET ' + root + '{symbol}/owner-plate',
 });
 const inputField = name => Object.freeze({ source: 'input', path: Object.freeze([name]) });
 const rowField = name => Object.freeze({ path: Object.freeze([name]) });
@@ -89,6 +90,18 @@ const companyShapes = Object.freeze({
 export function describeMoomooCompany(tool) {
   const shape = companyShapes[tool]; check(shape, 'UNSUPPORTED');
   return structuredClone({ tool, route: marketRestRoutes[tool], ...shape });
+}
+const ownerPlateOptional = Object.freeze(['sc_name', 'tc_name', 'plate_sc_name', 'plate_tc_name']);
+const ownerPlateShape = Object.freeze({
+  rows_path: Object.freeze(['sectors']),
+  fields: Object.freeze({ symbol: inputField('symbol'), name: rowField('name'), sc_name: rowField('sc_name'),
+    tc_name: rowField('tc_name'), plate_code: rowField('plate_code'), plate_name: rowField('plate_name'),
+    plate_sc_name: rowField('plate_sc_name'), plate_tc_name: rowField('plate_tc_name'), plate_type: rowField('plate_type') }),
+  text: Object.freeze(['symbol', 'name', 'sc_name', 'tc_name', 'plate_code', 'plate_name', 'plate_sc_name', 'plate_tc_name', 'plate_type']),
+  optional: ownerPlateOptional, params: Object.freeze({}), series_limit: 600,
+});
+export function describeMoomooOwnerPlate() {
+  return structuredClone({ tool: 'quote_owner_plate', route: marketRestRoutes.quote_owner_plate, ...ownerPlateShape });
 }
 const sessions = ['NORMAL', 'BEFORE', 'AFTER', 'OVERNIGHT'];
 const intervals = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 26, 29];
@@ -328,6 +341,10 @@ export function buildMoomooFinancialsArguments(tool, inputs) {
 export function buildMoomooMarketRequest(tool, inputs) {
   check(typeof tool === 'string' && Object.hasOwn(marketRestRoutes, tool), 'UNSUPPORTED');
   const [method, path] = marketRestRoutes[tool].split(' ');
+  if (tool === 'quote_owner_plate') {
+    only(inputs, ['symbol']);
+    return { method, path: path.replace('{symbol}', encodeURIComponent(symbol(inputs.symbol))) };
+  }
   if (Object.hasOwn(companyRoutes, tool)) return companyRequest(tool, inputs, path);
   if (Object.hasOwn(financialsRoutes, tool)) {
     if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownRequest(inputs, path, symbol);
@@ -535,6 +552,23 @@ function tradingDays(data, inputs) {
   distinct(rows.map(day => day.market_date), 'INVALID_PAGE');
   return rows;
 }
+function ownerPlatePage(inputs, response) {
+  const data = response.data;
+  check(data && typeof data === 'object' && !Array.isArray(data), 'INVALID_PAGE');
+  const rows = array(data.sectors, 600).map(sector => {
+    check(sector && typeof sector === 'object' && !Array.isArray(sector), 'INVALID_PAGE');
+    const row = { symbol: inputs.symbol, name: string(sector.name) };
+    for (const key of ['sc_name', 'tc_name']) if (Object.hasOwn(sector, key)) row[key] = string(sector[key]);
+    row.plate_code = string(sector.plate_code);
+    row.plate_name = string(sector.plate_name);
+    for (const key of ['plate_sc_name', 'plate_tc_name']) if (Object.hasOwn(sector, key)) row[key] = string(sector[key]);
+    row.plate_type = sector.plate_type;
+    check(['INDUSTRY', 'CONCEPT', 'OTHER'].includes(row.plate_type), 'INVALID_PAGE');
+    return row;
+  });
+  completePage(response.pagination);
+  return { rows };
+}
 
 export function projectMoomooMarketResponse(tool, inputs, wire) {
   if (Object.hasOwn(researchRestRoutes, tool)) return projectMoomooResearchResponse(tool, inputs, wire);
@@ -582,6 +616,7 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
     check(false, 'UNSUPPORTED');
   }
   if (company) return companyPage(tool, inputs, response);
+  if (tool === 'quote_owner_plate') return ownerPlatePage(inputs, response);
   const data = response.data;
   if (tool === 'quote_market_state' || tool === 'quote_trading_days') {
     completePage(response.pagination);
