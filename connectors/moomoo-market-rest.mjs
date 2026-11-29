@@ -9,7 +9,8 @@ import { rankRoutes, rankNumberKeys, rankRequest, rankPage } from './moomoo-rank
 import { ipoRoutes, ipoNumberKeys, ipoRequest, ipoPage } from './moomoo-ipo.mjs';
 import { researchRestRoutes, buildMoomooResearchRequest, projectMoomooResearchResponse } from './moomoo-research.mjs';
 import { financialsRoutes, financialNumberKeys, earningsPriceHistoryPage, earningsPriceHistoryRequest,
-  earningsPriceMovePage, earningsPriceMoveRequest, revenueBreakdownPage, revenueBreakdownRequest } from './moomoo-financials.mjs';
+  earningsPriceMovePage, earningsPriceMoveRequest, revenueBreakdownPage, revenueBreakdownRequest,
+  estimatePage, estimateRequest } from './moomoo-financials.mjs';
 import { arkRestRoutes, buildMoomooArkRequest, projectMoomooArkResponse } from './moomoo-ark.mjs';
 export { describeMoomooIpo } from './moomoo-ipo.mjs';
 export { describeMoomooRanking } from './moomoo-rank.mjs';
@@ -303,6 +304,14 @@ export function buildMoomooFinancialsArguments(tool, inputs) {
       ...(Object.hasOwn(inputs, 'financial_type') && { financial_type: inputs.financial_type }),
       ...(Object.hasOwn(inputs, 'currency_code') && { currency_code: inputs.currency_code }) };
   }
+  if (tool === 'quote_financials_estimate') {
+    estimateRequest(inputs, path, symbol);
+    return { symbol: inputs.symbol,
+      ...(Object.hasOwn(inputs, 'estimate_type') && { estimate_type: inputs.estimate_type }),
+      ...(Object.hasOwn(inputs, 'period_type') && { period_type: inputs.period_type }),
+      ...(Object.hasOwn(inputs, 'hist_count') && { hist_count: inputs.hist_count }),
+      ...(Object.hasOwn(inputs, 'fut_count') && { fut_count: inputs.fut_count }) };
+  }
   if (tool === 'quote_financials_earnings_price_history') {
     earningsPriceHistoryRequest(inputs, path, symbol);
     return { symbol: inputs.symbol };
@@ -319,6 +328,7 @@ export function buildMoomooMarketRequest(tool, inputs) {
   if (Object.hasOwn(companyRoutes, tool)) return companyRequest(tool, inputs, path);
   if (Object.hasOwn(financialsRoutes, tool)) {
     if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownRequest(inputs, path, symbol);
+    if (tool === 'quote_financials_estimate') return estimateRequest(inputs, path, symbol);
     if (tool === 'quote_financials_earnings_price_history') return earningsPriceHistoryRequest(inputs, path, symbol);
     return earningsPriceMoveRequest(inputs, path, symbol);
   }
@@ -556,6 +566,7 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   if (corporate) return dividendStatistics ? dividendStatisticsPage(inputs, response) : buybacks ? buybacksPage(inputs, response) : splitsPage(inputs, response);
   if (financials) {
     if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownPage(inputs, response);
+    if (tool === 'quote_financials_estimate') return estimatePage(inputs, response);
     if (tool === 'quote_financials_earnings_price_history') return earningsPriceHistoryPage(inputs, response);
     return earningsPriceMovePage(inputs, response);
   }

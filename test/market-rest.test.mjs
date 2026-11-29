@@ -249,6 +249,9 @@ test('the native routes agree with Gateway’s pinned catalog and produce only t
     else if (name === 'quote_corporate_actions_dividend_statistics') {
       assert.equal(catalog.tools.some(tool => tool.name === name), false);
       assert.equal(route, 'GET /api/v1.0/quote/{symbol}/corporate-actions/dividend-statistics');
+    } else if (name === 'quote_financials_estimate') {
+      assert.equal(catalog.tools.some(tool => tool.name === name), false);
+      assert.equal(route, 'GET /api/v1.0/quote/{symbol}/financials/estimate');
     } else assert.equal(catalog.tools.find(t => t.name === name).http, route);
   }
   assert.deepEqual(build(quote, { symbols: [symbol, 'US.AAPL'] }), { method: 'POST', path: '/api/v1.0/quote/stock-quote', body: { code_list: [symbol, 'US.AAPL'] } });
@@ -917,6 +920,93 @@ test('revenue-breakdown MCP descriptor and arguments reuse the REST validation a
   for (const bad of [{ symbol, date: -1 }, { symbol, financial_type: 9 }, { symbol, currency_code: 'usd' },
     { symbol, annual_count: 2 }]) assert.throws(() => mcpArgs(tool, bad), /INVALID_PARAMETER/);
   assert.throws(() => mcpArgs('quote_financials_statements', { symbol }), /UNSUPPORTED/);
+});
+
+const estimateTool = 'quote_financials_estimate';
+const estimateBase = { fiscal_year: 2025, fiscal_quarter: 4, period_str: '2025/Q4', actual_value: '1.2500',
+  consensus_mean: '1.2300', num_analysts: 18, currency: 'USD' };
+const estimateData = { period_type: 'QUARTERLY', currency: 'USD',
+  historical_estimates: [estimateBase, { ...estimateBase, fiscal_quarter: 3, period_str: '2025/Q3',
+    actual_value: '1.1000', consensus_mean: '1.0800', num_analysts: 21 }],
+  future_estimates: [{ ...estimateBase, fiscal_year: 2026, period_str: '2026/Q1', fiscal_quarter: 1,
+    actual_value: '0', consensus_mean: '1.5000', num_analysts: 24 }] };
+
+test('financial estimates preserve exact values and separate historical and future periods', () => {
+  assert.equal(build(estimateTool, { symbol }).path, '/api/v1.0/quote/HK.00700/financials/estimate');
+  assert.equal(build(estimateTool, { symbol, estimate_type: 'REVENUE', period_type: 'ANNUAL', hist_count: 20, fut_count: 0 }).path,
+    '/api/v1.0/quote/HK.00700/financials/estimate?estimate_type=REVENUE&period_type=ANNUAL&hist_count=20&fut_count=0');
+  assert.equal(marketRestRoutes[estimateTool], 'GET /api/v1.0/quote/{symbol}/financials/estimate');
+  const parsed = project(estimateTool, { symbol }, wire(estimateData));
+  assert.deepEqual(parsed, { rows: [{ symbol, ...estimateData }] });
+  const exact = wire(estimateData).replace('"actual_value":"1.2500"', '"actual_value":9007199254740993.1000')
+    .replace('"consensus_mean":"1.2300"', '"consensus_mean":2e-05');
+  const row = project(estimateTool, { symbol }, exact).rows[0];
+  assert.equal(row.historical_estimates[0].actual_value, '9007199254740993.1000');
+  assert.equal(row.historical_estimates[0].consensus_mean, '2e-05');
+  assert.deepEqual(project(estimateTool, { symbol }, wire({ ...estimateData,
+    historical_estimates: [], future_estimates: [] })).rows[0].historical_estimates, []);
+  const annual = project(estimateTool, { symbol, period_type: 'ANNUAL' }, wire({ period_type: 'ANNUAL', currency: 'USD',
+    historical_estimates: [{ ...estimateBase, period_str: '2025/FY' }],
+    future_estimates: [{ ...estimateBase, fiscal_year: 2026, period_str: '2026/FY' }] }));
+  assert.equal(annual.rows[0].historical_estimates[0].period_str, '2025/FY');
+  const semiAnnual = project(estimateTool, { symbol, period_type: 'SEMI_ANNUAL' }, wire({ period_type: 'SEMI_ANNUAL', currency: 'USD',
+    historical_estimates: [{ ...estimateBase, period_str: '2025/H2' }], future_estimates: [] }));
+  assert.equal(semiAnnual.rows[0].historical_estimates[0].period_str, '2025/H2');
+});
+
+test('financial estimates refuse invalid selectors, malformed periods and inconsistent summaries', () => {
+  for (const bad of [{ symbol: 'hk.00700' }, { symbol, estimate_type: 'EPS' }, { symbol, period_type: 'MONTHLY' },
+    { symbol, hist_count: -1 }, { symbol, hist_count: 21 }, { symbol, hist_count: 1.5 },
+    { symbol, fut_count: '4' }, { symbol, fut_count: 21 }, { symbol, count: 4 }])
+    assert.throws(() => build(estimateTool, bad), /INVALID_PARAMETER/);
+  for (const bad of [
+    { period_type: 'MONTHLY' }, { currency: 'usd' }, { historical_estimates: null }, { future_estimates: null },
+    { historical_estimates: Array.from({ length: 9 }, (_, index) => ({ ...estimateBase,
+      period_str: `2025/Q${index % 4 + 1}`, fiscal_quarter: index % 4 + 1 })) },
+    { future_estimates: Array.from({ length: 5 }, (_, index) => ({ ...estimateBase,
+      period_str: `202${6 + Math.floor(index / 4)}/Q${index % 4 + 1}`, fiscal_year: 2026 + Math.floor(index / 4),
+      fiscal_quarter: index % 4 + 1 })) },
+    { historical_estimates: [{ ...estimateBase, fiscal_year: 2024 }] },
+    { historical_estimates: [{ ...estimateBase, fiscal_quarter: 1 }] },
+    { historical_estimates: [{ ...estimateBase, fiscal_quarter: 5 }] },
+    { historical_estimates: [{ ...estimateBase, period_str: '2025/H2' }] },
+    { historical_estimates: [{ ...estimateBase, currency: 'HKD' }] },
+    { historical_estimates: [{ ...estimateBase, actual_value: 'NaN' }] },
+    { historical_estimates: [{ ...estimateBase, consensus_mean: null }] },
+    { historical_estimates: [{ ...estimateBase, num_analysts: -1 }] },
+    { historical_estimates: [{ ...estimateBase, num_analysts: 9007199254740993 }] },
+    { historical_estimates: [estimateBase, estimateBase] },
+    { future_estimates: [estimateBase] },
+  ]) assert.throws(() => project(estimateTool, { symbol }, wire({ ...estimateData, ...bad })), /INVALID_PAGE|PRECISION_UNKNOWN|CURRENCY_MISMATCH/);
+  assert.throws(() => project(estimateTool, { symbol, hist_count: 1 }, wire(estimateData)), /INVALID_PAGE/);
+  assert.throws(() => project(estimateTool, { symbol, fut_count: 0 }, wire(estimateData)), /INVALID_PAGE/);
+  assert.throws(() => project(estimateTool, { symbol }, JSON.stringify({ ret_code: 0,
+    data: estimateData, pagination: { has_more: true } })), /INCOMPLETE_PAGE/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-5, 'PROVIDER_ERROR']])
+    assert.throws(() => project(estimateTool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
+});
+
+test('financial estimate descriptors seal nested limits, exact decimals and selector defaults', () => {
+  const describe = marketFacade.describeMoomooFinancials, mcpArgs = marketFacade.buildMoomooFinancialsArguments;
+  const shape = describe(estimateTool);
+  assert.equal(shape.route, marketRestRoutes[estimateTool]);
+  assert.equal(shape.single_row, true);
+  assert.deepEqual(shape.rows_path, []);
+  assert.deepEqual(shape.params.estimate_type.enum, ['EPS_GAAP', 'REVENUE', 'EBIT', 'NET_INCOME_GAAP']);
+  assert.deepEqual(shape.params.period_type.enum, ['AUTO', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL']);
+  assert.deepEqual(shape.params.hist_count.integer, [0, 20]);
+  assert.deepEqual(shape.params.fut_count.integer, [0, 20]);
+  assert.equal(shape.nested.historical_estimates.row_limit, 20);
+  assert.equal(shape.nested.future_estimates.row_limit, 20);
+  assert.deepEqual(shape.nested.historical_estimates.decimal_text, ['actual_value', 'consensus_mean']);
+  shape.nested.future_estimates.integers.push('caller_mutation');
+  assert.ok(!describe(estimateTool).nested.future_estimates.integers.includes('caller_mutation'));
+  for (const inputs of [{ symbol }, { symbol, estimate_type: 'EBIT', period_type: 'SEMI_ANNUAL', hist_count: 8, fut_count: 4 }]) {
+    assert.deepEqual(mcpArgs(estimateTool, inputs), inputs);
+    assert.equal(build(estimateTool, mcpArgs(estimateTool, inputs)).path, build(estimateTool, inputs).path);
+  }
+  assert.throws(() => mcpArgs(estimateTool, { symbol, hist_count: 21 }), /INVALID_PARAMETER/);
 });
 
 const historyTool = 'quote_financials_earnings_price_history';
