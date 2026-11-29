@@ -56,3 +56,29 @@ export function flowPage(tool, inputs, response) {
   } else check(data.next_time == null || data.next_time === 0, 'INVALID_PAGE');
   return { rows, pagination: { has_more: more, next_time: next } };
 }
+
+const inputField = name => Object.freeze({ source: 'input', path: Object.freeze([name]) });
+const rowField = name => Object.freeze({ path: Object.freeze([name]) });
+const rowFields = names => Object.fromEntries(names.map(name => [name, rowField(name)]));
+// Reviewed shape record for the advertised MCP tools. The MCP argument set is the public register
+// parameters; the REST-only backward cursor next_time is not advertised by the MCP directory.
+const capitalShapes = Object.freeze({
+  quote_capital_distribution: Object.freeze({ rows_path: Object.freeze([]), single_row: true,
+    fields: Object.freeze({ symbol: inputField('symbol'), update_time: rowField('update_time'), ...rowFields(distribution) }),
+    text: Object.freeze(['symbol']), integers: Object.freeze(['update_time']), decimal_text: Object.freeze([...distribution]),
+    params: Object.freeze({}) }),
+  quote_capital_flow_history: Object.freeze({ rows_path: Object.freeze(['flow_list']),
+    fields: Object.freeze({ symbol: inputField('symbol'), period_type: inputField('period_type'),
+      capital_flow_item_time: rowField('capital_flow_item_time'), ...rowFields([...history, ...optional]) }),
+    text: Object.freeze(['symbol', 'period_type']), integers: Object.freeze(['capital_flow_item_time']),
+    decimal_text: Object.freeze([...history, ...optional]), nullable: Object.freeze([...optional]),
+    params: Object.freeze({ period_type: Object.freeze({ enum: Object.freeze(['DAY', 'WEEK', 'MONTH']) }),
+      start: Object.freeze({ date: true, allow_empty: true }), end: Object.freeze({ date: true, allow_empty: true }),
+      count: Object.freeze({ integer: Object.freeze([1, 1000]) }) }),
+    default_page_size: 365, pagination: Object.freeze(['pagination']), pagination_mode: 'next_time',
+    row_limit: Object.freeze({ input: 'count', fallback: 365 }) }),
+});
+export function describeMoomooCapitalFlow(tool) {
+  const shape = capitalShapes[tool]; check(shape, 'UNSUPPORTED');
+  return structuredClone({ tool, route: capitalFlowRoutes[tool], ...shape });
+}

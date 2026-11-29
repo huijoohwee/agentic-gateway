@@ -11,6 +11,7 @@ export { describeMoomooRanking } from './moomoo-rank.mjs';
 export { describeMoomooResearch } from './moomoo-research.mjs';
 export { arkRestRoutes, buildMoomooArkRequest, projectMoomooArkResponse, describeMoomooArk } from './moomoo-ark.mjs';
 export { watchlistRestRoutes, buildMoomooWatchlistRequest, projectMoomooWatchlistResponse } from './moomoo-watchlist.mjs';
+export { describeMoomooCapitalFlow } from './moomoo-capital-flow.mjs';
 
 const companyRoutes = Object.freeze({
   quote_company_executive_background: 'GET ' + root + '{symbol}/company/executive-background',
@@ -232,6 +233,24 @@ export function buildMoomooSessionArguments(tool, inputs) {
   }
   check(inputs.start <= inputs.end);
   return { market: inputs.market, start: inputs.start, end: inputs.end };
+}
+
+// Advertised MCP arguments for the capital-flow tools. Reuse the REST flowRequest validation verbatim
+// and emit the registered query parameters as a typed object. The MCP directory does not advertise the
+// REST-only backward cursor next_time, so it is refused here while remaining valid for the REST request.
+const capitalMcpInputs = Object.freeze({
+  quote_capital_distribution: Object.freeze(['symbol']),
+  quote_capital_flow_history: Object.freeze(['symbol', 'period_type', 'start', 'end', 'count']),
+});
+export function buildMoomooCapitalFlowArguments(tool, inputs) {
+  const allowed = capitalMcpInputs[tool]; check(allowed, 'UNSUPPORTED');
+  only(inputs, allowed);
+  const request = flowRequest(tool, inputs, capitalFlowRoutes[tool].split(' ')[1], symbol);
+  const args = { symbol: inputs.symbol };
+  for (const [key, value] of new URLSearchParams(request.path.split('?')[1] ?? '')) {
+    args[key] = key === 'count' ? Number(value) : value;
+  }
+  return args;
 }
 
 export function buildMoomooMarketRequest(tool, inputs) {

@@ -434,6 +434,45 @@ test('capital distribution and historical flow retain exact native-currency valu
     assert.throws(() => build(history, { symbol, ...bad }), /INVALID_PARAMETER/);
 });
 
+test('capital-flow MCP descriptors and arguments reuse the REST validation and refuse the unadvertised cursor', () => {
+  const snapshot = 'quote_capital_distribution', history = 'quote_capital_flow_history';
+  const describe = marketFacade.describeMoomooCapitalFlow, mcpArgs = marketFacade.buildMoomooCapitalFlowArguments;
+  for (const tool of [snapshot, history]) {
+    const shape = describe(tool);
+    assert.equal(shape.route, marketRestRoutes[tool]);
+    assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+    assert.ok(Object.keys(shape.fields).length > 0);
+    shape.text.push('caller_mutation');
+    assert.ok(!describe(tool).text.includes('caller_mutation'));
+  }
+  assert.equal(describe(snapshot).single_row, true);
+  assert.deepEqual(describe(snapshot).decimal_text, ['capital_in_super', 'capital_in_big', 'capital_in_mid', 'capital_in_small',
+    'capital_out_super', 'capital_out_big', 'capital_out_mid', 'capital_out_small']);
+  assert.deepEqual(describe(history).rows_path, ['flow_list']);
+  assert.deepEqual(describe(history).pagination, ['pagination']);
+  assert.equal(describe(history).pagination_mode, 'next_time');
+  assert.deepEqual(describe(history).nullable, ['main_deal_ratio', 'acc_main_in_flow']);
+  assert.throws(() => describe('quote_capital_flow'), /UNSUPPORTED/);
+
+  const args = { symbol, period_type: 'WEEK', start: '2026-04-23', end: '2026-05-23', count: 3 };
+  assert.deepEqual(mcpArgs(snapshot, { symbol }), { symbol });
+  assert.deepEqual(mcpArgs(history, args), { symbol, period_type: 'WEEK', start: '2026-04-23', end: '2026-05-23', count: 3 });
+  assert.deepEqual(mcpArgs(history, { symbol }), { symbol });
+  assert.deepEqual(mcpArgs(history, { symbol, start: '', end: '' }), { symbol, start: '', end: '' });
+  // The advertised MCP arguments round-trip to the identical reviewed REST request.
+  for (const [tool, inputs] of [[snapshot, { symbol }], [history, args], [history, { symbol, start: '', end: '' }]])
+    assert.equal(build(tool, mcpArgs(tool, inputs)).path, build(tool, inputs).path);
+
+  // The MCP directory does not advertise the REST-only backward cursor next_time.
+  assert.throws(() => mcpArgs(history, { symbol, next_time: 1776873600000 }), /INVALID_PARAMETER/);
+  assert.equal(build(history, { symbol, next_time: 1776873600000 }).path,
+    '/api/v1.0/quote/HK.00700/capital-flow/history?next_time=1776873600000');
+  assert.throws(() => mcpArgs(snapshot, { symbol, period_type: 'DAY' }), /INVALID_PARAMETER/);
+  assert.throws(() => mcpArgs('quote_capital_flow', { symbol }), /UNSUPPORTED/);
+  for (const bad of [{ count: 1001 }, { period_type: 'YEAR' }, { start: '2026-02-30' }, { account: 'private' }])
+    assert.throws(() => mcpArgs(history, { symbol, ...bad }), /INVALID_PARAMETER/);
+});
+
 test('dividend dates and cursor bindings follow the requested market day and preserve source statements', () => {
   const op = 'rest_dividend_calendar', args = { market: 'US', date: '2026-10-16', page_size: 1, page_flag: 'a/b+1' };
   assert.equal(build(op, args).path, '/api/v1.0/quote/dividend-calendar?market=US&date=2026-10-16&page_size=1&page_flag=a%2Fb%2B1');
