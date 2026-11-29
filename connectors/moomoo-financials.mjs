@@ -5,6 +5,9 @@ export const financialsRoutes = Object.freeze({
   quote_financials_estimate: 'GET ' + root + '{symbol}/financials/estimate',
   quote_financials_earnings_price_history: 'GET ' + root + '{symbol}/financials/earnings-price-history',
   quote_financials_earnings_price_move: 'GET ' + root + '{symbol}/financials/earnings-price-move',
+  quote_financials_earnings_card: 'GET ' + root + '{symbol}/financials/earnings-card',
+  quote_financials_jp_performance_progress: 'GET ' + root + '{symbol}/financials/jp-performance-progress',
+  quote_financials_jp_performance_revised: 'GET ' + root + '{symbol}/financials/jp-performance-revised',
 });
 const financialTypes = Object.freeze([0, 1, 2, 3, 4, 5, 6, 7, 8]);
 const breakdownTypes = new Set([1, 2, 4, 8]);
@@ -12,6 +15,10 @@ const estimateTypes = Object.freeze(['EPS_GAAP', 'REVENUE', 'EBIT', 'NET_INCOME_
 const estimatePeriodTypes = Object.freeze(['AUTO', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL']);
 export const estimateNumbers = new Set(['actual_value', 'consensus_mean']);
 export const revenueBreakdownNumbers = new Set(['main_oper_income', 'ratio']);
+export const earningsCardNumbers = new Set(['actual_yoy', 'predict_yoy', 'surprise_pct']);
+export const jpPerformanceNumbers = new Set(['performance_rate', 'sales_progress_rate', 'op_progress_rate',
+  'rp_progress_rate', 'np_progress_rate', 'progress_rate']);
+export const jpPerformanceRevisedNumbers = new Set();
 export const earningsPriceHistoryNumbers = new Set([
   'predict_vola_ratio_newest', 'predict_vola_ratio_highest', 'predict_vola_val_newest', 'predict_vola_val_highest',
   'option_iv_crush', 'option_strike_date_iv_crush', 'open_price', 'close_price', 'highest_price', 'lowest_price',
@@ -24,6 +31,13 @@ export const earningsPriceMoveNumbers = new Set([
 const breakdownLimit = 4, itemLimit = 600, screenDateLimit = 600;
 const estimateLimit = 20;
 const earningsSeriesLimit = 5000, historyScheduleLimit = 30;
+const earningsInsightLimit = 100, earningsIndicatorLimit = 4, jpItemLimit = 100, jpRevisionLimit = 200;
+const earningsPeriods = Object.freeze(['Q1', 'Q2', 'Q3', 'Q4', 'H1', 'Q9', 'FY']);
+const earningsPublishSessions = Object.freeze(['PRE_MARKET', 'AFTER_HOURS', 'REGULAR']);
+const earningsIndicatorTypes = Object.freeze(['OPERATING_REVENUE', 'BASIC_EPS', 'NET_INCOME', 'NET_INCOME_COMMON_SHAREHOLDER']);
+const earningsSurpriseLabels = Object.freeze(['BEAT', 'MISS', 'MEET', 'NONE']);
+const jpDataTypes = Object.freeze(['COMPANY_FORECAST', 'COMPANY_ACTUAL']);
+const jpRevisionTypes = Object.freeze(['FIRST', 'NOT_REVISED', 'UP', 'DOWN']);
 const publicationTypes = new Set([0, 1, 2]);
 const symbolPattern = /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/;
 
@@ -31,8 +45,11 @@ export function financialNumberKeys(tool) {
   if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownNumbers;
   if (tool === 'quote_financials_estimate') return estimateNumbers;
   if (tool === 'quote_financials_earnings_price_history') return earningsPriceHistoryNumbers;
-  check(tool === 'quote_financials_earnings_price_move', 'UNSUPPORTED');
-  return earningsPriceMoveNumbers;
+  if (tool === 'quote_financials_earnings_price_move') return earningsPriceMoveNumbers;
+  if (tool === 'quote_financials_earnings_card') return earningsCardNumbers;
+  if (tool === 'quote_financials_jp_performance_progress') return jpPerformanceNumbers;
+  check(tool === 'quote_financials_jp_performance_revised', 'UNSUPPORTED');
+  return jpPerformanceRevisedNumbers;
 }
 
 function symbol(value) {
@@ -56,6 +73,10 @@ function whole(value, min, max) {
   check(number >= min && number <= max, 'INVALID_PAGE');
   return number;
 }
+function sourceInteger(value, min, max) {
+  check(Number.isSafeInteger(value) && value >= min && value <= max, 'INVALID_PAGE');
+  return value;
+}
 function signed(value, min, max) {
   return integer(value, min, max, 'INVALID_PAGE');
 }
@@ -69,6 +90,37 @@ function dateTime(value) {
 function earningsRecord(value) {
   check(value && typeof value === 'object' && !Array.isArray(value), 'INVALID_PAGE');
   return value;
+}
+function sourceText(value, max) {
+  check(typeof value === 'string' && value.length <= max && value.isWellFormed() &&
+    !/[\u0000-\u001f\u007f]/u.test(value), 'INVALID_PAGE');
+  return value;
+}
+function contentText(value, max) {
+  check(typeof value === 'string' && value.length <= max && value.isWellFormed() &&
+    !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value), 'INVALID_PAGE');
+  return value;
+}
+function webUrl(value) {
+  sourceText(value, 2048);
+  try {
+    const url = new URL(value);
+    check(['https:', 'http:'].includes(url.protocol) && !url.username && !url.password, 'INVALID_PAGE');
+  } catch (error) {
+    check(error.code === 'INVALID_PAGE', 'INVALID_PAGE');
+    check(false, 'INVALID_PAGE');
+  }
+  return value;
+}
+function fiscalMonth(value) {
+  const period = sourceInteger(value, 100001, 999912);
+  check(period % 100 >= 1 && period % 100 <= 12, 'INVALID_PAGE');
+  return period;
+}
+function jpSymbol(value, validateSymbol) {
+  const code = validateSymbol(value);
+  check(code.startsWith('JP.'), 'INVALID_PARAMETER');
+  return code;
 }
 
 export function revenueBreakdownRequest(inputs, path, validateSymbol) {
@@ -99,6 +151,22 @@ export function earningsPriceMoveRequest(inputs, path, validateSymbol) {
   if (Object.hasOwn(inputs, 'overview_count')) query.set('overview_count', integer(inputs.overview_count, 1, 50));
   const requestPath = path.replace('{symbol}', encodeURIComponent(validateSymbol(inputs.symbol)));
   return { method: 'GET', path: query.size ? requestPath + '?' + query : requestPath };
+}
+
+export function earningsCardRequest(inputs, path, validateSymbol) {
+  only(inputs, ['symbol', 'currency_code']);
+  const query = new URLSearchParams();
+  if (Object.hasOwn(inputs, 'currency_code')) {
+    check(typeof inputs.currency_code === 'string' && inputs.currency_code.length <= 10 && /^[A-Z]*$/.test(inputs.currency_code));
+    if (inputs.currency_code) query.set('currency_code', inputs.currency_code);
+  }
+  const requestPath = path.replace('{symbol}', encodeURIComponent(validateSymbol(inputs.symbol)));
+  return { method: 'GET', path: query.size ? requestPath + '?' + query : requestPath };
+}
+
+export function jpPerformanceRequest(inputs, path, validateSymbol) {
+  only(inputs, ['symbol']);
+  return { method: 'GET', path: path.replace('{symbol}', encodeURIComponent(jpSymbol(inputs.symbol, validateSymbol))) };
 }
 
 function revenueItem(item) {
@@ -298,6 +366,98 @@ export function earningsPriceMovePage(inputs, response) {
   } };
 }
 
+function earningsIndicator(item) {
+  earningsRecord(item);
+  check(earningsIndicatorTypes.includes(item.indicator_type), 'INVALID_PAGE');
+  check(earningsSurpriseLabels.includes(item.surprise_label), 'INVALID_PAGE');
+  check(typeof item.is_only_predict === 'boolean', 'INVALID_PAGE');
+  return {
+    indicator_type: item.indicator_type,
+    actual_value: sourceText(item.actual_value, 256), actual_yoy: decimal(item.actual_yoy),
+    predict_value: sourceText(item.predict_value, 256), predict_yoy: decimal(item.predict_yoy),
+    last_year_actual_value: sourceText(item.last_year_actual_value, 256),
+    surprise_diff: sourceText(item.surprise_diff, 256), surprise_pct: decimal(item.surprise_pct),
+    surprise_label: item.surprise_label, is_only_predict: item.is_only_predict,
+  };
+}
+
+export function earningsCardPage(inputs, response) {
+  const data = response.data;
+  check(data && typeof data === 'object' && !Array.isArray(data), 'INVALID_PAGE');
+  completePage(response.pagination);
+  check(earningsPeriods.includes(data.period), 'INVALID_PAGE');
+  check(earningsPublishSessions.includes(data.publish_type), 'INVALID_PAGE');
+  const reportedCurrency = currency(data.currency_code);
+  if (inputs.currency_code) check(reportedCurrency === inputs.currency_code, 'CURRENCY_MISMATCH');
+  check(Array.isArray(data.performance_insights) && data.performance_insights.length <= earningsInsightLimit, 'INVALID_PAGE');
+  check(Array.isArray(data.indicators) && data.indicators.length <= earningsIndicatorLimit, 'INVALID_PAGE');
+  const indicators = data.indicators.map(earningsIndicator);
+  check(new Set(indicators.map(row => row.indicator_type)).size === indicators.length, 'INVALID_PAGE');
+  return { rows: [{ symbol: inputs.symbol, fiscal_year: sourceInteger(data.fiscal_year, 1000, 9999), period: data.period,
+    currency_code: reportedCurrency, publish_time: sourceInteger(data.publish_time, 0, 8640000000000),
+    publish_type: data.publish_type, scheme: webUrl(data.scheme), highlights_content: contentText(data.highlights_content, 16000),
+    performance_insights: data.performance_insights.map(value => contentText(value, 4096)), indicators }] };
+}
+
+function jpProgressItem(item) {
+  earningsRecord(item);
+  return { fy_end: fiscalMonth(item.fy_end), period_type: sourceInteger(item.period_type, 0, Number.MAX_SAFE_INTEGER),
+    actual_value: sourceText(item.actual_value, 256), progress_rate: decimal(item.progress_rate),
+    initial_company_forecast: sourceText(item.initial_company_forecast, 256),
+    latest_company_forecast: sourceText(item.latest_company_forecast, 256),
+    analyst_consensus: sourceText(item.analyst_consensus, 256) };
+}
+function jpProgressItems(value) {
+  check(Array.isArray(value) && value.length <= jpItemLimit, 'INVALID_PAGE');
+  const items = value.map(jpProgressItem);
+  check(new Set(items.map(row => row.fy_end + ':' + row.period_type)).size === items.length, 'INVALID_PAGE');
+  return items;
+}
+function jpOverview(value) {
+  earningsRecord(value);
+  return { fy_end: fiscalMonth(value.fy_end), ordinary_profit: sourceText(value.ordinary_profit, 256),
+    performance_rate: decimal(value.performance_rate), announcement_date: marketDate(value.announcement_date) };
+}
+function jpCurrentProgress(value) {
+  earningsRecord(value);
+  return { fy_end: fiscalMonth(value.fy_end), sales_progress_rate: decimal(value.sales_progress_rate),
+    op_progress_rate: decimal(value.op_progress_rate), rp_progress_rate: decimal(value.rp_progress_rate),
+    np_progress_rate: decimal(value.np_progress_rate) };
+}
+
+export function jpPerformanceProgressPage(inputs, response) {
+  const data = response.data;
+  check(data && typeof data === 'object' && !Array.isArray(data), 'INVALID_PAGE');
+  completePage(response.pagination);
+  return { rows: [{ symbol: inputs.symbol, currency_code: currency(data.currency_code), overview: jpOverview(data.overview),
+    current_progress_rate: jpCurrentProgress(data.current_progress_rate), sales_items: jpProgressItems(data.sales_items),
+    operating_profit_items: jpProgressItems(data.operating_profit_items), ordinary_profit_items: jpProgressItems(data.ordinary_profit_items),
+    net_profit_items: jpProgressItems(data.net_profit_items) }] };
+}
+
+function jpRevisionItem(item) {
+  earningsRecord(item);
+  check(jpDataTypes.includes(item.data_type), 'INVALID_PAGE');
+  for (const key of ['sales', 'op', 'rp', 'np']) check(jpRevisionTypes.includes(item[key + '_revised_type']), 'INVALID_PAGE');
+  return { announcement_date: marketDate(item.announcement_date), fy_end: fiscalMonth(item.fy_end), data_type: item.data_type,
+    sales_value: sourceText(item.sales_value, 256), sales_revised_type: item.sales_revised_type,
+    op_value: sourceText(item.op_value, 256), op_revised_type: item.op_revised_type,
+    rp_value: sourceText(item.rp_value, 256), rp_revised_type: item.rp_revised_type,
+    np_value: sourceText(item.np_value, 256), np_revised_type: item.np_revised_type };
+}
+
+export function jpPerformanceRevisedPage(inputs, response) {
+  const data = response.data;
+  check(data && typeof data === 'object' && !Array.isArray(data), 'INVALID_PAGE');
+  completePage(response.pagination);
+  check(Array.isArray(data.items) && data.items.length <= jpRevisionLimit, 'INVALID_PAGE');
+  const reportedCurrency = currency(data.currency_code);
+  const rows = data.items.map(item => ({ symbol: inputs.symbol, currency_code: reportedCurrency, ...jpRevisionItem(item) }));
+  check(new Set(rows.map(row => JSON.stringify([row.announcement_date, row.fy_end, row.data_type]))).size === rows.length,
+    'INVALID_PAGE');
+  return { rows };
+}
+
 const inputField = name => Object.freeze({ source: 'input', path: Object.freeze([name]) });
 const rowField = name => Object.freeze({ path: Object.freeze([name]) });
 const recordFields = names => Object.freeze(Object.fromEntries(names.map(name => [name, rowField(name)])));
@@ -368,11 +528,71 @@ const estimateShape = Object.freeze({
     hist_count: Object.freeze({ integer: Object.freeze([0, estimateLimit]) }),
     fut_count: Object.freeze({ integer: Object.freeze([0, estimateLimit]) }) }),
 });
+const earningsIndicatorText = Object.freeze(['actual_value', 'predict_value', 'last_year_actual_value', 'surprise_diff']);
+const earningsIndicatorShape = Object.freeze({
+  fields: recordFields(['indicator_type', 'actual_value', 'actual_yoy', 'predict_value', 'predict_yoy',
+    'last_year_actual_value', 'surprise_diff', 'surprise_pct', 'surprise_label', 'is_only_predict']),
+  text: Object.freeze(['indicator_type', ...earningsIndicatorText, 'surprise_label']),
+  decimal_text: Object.freeze(['actual_yoy', 'predict_yoy', 'surprise_pct']), booleans: Object.freeze(['is_only_predict']),
+  row_limit: earningsIndicatorLimit,
+  enums: Object.freeze({ indicator_type: earningsIndicatorTypes, surprise_label: earningsSurpriseLabels }),
+});
+const earningsCardShape = Object.freeze({
+  rows_path: Object.freeze([]), single_row: true,
+  fields: Object.freeze({ symbol: inputField('symbol'), ...recordFields(['fiscal_year', 'period', 'currency_code',
+    'publish_time', 'publish_type', 'scheme', 'highlights_content', 'performance_insights', 'indicators']) }),
+  text: Object.freeze(['symbol', 'period', 'currency_code', 'publish_type', 'scheme', 'highlights_content']),
+  integers: Object.freeze(['fiscal_year', 'publish_time']), nested: Object.freeze({ indicators: earningsIndicatorShape }),
+  text_arrays: Object.freeze(['performance_insights']),
+  text_array_limits: Object.freeze({ performance_insights: earningsInsightLimit }),
+  enums: Object.freeze({ period: earningsPeriods, publish_type: earningsPublishSessions }),
+  params: Object.freeze({ currency_code: Object.freeze({ currency: true, allow_empty: true }) }),
+});
+const jpOverviewShape = Object.freeze({
+  fields: recordFields(['fy_end', 'ordinary_profit', 'performance_rate', 'announcement_date']),
+  text: Object.freeze(['ordinary_profit', 'announcement_date']), integers: Object.freeze(['fy_end']),
+  decimal_text: Object.freeze(['performance_rate']),
+});
+const jpCurrentProgressShape = Object.freeze({
+  fields: recordFields(['fy_end', 'sales_progress_rate', 'op_progress_rate', 'rp_progress_rate', 'np_progress_rate']),
+  integers: Object.freeze(['fy_end']),
+  decimal_text: Object.freeze(['sales_progress_rate', 'op_progress_rate', 'rp_progress_rate', 'np_progress_rate']),
+});
+const jpProgressItemShape = Object.freeze({
+  fields: recordFields(['fy_end', 'period_type', 'actual_value', 'progress_rate', 'initial_company_forecast',
+    'latest_company_forecast', 'analyst_consensus']),
+  text: Object.freeze(['actual_value', 'initial_company_forecast', 'latest_company_forecast', 'analyst_consensus']),
+  integers: Object.freeze(['fy_end', 'period_type']), decimal_text: Object.freeze(['progress_rate']), row_limit: jpItemLimit,
+});
+const jpPerformanceProgressShape = Object.freeze({
+  rows_path: Object.freeze([]), single_row: true,
+  fields: Object.freeze({ symbol: inputField('symbol'), ...recordFields(['currency_code', 'overview', 'current_progress_rate',
+    'sales_items', 'operating_profit_items', 'ordinary_profit_items', 'net_profit_items']) }),
+  text: Object.freeze(['symbol', 'currency_code']),
+  nested: Object.freeze({ sales_items: jpProgressItemShape, operating_profit_items: jpProgressItemShape,
+    ordinary_profit_items: jpProgressItemShape, net_profit_items: jpProgressItemShape }),
+  objects: Object.freeze({ overview: jpOverviewShape, current_progress_rate: jpCurrentProgressShape }),
+  params: Object.freeze({}),
+});
+const jpRevisionEnums = Object.freeze({ data_type: jpDataTypes, sales_revised_type: jpRevisionTypes,
+  op_revised_type: jpRevisionTypes, rp_revised_type: jpRevisionTypes, np_revised_type: jpRevisionTypes });
+const jpPerformanceRevisedShape = Object.freeze({
+  rows_path: Object.freeze(['items']), series_limit: jpRevisionLimit,
+  fields: Object.freeze({ symbol: inputField('symbol'), ...recordFields(['currency_code', 'announcement_date', 'fy_end',
+    'data_type', 'sales_value', 'sales_revised_type', 'op_value', 'op_revised_type', 'rp_value', 'rp_revised_type',
+    'np_value', 'np_revised_type']) }),
+  text: Object.freeze(['symbol', 'currency_code', 'announcement_date', 'data_type', 'sales_value', 'sales_revised_type',
+    'op_value', 'op_revised_type', 'rp_value', 'rp_revised_type', 'np_value', 'np_revised_type']),
+  integers: Object.freeze(['fy_end']), enums: jpRevisionEnums, params: Object.freeze({}),
+});
 const financialShapes = Object.freeze({
   quote_financials_revenue_breakdown: revenueShape,
   quote_financials_estimate: estimateShape,
   quote_financials_earnings_price_history: historyShape,
   quote_financials_earnings_price_move: moveShape,
+  quote_financials_earnings_card: earningsCardShape,
+  quote_financials_jp_performance_progress: jpPerformanceProgressShape,
+  quote_financials_jp_performance_revised: jpPerformanceRevisedShape,
 });
 export function describeMoomooFinancials(tool) {
   const shape = financialShapes[tool];
