@@ -1,6 +1,6 @@
 {
   "huijoohwee.github.io": {
-    "revision": "f07f1a3c27d6936f86233d750d8db7b7690d5fb4",
+    "revision": "1325c9635b841be8f63d628ad9fffc1d731cf6cb",
     "entries": [
       {
         "id": "guideline/prd-tad-adr-mvp-gtm",
@@ -66,11 +66,139 @@
         "aliases": [
           "rag-context"
         ]
+      },
+      {
+        "id": "schema/agentic-rag-action-verbs",
+        "path": "schema/agentic-rag/action-verbs.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-ast-traversal",
+        "path": "schema/agentic-rag/ast-traversal.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-canvas",
+        "path": "schema/agentic-rag/canvas.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-colors",
+        "path": "schema/agentic-rag/colors.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-curation",
+        "path": "schema/agentic-rag/curation.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-documentation",
+        "path": "schema/agentic-rag/documentation.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-edge-schema",
+        "path": "schema/agentic-rag/edge-schema.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-evals",
+        "path": "schema/agentic-rag/evals.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-flow-widget-bundle",
+        "path": "schema/agentic-rag/flow-widget-bundle.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-geospatial",
+        "path": "schema/agentic-rag/geospatial.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-graph-schema",
+        "path": "schema/agentic-rag/graph-schema.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-graphrag-pipeline",
+        "path": "schema/agentic-rag/graphrag-pipeline.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-keyword-mode",
+        "path": "schema/agentic-rag/keyword-mode.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-markdown",
+        "path": "schema/agentic-rag/markdown.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-metadata",
+        "path": "schema/agentic-rag/metadata.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-neutrality",
+        "path": "schema/agentic-rag/neutrality.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-node-schema",
+        "path": "schema/agentic-rag/node-schema.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-orchestrator",
+        "path": "schema/agentic-rag/orchestrator.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-panels",
+        "path": "schema/agentic-rag/panels.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-parser",
+        "path": "schema/agentic-rag/parser.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-pipeline",
+        "path": "schema/agentic-rag/pipeline.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-prompt-shaping-heuristics-framework",
+        "path": "schema/agentic-rag/prompt-shaping-heuristics-framework.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-roles-actions-outcomes-schema",
+        "path": "schema/agentic-rag/roles-actions-outcomes-schema.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-semantic-mode",
+        "path": "schema/agentic-rag/semantic-mode.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-settings-flow",
+        "path": "schema/agentic-rag/settings-flow.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-settings",
+        "path": "schema/agentic-rag/settings.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-stage-metrics",
+        "path": "schema/agentic-rag/stage-metrics.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-system-design-pattern",
+        "path": "schema/agentic-rag/system-design-pattern.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-venture-evidence",
+        "path": "schema/agentic-rag/venture-evidence.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-video-generation-widget",
+        "path": "schema/agentic-rag/video-generation-widget.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-workflow",
+        "path": "schema/agentic-rag/workflow.jsonld"
+      },
+      {
+        "id": "schema/agentic-rag-youtube",
+        "path": "schema/agentic-rag/youtube.jsonld"
       }
     ]
   },
   "agentic-os": {
-    "revision": "b9b13e19b16f0b55eb169fa4bfaa1cfce4241d75",
+    "revision": "476d02d21e8d17c425e3e0b301f99457929a6450",
     "entries": [
       {
         "id": "route-dictionary/command",
@@ -103,6 +231,10 @@
       {
         "id": "skill/trading",
         "path": "skills/trading/SKILL.md"
+      },
+      {
+        "id": "schema/coordination-scheduler-report",
+        "path": "runtime/planning/coordination-scheduler-report.v1.schema.json"
       }
     ]
   }

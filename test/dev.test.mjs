@@ -38,7 +38,7 @@ test('dev serves the verified index, pin and browser view on loopback', { timeou
     assert.equal(asset.headers.get('content-security-policy-report-only'), null);
     assert.deepEqual(Buffer.from(await asset.arrayBuffer()), await readFile(ownerAsset));
   }
-  for (const name of ['index.json', 'pin.json']) {
+  for (const name of ['index.json', 'pin.json', 'browse.json']) {
     assert.equal(await (await fetch(url + 'references/' + name)).text(), await readFile('references/' + name, 'utf8'));
   }
   assert.equal((await fetch(url + 'package.json')).status, 404);

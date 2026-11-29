@@ -18,8 +18,11 @@ test('shared reference views support desktop and mobile annotation and source se
   const [line] = await once(lines, 'line');
   const url = line.match(/http:\/\/127\.0\.0\.1:\d+\//)[0];
   const { entries } = await (await fetch(url + 'references/index.json')).json();
+  const { records } = await (await fetch(url + 'references/browse.json')).json();
   const first = entries[0];
   const pinnedSource = 'https://github.com/huijoohwee/' + first.owner + '/blob/' + first.revision + '/' + first.path;
+  const osRevision = entries.find(entry => entry.owner === 'agentic-os').revision;
+  const osSource = 'https://github.com/huijoohwee/agentic-os/blob/' + osRevision + '/catalog/';
   const browser = await chromium.launch();
   t.after(() => browser.close());
 
@@ -43,7 +46,12 @@ test('shared reference views support desktop and mobile annotation and source se
         await picker.waitFor();
         const table = page.getByRole('table', { name: 'Gateway reference records' });
         const record = table.getByRole('row').filter({ hasText: first.id });
-        assert.equal(await table.locator('tbody tr').count(), entries.length);
+        const total = entries.length + records.length;
+        assert.equal(await table.locator('tbody tr').count(), total);
+        await table.locator('tbody tr').last().scrollIntoViewIfNeeded();
+        assert.equal(await table.locator('tbody tr').last().getByRole('cell').first().textContent(), records.at(-1).name);
+        assert.ok(await viewport.evaluate(element => element.scrollTop > 0));
+        await record.scrollIntoViewIfNeeded();
         if (profile.hasTouch) await record.tap();
         else await record.press('Enter');
         const source = page.getByRole('link', { name: 'Open pinned source' });
@@ -57,14 +65,47 @@ test('shared reference views support desktop and mobile annotation and source se
 
         await picker.selectOption('kanban');
         const board = page.getByRole('region', { name: 'Gateway reference records' });
+        const cards = board.locator('[data-base-card]');
+        assert.equal(await cards.count(), total);
+        assert.equal(await board.getByRole('button', { name: /^Show more .* records$/i }).count(), 0);
+        await cards.last().scrollIntoViewIfNeeded();
         const second = entries[1];
         const card = board.getByRole('button', { name: 'Card: ' + second.id, exact: true });
         if (profile.hasTouch) await card.tap();
         else await card.press('Enter');
         assert.equal(await page.locator('#reference-selection span').textContent(), second.id);
         await board.getByRole('region', { name: 'Group: ' + first.kind, exact: true }).waitFor();
-        assert.equal(await page.getByRole('status').textContent(), entries.length + ' references');
+        const status = page.getByRole('status');
+        assert.equal(await status.textContent(), total + ' references');
+        assert.equal(await page.getByRole('button', { name: /^(next|previous) page$/i }).count(), 0);
 
+        const category = page.getByRole('combobox', { name: 'Category' });
+        const search = page.getByRole('searchbox', { name: 'Search references' });
+        await picker.selectOption('table');
+        for (const [kind, name, reference] of [
+          ['schema', 'schema/agentic-rag-node-schema', '/schema/agentic-rag/node-schema.jsonld'],
+          ['route-dictionary', 'route-dictionary/semantic', 'DICTIONARY-SEMANTIC.md'],
+          ['skill', 'skill/canvas', '/skills/canvas/SKILL.md'],
+          ['command', '/launch-copilot', osSource + 'dictionaries/DICTIONARY-COMMAND.md#commands'],
+          ['binding', '@scope:', osSource + 'invocation.json'],
+          ['semantic', '#truth', osSource + 'dictionaries/DICTIONARY-SEMANTIC.md#tags'],
+          ['parameter', '/run.start · runId', osSource + 'invocation.json'],
+        ]) {
+          await category.selectOption(kind);
+          await search.fill(name);
+          const result = table.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) }).first();
+          if (profile.hasTouch) await result.tap();
+          else await result.press('Enter');
+          assert.equal(await page.locator('#reference-selection span').textContent(), name);
+          assert.ok((await source.getAttribute('href')).endsWith(reference));
+        }
+        await page.getByText('Owner declaration', { exact: true }).click();
+        assert.match(await page.locator('#reference-details pre').textContent(), /"type": "string"/);
+        await search.fill('no reference should match this phrase');
+        assert.equal(await status.textContent(), '0 references');
+        assert.equal(await source.isVisible(), false);
+        await search.fill('');
+        await category.selectOption('command');
         for (const layout of ['table', 'multiDimensional', 'kanban']) {
           await picker.selectOption(layout);
           const renderedView = layout === 'kanban' ? viewport.getByRole('region', { name: 'Kanban board' }) :
