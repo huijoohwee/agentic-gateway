@@ -2,11 +2,15 @@ import { WireNumber, check, completePage, decimal, integer, marketDate, only, ro
 
 export const financialsRoutes = Object.freeze({
   quote_financials_revenue_breakdown: 'GET ' + root + '{symbol}/financials/revenue-breakdown',
+  quote_financials_estimate: 'GET ' + root + '{symbol}/financials/estimate',
   quote_financials_earnings_price_history: 'GET ' + root + '{symbol}/financials/earnings-price-history',
   quote_financials_earnings_price_move: 'GET ' + root + '{symbol}/financials/earnings-price-move',
 });
 const financialTypes = Object.freeze([0, 1, 2, 3, 4, 5, 6, 7, 8]);
 const breakdownTypes = new Set([1, 2, 4, 8]);
+const estimateTypes = Object.freeze(['EPS_GAAP', 'REVENUE', 'EBIT', 'NET_INCOME_GAAP']);
+const estimatePeriodTypes = Object.freeze(['AUTO', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL']);
+export const estimateNumbers = new Set(['actual_value', 'consensus_mean']);
 export const revenueBreakdownNumbers = new Set(['main_oper_income', 'ratio']);
 export const earningsPriceHistoryNumbers = new Set([
   'predict_vola_ratio_newest', 'predict_vola_ratio_highest', 'predict_vola_val_newest', 'predict_vola_val_highest',
@@ -18,12 +22,14 @@ export const earningsPriceMoveNumbers = new Set([
   'overview_avg_earnings_day_change_pct',
 ]);
 const breakdownLimit = 4, itemLimit = 600, screenDateLimit = 600;
+const estimateLimit = 20;
 const earningsSeriesLimit = 5000, historyScheduleLimit = 30;
 const publicationTypes = new Set([0, 1, 2]);
 const symbolPattern = /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/;
 
 export function financialNumberKeys(tool) {
   if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownNumbers;
+  if (tool === 'quote_financials_estimate') return estimateNumbers;
   if (tool === 'quote_financials_earnings_price_history') return earningsPriceHistoryNumbers;
   check(tool === 'quote_financials_earnings_price_move', 'UNSUPPORTED');
   return earningsPriceMoveNumbers;
@@ -136,6 +142,56 @@ export function revenueBreakdownPage(inputs, response) {
   if (inputs.currency_code) check(reportedCurrency === inputs.currency_code, 'CURRENCY_MISMATCH');
   return { rows: [{ symbol: inputs.symbol, period: periodText(data.period), currency_code: reportedCurrency,
     breakdown_list: breakdownList, screen_date_list: screenDateList }] };
+}
+
+export function estimateRequest(inputs, path, validateSymbol) {
+  only(inputs, ['symbol', 'estimate_type', 'period_type', 'hist_count', 'fut_count']);
+  const query = new URLSearchParams();
+  if (Object.hasOwn(inputs, 'estimate_type')) {
+    check(estimateTypes.includes(inputs.estimate_type));
+    query.set('estimate_type', inputs.estimate_type);
+  }
+  if (Object.hasOwn(inputs, 'period_type')) {
+    check(estimatePeriodTypes.includes(inputs.period_type));
+    query.set('period_type', inputs.period_type);
+  }
+  if (Object.hasOwn(inputs, 'hist_count')) query.set('hist_count', integer(inputs.hist_count, 0, estimateLimit));
+  if (Object.hasOwn(inputs, 'fut_count')) query.set('fut_count', integer(inputs.fut_count, 0, estimateLimit));
+  const requestPath = path.replace('{symbol}', encodeURIComponent(validateSymbol(inputs.symbol)));
+  return { method: 'GET', path: query.size ? requestPath + '?' + query : requestPath };
+}
+
+function estimateRecord(item, reportedCurrency, periodType) {
+  earningsRecord(item);
+  const fiscalYear = whole(item.fiscal_year, 1000, 9999);
+  const fiscalQuarter = whole(item.fiscal_quarter, 1, 4);
+  const period = periodText(item.period_str);
+  const match = /^(\d{4})\/(Q[1-4]|H[12]|FY)$/.exec(period);
+  check(match && Number(match[1]) === fiscalYear, 'INVALID_PAGE');
+  const suffixes = { QUARTERLY: /^Q[1-4]$/, SEMI_ANNUAL: /^H[12]$/, ANNUAL: /^FY$/ };
+  if (periodType !== 'AUTO') check(suffixes[periodType].test(match[2]), 'INVALID_PAGE');
+  if (match[2].startsWith('Q')) check(Number(match[2].slice(1)) === fiscalQuarter, 'INVALID_PAGE');
+  const rowCurrency = currency(item.currency);
+  check(rowCurrency === reportedCurrency, 'CURRENCY_MISMATCH');
+  return { fiscal_year: fiscalYear, fiscal_quarter: fiscalQuarter, period_str: period,
+    actual_value: decimal(item.actual_value), consensus_mean: decimal(item.consensus_mean),
+    num_analysts: whole(item.num_analysts, 0, Number.MAX_SAFE_INTEGER), currency: rowCurrency };
+}
+
+export function estimatePage(inputs, response) {
+  const data = response.data;
+  check(data && typeof data === 'object' && !Array.isArray(data), 'INVALID_PAGE');
+  completePage(response.pagination);
+  check(estimatePeriodTypes.includes(data.period_type), 'INVALID_PAGE');
+  const reportedCurrency = currency(data.currency);
+  check(Array.isArray(data.historical_estimates) && data.historical_estimates.length <= estimateLimit, 'INVALID_PAGE');
+  check(Array.isArray(data.future_estimates) && data.future_estimates.length <= estimateLimit, 'INVALID_PAGE');
+  const historical = data.historical_estimates.map(item => estimateRecord(item, reportedCurrency, data.period_type));
+  const future = data.future_estimates.map(item => estimateRecord(item, reportedCurrency, data.period_type));
+  check(historical.length <= (inputs.hist_count ?? 8) && future.length <= (inputs.fut_count ?? 4), 'INVALID_PAGE');
+  check(new Set([...historical, ...future].map(row => row.period_str)).size === historical.length + future.length, 'INVALID_PAGE');
+  return { rows: [{ symbol: inputs.symbol, period_type: data.period_type, currency: reportedCurrency,
+    historical_estimates: historical, future_estimates: future }] };
 }
 
 function historyRecord(item) {
@@ -296,8 +352,25 @@ const moveShape = Object.freeze({
   params: Object.freeze({ count: Object.freeze({ integer: Object.freeze([1, 50]) }),
     overview_count: Object.freeze({ integer: Object.freeze([1, 50]) }) }),
 });
+const estimateRowShape = Object.freeze({
+  fields: recordFields(['fiscal_year', 'fiscal_quarter', 'period_str', 'actual_value', 'consensus_mean', 'num_analysts', 'currency']),
+  text: Object.freeze(['period_str', 'currency']), integers: Object.freeze(['fiscal_year', 'fiscal_quarter', 'num_analysts']),
+  decimal_text: Object.freeze(['actual_value', 'consensus_mean']), row_limit: estimateLimit,
+});
+const estimateShape = Object.freeze({
+  rows_path: Object.freeze([]), single_row: true,
+  fields: Object.freeze({ symbol: inputField('symbol'), period_type: rowField('period_type'), currency: rowField('currency'),
+    historical_estimates: rowField('historical_estimates'), future_estimates: rowField('future_estimates') }),
+  text: Object.freeze(['symbol', 'period_type', 'currency']),
+  nested: Object.freeze({ historical_estimates: estimateRowShape, future_estimates: estimateRowShape }),
+  params: Object.freeze({ estimate_type: Object.freeze({ enum: estimateTypes }),
+    period_type: Object.freeze({ enum: estimatePeriodTypes }),
+    hist_count: Object.freeze({ integer: Object.freeze([0, estimateLimit]) }),
+    fut_count: Object.freeze({ integer: Object.freeze([0, estimateLimit]) }) }),
+});
 const financialShapes = Object.freeze({
   quote_financials_revenue_breakdown: revenueShape,
+  quote_financials_estimate: estimateShape,
   quote_financials_earnings_price_history: historyShape,
   quote_financials_earnings_price_move: moveShape,
 });
