@@ -1,5 +1,7 @@
 // Local, read-only browser view of the package's verified reference index.
 import { readFile } from 'node:fs/promises';
+import { previewRevisionHeaders } from 'agentic-os/dev-release';
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { parseArgs } from 'node:util';
 import { openReferenceIndex } from '../references.mjs';
@@ -8,6 +10,7 @@ const { values } = parseArgs({ options: { port: { type: 'string' } } });
 const explicit = values.port ?? process.env.PORT;
 const port = explicit ?? '4178';
 if (!/^(0|[1-9][0-9]{0,4})$/.test(port) || Number(port) > 65535) throw Error('Expected a port from 0 to 65535');
+const revisionHeaders = previewRevisionHeaders(fileURLToPath(new URL('..', import.meta.url)));
 const read = name => readFile(new URL('../references/' + name, import.meta.url), 'utf8');
 const index = await read('index.json');
 const pin = await read('pin.json');
@@ -26,7 +29,7 @@ const server = createServer((request, response) => {
   if (!['GET', 'HEAD'].includes(request.method)) return response.writeHead(405, { Allow: 'GET, HEAD' }).end();
   const route = routes.get(request.url.split('?')[0]);
   if (!route) return response.writeHead(404).end();
-  response.writeHead(200, { 'Content-Type': route[0] + '; charset=utf-8', 'Cache-Control': 'no-store',
+  response.writeHead(200, { ...revisionHeaders, 'Content-Type': route[0] + '; charset=utf-8', 'Cache-Control': 'no-store',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'X-Content-Type-Options': 'nosniff' });
   response.end(request.method === 'HEAD' ? undefined : route[1]);
 });
