@@ -544,6 +544,92 @@ test('capital-flow MCP descriptors and arguments reuse the REST validation and r
     assert.throws(() => mcpArgs(history, { symbol, ...bad }), /INVALID_PARAMETER/);
 });
 
+const splitItem = {
+  dir_deci_pub_date: 1395158400, dir_deci_pub_date_str: '2014-03-19', reform_type: 'SPLIT', rate: '1->5',
+  ex_date: 1400083200, ex_date_str: '2014-05-15', sm_deci_date: 1399996800, sm_deci_date_str: '2014-05-14',
+  event_status: 'Plan Implementation', scheme_statement: 'Each existing share split into five subdivided shares.',
+  new_par_value: 0.00002, temp_share_code: '02988', temp_share_abbr_name: 'Tencent', new_trade_unit: 100,
+  shares_after_effect: 9319999970, temp_trade_begin_date: 1400083200, temp_trade_begin_date_str: '2014-05-15',
+  simul_trade_begin_date: 1400083200, simul_trade_begin_date_str: '2014-05-15',
+  simul_trade_end_date: 1400169600, simul_trade_end_date_str: '2014-05-16' };
+
+test('stock splits bind the requested symbol and preserve the reported event fields and exact decimals', () => {
+  const tool = 'quote_corporate_actions_stock_splits';
+  assert.equal(build(tool, { symbol }).path, '/api/v1.0/quote/HK.00700/corporate-actions/splits');
+  assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+  const parsed = project(tool, { symbol }, wire({ split_list: [splitItem] }));
+  assert.equal(parsed.rows.length, 1);
+  const row = parsed.rows[0];
+  assert.equal(row.symbol, symbol);
+  assert.equal(row.reform_type, 'SPLIT');
+  assert.equal(row.rate, '1->5');
+  assert.equal(row.ex_date, 1400083200);
+  assert.equal(row.ex_date_str, '2014-05-15');
+  assert.equal(row.new_trade_unit, 100);
+  assert.equal(row.temp_share_code, '02988');
+  assert.equal(row.simul_trade_end_date_str, '2014-05-16');
+  assert.equal(project(tool, { symbol: 'HK.00005' }, wire({ split_list: [splitItem] })).rows[0].symbol, 'HK.00005');
+  // Exact native decimal tokens survive the JSON number wire without floating-point loss.
+  const exact = wire({ split_list: [splitItem] }).replace('"new_par_value":0.00002', '"new_par_value":2e-05')
+    .replace('"shares_after_effect":9319999970', '"shares_after_effect":9007199254740993.1000');
+  const precise = project(tool, { symbol }, exact).rows[0];
+  assert.equal(precise.new_par_value, '2e-05');
+  assert.equal(precise.shares_after_effect, '9007199254740993.1000');
+  // The temporary-code and parallel-trading dates are absent for many events.
+  const { temp_trade_begin_date, temp_trade_begin_date_str, simul_trade_begin_date, simul_trade_begin_date_str,
+    simul_trade_end_date, simul_trade_end_date_str, ...core } = splitItem;
+  const sparse = project(tool, { symbol }, wire({ split_list: [core] })).rows[0];
+  assert.equal(Object.hasOwn(sparse, 'temp_trade_begin_date'), false);
+  assert.equal(Object.hasOwn(sparse, 'simul_trade_end_date_str'), false);
+  assert.equal(sparse.ex_date_str, '2014-05-15');
+  // HK symbols with no events return an empty list; no request cursor is advertised.
+  assert.deepEqual(project(tool, { symbol }, wire({ split_list: [] })).rows, []);
+  assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: 0, data: { split_list: [splitItem] }, pagination: { has_more: true } })), /INCOMPLETE_PAGE/);
+});
+
+test('stock splits reject malformed events, unknown reform types and provider error codes', () => {
+  const tool = 'quote_corporate_actions_stock_splits';
+  const { reform_type, ...noType } = splitItem;
+  assert.throws(() => project(tool, { symbol }, wire({ split_list: [noType] })), /INVALID_PAGE/);
+  for (const bad of [{ reform_type: 'MERGER' }, { ex_date: -1 }, { ex_date: 1.5 }, { ex_date_str: '2014-02-30' },
+    { dir_deci_pub_date: 8640000000001 }, { new_trade_unit: -1 }, { new_par_value: null }, { rate: 5 }])
+    assert.throws(() => project(tool, { symbol }, wire({ split_list: [{ ...splitItem, ...bad }] })), /INVALID_PAGE|PRECISION_UNKNOWN/);
+  // An optional date integer requires its paired market-date string.
+  const { simul_trade_end_date_str, ...missingStr } = splitItem;
+  assert.throws(() => project(tool, { symbol }, wire({ split_list: [missingStr] })), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol }, wire({ split_list: null })), /INVALID_PAGE/);
+  for (const bad of [{ symbol: 'hk.00700' }, { symbol: 'HK.00700', account: 'private' }, { symbol: 'A'.repeat(33) + '.X' }])
+    assert.throws(() => build(tool, bad), /INVALID_PARAMETER/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-2, 'PROVIDER_ERROR'],
+    [-4, 'PROVIDER_ERROR'], [-6, 'PROVIDER_ERROR']])
+    assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
+});
+
+test('stock-splits MCP descriptor and arguments reuse the REST validation and seal the reviewed shape', () => {
+  const tool = 'quote_corporate_actions_stock_splits';
+  const describe = marketFacade.describeMoomooCorporateActions, mcpArgs = marketFacade.buildMoomooCorporateActionsArguments;
+  const shape = describe(tool);
+  assert.equal(shape.route, marketRestRoutes[tool]);
+  assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+  assert.deepEqual(shape.rows_path, ['split_list']);
+  assert.deepEqual(shape.decimal_text, ['new_par_value', 'shares_after_effect']);
+  assert.deepEqual(shape.integers, ['dir_deci_pub_date', 'ex_date', 'sm_deci_date', 'temp_trade_begin_date',
+    'simul_trade_begin_date', 'simul_trade_end_date', 'new_trade_unit']);
+  assert.deepEqual(shape.nullable, ['temp_trade_begin_date', 'simul_trade_begin_date', 'simul_trade_end_date',
+    'temp_trade_begin_date_str', 'simul_trade_begin_date_str', 'simul_trade_end_date_str']);
+  assert.ok(shape.text.includes('symbol') && shape.text.includes('reform_type') && shape.text.includes('ex_date_str'));
+  assert.ok(Object.keys(shape.fields).length > 0);
+  shape.text.push('caller_mutation');
+  assert.ok(!describe(tool).text.includes('caller_mutation'));
+  assert.throws(() => describe('quote_corporate_actions_buybacks'), /UNSUPPORTED/);
+
+  assert.deepEqual(mcpArgs(tool, { symbol }), { symbol });
+  assert.equal(build(tool, mcpArgs(tool, { symbol })).path, build(tool, { symbol }).path);
+  assert.throws(() => mcpArgs(tool, { symbol, limit: 10 }), /INVALID_PARAMETER/);
+  assert.throws(() => mcpArgs(tool, { symbol: 'hk.00700' }), /INVALID_PARAMETER/);
+  assert.throws(() => mcpArgs('quote_corporate_actions_buybacks', { symbol }), /UNSUPPORTED/);
+});
+
 test('dividend dates and cursor bindings follow the requested market day and preserve source statements', () => {
   const op = 'rest_dividend_calendar', args = { market: 'US', date: '2026-10-16', page_size: 1, page_flag: 'a/b+1' };
   assert.equal(build(op, args).path, '/api/v1.0/quote/dividend-calendar?market=US&date=2026-10-16&page_size=1&page_flag=a%2Fb%2B1');

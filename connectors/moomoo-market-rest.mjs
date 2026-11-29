@@ -2,6 +2,7 @@
 import { WireNumber, check, only, root, string, integer, readWire, decimal, measure, marketDate, completePage } from './moomoo-rest-wire.mjs';
 import { capitalFlowRoutes, flowNumbers, flowRequest, flowPage } from './moomoo-capital-flow.mjs';
 import { analystConsensusRoutes, consensusNumbers, consensusRequest, consensusPage } from './moomoo-analyst-consensus.mjs';
+import { corporateActionsRoutes, splitNumbers, splitsRequest, splitsPage } from './moomoo-corporate-actions.mjs';
 import { calendarRoutes, calendarPage, calendarRequest } from './moomoo-calendar.mjs';
 import { rankRoutes, rankNumberKeys, rankRequest, rankPage } from './moomoo-rank.mjs';
 import { ipoRoutes, ipoNumberKeys, ipoRequest, ipoPage } from './moomoo-ipo.mjs';
@@ -14,6 +15,7 @@ export { arkRestRoutes, buildMoomooArkRequest, projectMoomooArkResponse, describ
 export { watchlistRestRoutes, buildMoomooWatchlistRequest, projectMoomooWatchlistResponse } from './moomoo-watchlist.mjs';
 export { describeMoomooCapitalFlow } from './moomoo-capital-flow.mjs';
 export { describeMoomooAnalystConsensus } from './moomoo-analyst-consensus.mjs';
+export { describeMoomooCorporateActions } from './moomoo-corporate-actions.mjs';
 
 const companyRoutes = Object.freeze({
   quote_company_executive_background: 'GET ' + root + '{symbol}/company/executive-background',
@@ -27,6 +29,7 @@ const companyNumberKeys = new Set(['begin_date', 'issue_date', 'shares', 'annual
 export const marketRestRoutes = Object.freeze({
   ...capitalFlowRoutes,
   ...analystConsensusRoutes,
+  ...corporateActionsRoutes,
   ...calendarRoutes,
   ...rankRoutes,
   ...ipoRoutes,
@@ -266,6 +269,16 @@ export function buildMoomooAnalystConsensusArguments(tool, inputs) {
   return { symbol: inputs.symbol };
 }
 
+// Advertised MCP arguments for the corporate-actions tools. Reuse the REST splitsRequest validation
+// verbatim; the event list is keyed only by the registered symbol parameter and carries no query cursor.
+const corporateMcpInputs = Object.freeze({ quote_corporate_actions_stock_splits: Object.freeze(['symbol']) });
+export function buildMoomooCorporateActionsArguments(tool, inputs) {
+  const allowed = corporateMcpInputs[tool]; check(allowed, 'UNSUPPORTED');
+  only(inputs, allowed);
+  splitsRequest(inputs, corporateActionsRoutes[tool].split(' ')[1], symbol);
+  return { symbol: inputs.symbol };
+}
+
 export function buildMoomooMarketRequest(tool, inputs) {
   check(typeof tool === 'string' && Object.hasOwn(marketRestRoutes, tool), 'UNSUPPORTED');
   const [method, path] = marketRestRoutes[tool].split(' ');
@@ -277,6 +290,7 @@ export function buildMoomooMarketRequest(tool, inputs) {
   if (Object.hasOwn(calendarRoutes, tool)) return calendarRequest(tool, inputs, path);
   if (Object.hasOwn(capitalFlowRoutes, tool)) return flowRequest(tool, inputs, path, symbol);
   if (Object.hasOwn(analystConsensusRoutes, tool)) return consensusRequest(inputs, path, symbol);
+  if (Object.hasOwn(corporateActionsRoutes, tool)) return splitsRequest(inputs, path, symbol);
   if (tool === 'quote_history_kline') return historyRequest(path, inputs);
   if (tool === 'quote_market_state') return { method, path, body: buildMoomooSessionArguments(tool, inputs) };
   if (tool === 'quote_trading_days') return { method, path: path + '?' + new URLSearchParams(buildMoomooSessionArguments(tool, inputs)) };
@@ -469,10 +483,11 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   const company = Object.hasOwn(companyRoutes, tool);
   const capital = Object.hasOwn(capitalFlowRoutes, tool);
   const consensus = Object.hasOwn(analystConsensusRoutes, tool);
+  const corporate = Object.hasOwn(corporateActionsRoutes, tool);
   const calendar = Object.hasOwn(calendarRoutes, tool);
   const rank = Object.hasOwn(rankRoutes, tool);
   const ipo = Object.hasOwn(ipoRoutes, tool);
-  const response = readWire(wire, company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : undefined);
+  const response = readWire(wire, company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? splitNumbers : undefined);
   check(Number.isSafeInteger(response?.ret_code), 'INVALID_PAGE');
   if (response.ret_code !== 0) {
     if ((capital || consensus || calendar || rank || ipo || company) && response.ret_code === -10) check(false, 'NO_DATA');
@@ -492,6 +507,7 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   if (calendar) return calendarPage(tool, inputs, response);
   if (capital) return flowPage(tool, inputs, response);
   if (consensus) return consensusPage(inputs, response);
+  if (corporate) return splitsPage(inputs, response);
   if (company) return companyPage(tool, inputs, response);
   const data = response.data;
   if (tool === 'quote_market_state' || tool === 'quote_trading_days') {
