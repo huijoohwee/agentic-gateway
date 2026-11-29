@@ -8,7 +8,8 @@ import { calendarRoutes, calendarPage, calendarRequest } from './moomoo-calendar
 import { rankRoutes, rankNumberKeys, rankRequest, rankPage } from './moomoo-rank.mjs';
 import { ipoRoutes, ipoNumberKeys, ipoRequest, ipoPage } from './moomoo-ipo.mjs';
 import { researchRestRoutes, buildMoomooResearchRequest, projectMoomooResearchResponse } from './moomoo-research.mjs';
-import { financialsRoutes, revenueBreakdownNumbers, revenueBreakdownPage, revenueBreakdownRequest } from './moomoo-financials.mjs';
+import { financialsRoutes, financialNumberKeys, earningsPriceHistoryPage, earningsPriceHistoryRequest,
+  earningsPriceMovePage, earningsPriceMoveRequest, revenueBreakdownPage, revenueBreakdownRequest } from './moomoo-financials.mjs';
 import { arkRestRoutes, buildMoomooArkRequest, projectMoomooArkResponse } from './moomoo-ark.mjs';
 export { describeMoomooIpo } from './moomoo-ipo.mjs';
 export { describeMoomooRanking } from './moomoo-rank.mjs';
@@ -292,20 +293,35 @@ export function buildMoomooCorporateActionsArguments(tool, inputs) {
 }
 
 export function buildMoomooFinancialsArguments(tool, inputs) {
-  check(tool === 'quote_financials_revenue_breakdown', 'UNSUPPORTED');
-  only(inputs, ['symbol', 'date', 'financial_type', 'currency_code']);
-  revenueBreakdownRequest(inputs, financialsRoutes[tool].split(' ')[1], symbol);
+  check(Object.hasOwn(financialsRoutes, tool), 'UNSUPPORTED');
+  const path = financialsRoutes[tool].split(' ')[1];
+  if (tool === 'quote_financials_revenue_breakdown') {
+    only(inputs, ['symbol', 'date', 'financial_type', 'currency_code']);
+    revenueBreakdownRequest(inputs, path, symbol);
+    return { symbol: inputs.symbol,
+      ...(Object.hasOwn(inputs, 'date') && { date: inputs.date }),
+      ...(Object.hasOwn(inputs, 'financial_type') && { financial_type: inputs.financial_type }),
+      ...(Object.hasOwn(inputs, 'currency_code') && { currency_code: inputs.currency_code }) };
+  }
+  if (tool === 'quote_financials_earnings_price_history') {
+    earningsPriceHistoryRequest(inputs, path, symbol);
+    return { symbol: inputs.symbol };
+  }
+  earningsPriceMoveRequest(inputs, path, symbol);
   return { symbol: inputs.symbol,
-    ...(Object.hasOwn(inputs, 'date') && { date: inputs.date }),
-    ...(Object.hasOwn(inputs, 'financial_type') && { financial_type: inputs.financial_type }),
-    ...(Object.hasOwn(inputs, 'currency_code') && { currency_code: inputs.currency_code }) };
+    ...(Object.hasOwn(inputs, 'count') && { count: inputs.count }),
+    ...(Object.hasOwn(inputs, 'overview_count') && { overview_count: inputs.overview_count }) };
 }
 
 export function buildMoomooMarketRequest(tool, inputs) {
   check(typeof tool === 'string' && Object.hasOwn(marketRestRoutes, tool), 'UNSUPPORTED');
   const [method, path] = marketRestRoutes[tool].split(' ');
   if (Object.hasOwn(companyRoutes, tool)) return companyRequest(tool, inputs, path);
-  if (Object.hasOwn(financialsRoutes, tool)) return revenueBreakdownRequest(inputs, path, symbol);
+  if (Object.hasOwn(financialsRoutes, tool)) {
+    if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownRequest(inputs, path, symbol);
+    if (tool === 'quote_financials_earnings_price_history') return earningsPriceHistoryRequest(inputs, path, symbol);
+    return earningsPriceMoveRequest(inputs, path, symbol);
+  }
   if (Object.hasOwn(ipoRoutes, tool)) return ipoRequest(tool, inputs, path);
   if (Object.hasOwn(researchRestRoutes, tool)) return buildMoomooResearchRequest(tool, inputs);
   if (Object.hasOwn(arkRestRoutes, tool)) return buildMoomooArkRequest(tool, inputs);
@@ -517,7 +533,7 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   const calendar = Object.hasOwn(calendarRoutes, tool);
   const rank = Object.hasOwn(rankRoutes, tool);
   const ipo = Object.hasOwn(ipoRoutes, tool);
-  const response = readWire(wire, financials ? revenueBreakdownNumbers : company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? dividendStatistics ? dividendStatisticsNumbers : buybacks ? buybackNumbers : splitNumbers : undefined);
+  const response = readWire(wire, financials ? financialNumberKeys(tool) : company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? dividendStatistics ? dividendStatisticsNumbers : buybacks ? buybackNumbers : splitNumbers : undefined);
   check(Number.isSafeInteger(response?.ret_code), 'INVALID_PAGE');
   if (response.ret_code !== 0) {
     if ((capital || consensus || calendar || rank || ipo || company || corporate || financials) && response.ret_code === -10) check(false, 'NO_DATA');
@@ -538,7 +554,11 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   if (capital) return flowPage(tool, inputs, response);
   if (consensus) return consensusPage(inputs, response);
   if (corporate) return dividendStatistics ? dividendStatisticsPage(inputs, response) : buybacks ? buybacksPage(inputs, response) : splitsPage(inputs, response);
-  if (financials) return revenueBreakdownPage(inputs, response);
+  if (financials) {
+    if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownPage(inputs, response);
+    if (tool === 'quote_financials_earnings_price_history') return earningsPriceHistoryPage(inputs, response);
+    return earningsPriceMovePage(inputs, response);
+  }
   if (company) return companyPage(tool, inputs, response);
   const data = response.data;
   if (tool === 'quote_market_state' || tool === 'quote_trading_days') {
