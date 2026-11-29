@@ -10,7 +10,7 @@ jobs:
   check:
     name: Integration Gate
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -22,6 +22,10 @@ jobs:
           baseline: cdb000925729a729732206a32de36e6bc7db011c
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Install Chromium for the Gateway surface gate
+        run: npx playwright install --with-deps chromium
+      - name: Require pointer and overlay checks on Gateway references
+        run: npm run test:browser
       - name: Verify pinned reference sources
         shell: bash
         run: |
