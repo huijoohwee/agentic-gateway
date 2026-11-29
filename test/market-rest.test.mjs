@@ -826,6 +826,99 @@ test('dividend statistics map documented provider refusals without fabricating r
     assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
 });
 
+const revenueBreakdownData = { period: '2025/FY', currency_code: 'CNY',
+  breakdown_list: [
+    { type: 1, item_list: [
+      { name: '增值服务', main_oper_income: 369281000000, ratio: 49.1218 },
+      { name: '金融科技及企业服务', main_oper_income: '229435000000.0000', ratio: '30.5194' },
+    ] },
+    { type: 4, item_list: [{ name: '中国内地', main_oper_income: 662119000000, ratio: 88.0751 }] },
+  ],
+  screen_date_list: [
+    { date: 1767110400, period_text: '2025/FY', financial_type: 7 },
+    { date: 1751212800, period_text: '2025/H1', financial_type: 5 },
+  ] };
+
+test('revenue breakdown binds fiscal selectors and preserves nested rows and exact amount tokens', () => {
+  const tool = 'quote_financials_revenue_breakdown';
+  assert.equal(build(tool, { symbol }).path, '/api/v1.0/quote/HK.00700/financials/revenue-breakdown');
+  assert.equal(build(tool, { symbol, date: 1767110400, financial_type: 7, currency_code: 'CNY' }).path,
+    '/api/v1.0/quote/HK.00700/financials/revenue-breakdown?date=1767110400&financial_type=7&currency_code=CNY');
+  assert.equal(build(tool, { symbol, currency_code: '' }).path, build(tool, { symbol }).path);
+  assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+  const parsed = project(tool, { symbol }, wire(revenueBreakdownData));
+  assert.deepEqual(parsed.rows, [{ symbol, ...revenueBreakdownData,
+    breakdown_list: [
+      { type: 1, item_list: [
+        { name: '增值服务', main_oper_income: '369281000000', ratio: '49.1218' },
+        { name: '金融科技及企业服务', main_oper_income: '229435000000.0000', ratio: '30.5194' },
+      ] },
+      { type: 4, item_list: [{ name: '中国内地', main_oper_income: '662119000000', ratio: '88.0751' }] },
+    ] }]);
+  const exact = wire(revenueBreakdownData).replace('"main_oper_income":369281000000', '"main_oper_income":9007199254740993.1000')
+    .replace('"ratio":49.1218', '"ratio":2e-05');
+  const row = project(tool, { symbol }, exact).rows[0];
+  assert.equal(row.breakdown_list[0].item_list[0].main_oper_income, '9007199254740993.1000');
+  assert.equal(row.breakdown_list[0].item_list[0].ratio, '2e-05');
+  assert.equal(project(tool, { symbol, date: 1767110400, financial_type: 7, currency_code: 'CNY' },
+    wire(revenueBreakdownData)).rows[0].period, '2025/FY');
+  assert.deepEqual(project(tool, { symbol }, wire({ ...revenueBreakdownData, breakdown_list: [], screen_date_list: [] })).rows[0]
+    .breakdown_list, []);
+});
+
+test('revenue breakdown refuses invalid selectors, malformed nested rows and mismatched periods', () => {
+  const tool = 'quote_financials_revenue_breakdown';
+  for (const bad of [{ symbol: 'hk.00700' }, { symbol, date: -1 }, { symbol, date: 100000000000 },
+    { symbol, date: 1.5 }, { symbol, financial_type: 9 }, { symbol, financial_type: '7' },
+    { symbol, currency_code: 'Cny' }, { symbol, currency_code: 'X'.repeat(11) }, { symbol, limit: 5 }])
+    assert.throws(() => build(tool, bad), /INVALID_PARAMETER/);
+  for (const bad of [
+    { period: '' }, { currency_code: 'cny' }, { breakdown_list: null }, { screen_date_list: null },
+    { breakdown_list: [{ type: 3, item_list: revenueBreakdownData.breakdown_list[0].item_list }] },
+    { breakdown_list: [{ type: 1, item_list: [] }] },
+    { breakdown_list: [revenueBreakdownData.breakdown_list[0], revenueBreakdownData.breakdown_list[0]] },
+    { breakdown_list: [{ type: 1, item_list: [revenueBreakdownData.breakdown_list[0].item_list[0],
+      revenueBreakdownData.breakdown_list[0].item_list[0]] }] },
+    { breakdown_list: [{ type: 1, item_list: [{ name: 'x', main_oper_income: 1, ratio: 100.1 }] }] },
+    { screen_date_list: [revenueBreakdownData.screen_date_list[0], revenueBreakdownData.screen_date_list[0]] },
+    { screen_date_list: [{ date: 1767110400, period_text: '2025/FY', financial_type: 9 }] },
+  ]) assert.throws(() => project(tool, { symbol }, wire({ ...revenueBreakdownData, ...bad })), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol, date: 1 }, wire(revenueBreakdownData)), /PERIOD_MISMATCH/);
+  assert.throws(() => project(tool, { symbol, financial_type: 1 }, wire(revenueBreakdownData)), /PERIOD_MISMATCH/);
+  assert.throws(() => project(tool, { symbol, currency_code: 'USD' }, wire(revenueBreakdownData)), /CURRENCY_MISMATCH/);
+  assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: 0, data: revenueBreakdownData,
+    pagination: { has_more: true } })), /INCOMPLETE_PAGE/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-5, 'PROVIDER_ERROR']])
+    assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
+});
+
+test('revenue-breakdown MCP descriptor and arguments reuse the REST validation and seal nested limits', () => {
+  const tool = 'quote_financials_revenue_breakdown';
+  const describe = marketFacade.describeMoomooFinancials, mcpArgs = marketFacade.buildMoomooFinancialsArguments;
+  const shape = describe(tool);
+  assert.equal(shape.route, marketRestRoutes[tool]);
+  assert.equal(shape.single_row, true);
+  assert.deepEqual(shape.rows_path, []);
+  assert.deepEqual(shape.params.date.integer, [0, 99999999999]);
+  assert.deepEqual(shape.params.financial_type.enum, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(shape.nested.breakdown_list.row_limit, 4);
+  assert.equal(shape.nested.breakdown_list.nested.item_list.row_limit, 600);
+  assert.equal(shape.nested.screen_date_list.row_limit, 600);
+  assert.deepEqual(shape.nested.breakdown_list.nested.item_list.decimal_text, ['main_oper_income', 'ratio']);
+  shape.nested.breakdown_list.nested.item_list.text.push('caller_mutation');
+  assert.ok(!describe(tool).nested.breakdown_list.nested.item_list.text.includes('caller_mutation'));
+  assert.throws(() => describe('quote_financials_statements'), /UNSUPPORTED/);
+  for (const inputs of [{ symbol }, { symbol, date: 1767110400, financial_type: 7, currency_code: 'CNY' },
+    { symbol, currency_code: '' }]) {
+    assert.deepEqual(mcpArgs(tool, inputs), inputs);
+    assert.equal(build(tool, mcpArgs(tool, inputs)).path, build(tool, inputs).path);
+  }
+  for (const bad of [{ symbol, date: -1 }, { symbol, financial_type: 9 }, { symbol, currency_code: 'usd' },
+    { symbol, annual_count: 2 }]) assert.throws(() => mcpArgs(tool, bad), /INVALID_PARAMETER/);
+  assert.throws(() => mcpArgs('quote_financials_statements', { symbol }), /UNSUPPORTED/);
+});
+
 test('dividend dates and cursor bindings follow the requested market day and preserve source statements', () => {
   const op = 'rest_dividend_calendar', args = { market: 'US', date: '2026-10-16', page_size: 1, page_flag: 'a/b+1' };
   assert.equal(build(op, args).path, '/api/v1.0/quote/dividend-calendar?market=US&date=2026-10-16&page_size=1&page_flag=a%2Fb%2B1');
