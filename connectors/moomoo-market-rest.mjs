@@ -2,7 +2,7 @@
 import { WireNumber, check, only, root, string, integer, readWire, decimal, measure, marketDate, completePage } from './moomoo-rest-wire.mjs';
 import { capitalFlowRoutes, flowNumbers, flowRequest, flowPage } from './moomoo-capital-flow.mjs';
 import { analystConsensusRoutes, consensusNumbers, consensusRequest, consensusPage } from './moomoo-analyst-consensus.mjs';
-import { corporateActionsRoutes, splitNumbers, splitsRequest, splitsPage } from './moomoo-corporate-actions.mjs';
+import { corporateActionsRoutes, buybackNumbers, buybacksPage, buybacksRequest, splitNumbers, splitsRequest, splitsPage } from './moomoo-corporate-actions.mjs';
 import { calendarRoutes, calendarPage, calendarRequest } from './moomoo-calendar.mjs';
 import { rankRoutes, rankNumberKeys, rankRequest, rankPage } from './moomoo-rank.mjs';
 import { ipoRoutes, ipoNumberKeys, ipoRequest, ipoPage } from './moomoo-ipo.mjs';
@@ -269,13 +269,21 @@ export function buildMoomooAnalystConsensusArguments(tool, inputs) {
   return { symbol: inputs.symbol };
 }
 
-// Advertised MCP arguments for the corporate-actions tools. Reuse the REST splitsRequest validation
-// verbatim; the event list is keyed only by the registered symbol parameter and carries no query cursor.
-const corporateMcpInputs = Object.freeze({ quote_corporate_actions_stock_splits: Object.freeze(['symbol']) });
+const corporateMcpInputs = Object.freeze({
+  quote_corporate_actions_stock_splits: Object.freeze(['symbol']),
+  quote_corporate_actions_buybacks: Object.freeze(['symbol', 'next_key', 'limit']),
+});
 export function buildMoomooCorporateActionsArguments(tool, inputs) {
   const allowed = corporateMcpInputs[tool]; check(allowed, 'UNSUPPORTED');
   only(inputs, allowed);
-  splitsRequest(inputs, corporateActionsRoutes[tool].split(' ')[1], symbol);
+  const path = corporateActionsRoutes[tool].split(' ')[1];
+  if (tool === 'quote_corporate_actions_buybacks') {
+    buybacksRequest(inputs, path, symbol);
+    return { symbol: inputs.symbol,
+      ...(Object.hasOwn(inputs, 'next_key') && { next_key: inputs.next_key }),
+      ...(Object.hasOwn(inputs, 'limit') && { limit: inputs.limit }) };
+  }
+  splitsRequest(inputs, path, symbol);
   return { symbol: inputs.symbol };
 }
 
@@ -290,7 +298,8 @@ export function buildMoomooMarketRequest(tool, inputs) {
   if (Object.hasOwn(calendarRoutes, tool)) return calendarRequest(tool, inputs, path);
   if (Object.hasOwn(capitalFlowRoutes, tool)) return flowRequest(tool, inputs, path, symbol);
   if (Object.hasOwn(analystConsensusRoutes, tool)) return consensusRequest(inputs, path, symbol);
-  if (Object.hasOwn(corporateActionsRoutes, tool)) return splitsRequest(inputs, path, symbol);
+  if (Object.hasOwn(corporateActionsRoutes, tool))
+    return tool === 'quote_corporate_actions_buybacks' ? buybacksRequest(inputs, path, symbol) : splitsRequest(inputs, path, symbol);
   if (tool === 'quote_history_kline') return historyRequest(path, inputs);
   if (tool === 'quote_market_state') return { method, path, body: buildMoomooSessionArguments(tool, inputs) };
   if (tool === 'quote_trading_days') return { method, path: path + '?' + new URLSearchParams(buildMoomooSessionArguments(tool, inputs)) };
@@ -484,21 +493,22 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   const capital = Object.hasOwn(capitalFlowRoutes, tool);
   const consensus = Object.hasOwn(analystConsensusRoutes, tool);
   const corporate = Object.hasOwn(corporateActionsRoutes, tool);
+  const buybacks = corporate && tool === 'quote_corporate_actions_buybacks';
   const calendar = Object.hasOwn(calendarRoutes, tool);
   const rank = Object.hasOwn(rankRoutes, tool);
   const ipo = Object.hasOwn(ipoRoutes, tool);
-  const response = readWire(wire, company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? splitNumbers : undefined);
+  const response = readWire(wire, company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? buybacks ? buybackNumbers : splitNumbers : undefined);
   check(Number.isSafeInteger(response?.ret_code), 'INVALID_PAGE');
   if (response.ret_code !== 0) {
-    if ((capital || consensus || calendar || rank || ipo || company) && response.ret_code === -10) check(false, 'NO_DATA');
-    if ((capital || consensus || calendar || rank || ipo || company) && response.ret_code === -8) check(false, 'UNSUPPORTED');
+    if ((capital || consensus || calendar || rank || ipo || company || corporate) && response.ret_code === -10) check(false, 'NO_DATA');
+    if ((capital || consensus || calendar || rank || ipo || company || corporate) && response.ret_code === -8) check(false, 'UNSUPPORTED');
     if (tool === 'quote_history_kline') {
       if (response.ret_code === -3 && response.error?.code === 'invalid_page_token') check(false, 'INVALID_PAGE_TOKEN');
       const errors = { [-8]: 'UNSUPPORTED', [-11]: 'RATE_LIMITED', [-12]: 'HISTORY_QUOTA_EXCEEDED', [-13]: 'QUOTA_UNAVAILABLE' };
       if (Object.hasOwn(errors, response.ret_code)) check(false, errors[response.ret_code]);
     }
-    if ((calendar || ipo || consensus) && response.ret_code === -9) check(false, 'PERMISSION_DENIED');
-    if ((calendar || ipo || consensus) && response.ret_code === -11) check(false, 'RATE_LIMITED');
+    if ((calendar || ipo || consensus || corporate) && response.ret_code === -9) check(false, 'PERMISSION_DENIED');
+    if ((calendar || ipo || consensus || corporate) && response.ret_code === -11) check(false, 'RATE_LIMITED');
     const codes = { [-3]: 'INVALID_PARAMETER', [-7]: 'INVALID_SYMBOL', ...(tool === 'quote_cur_kline' && { [-4]: 'INVALID_SYMBOL' }) };
     check(false, Object.hasOwn(codes, response.ret_code) ? codes[response.ret_code] : 'PROVIDER_ERROR');
   }
@@ -507,7 +517,7 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   if (calendar) return calendarPage(tool, inputs, response);
   if (capital) return flowPage(tool, inputs, response);
   if (consensus) return consensusPage(inputs, response);
-  if (corporate) return splitsPage(inputs, response);
+  if (corporate) return buybacks ? buybacksPage(inputs, response) : splitsPage(inputs, response);
   if (company) return companyPage(tool, inputs, response);
   const data = response.data;
   if (tool === 'quote_market_state' || tool === 'quote_trading_days') {
