@@ -434,6 +434,77 @@ test('capital distribution and historical flow retain exact native-currency valu
     assert.throws(() => build(history, { symbol, ...bad }), /INVALID_PARAMETER/);
 });
 
+test('analyst consensus binds the requested symbol and preserves the reported rating scale and exact ratios', () => {
+  const tool = 'quote_research_analyst_consensus';
+  assert.equal(build(tool, { symbol }).path, '/api/v1.0/quote/HK.00700/research/analyst-consensus');
+  assert.equal(build(tool, { symbol: 'US.AAPL' }).path, '/api/v1.0/quote/US.AAPL/research/analyst-consensus');
+  assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+  const data = { rating: 5, total: 44, strong_buy: 77.273, buy: 22.727, hold: 0, underperform: 0, sell: 0,
+    average: 686.71, highest: 794.73, lowest: 560, num_of_target_analysts: 38, update_time: 1780194341, update_time_str: '2026-05-31' };
+  const parsed = project(tool, { symbol }, wire(data));
+  assert.equal(parsed.rows.length, 1);
+  const row = parsed.rows[0];
+  assert.equal(row.symbol, symbol);
+  assert.equal(row.rating, 5);
+  assert.equal(row.total, 44);
+  assert.equal(row.num_of_target_analysts, 38);
+  assert.equal(row.update_time, 1780194341);
+  assert.equal(row.update_time_str, '2026-05-31');
+  assert.equal(project(tool, { symbol: 'US.AAPL' }, wire(data)).rows[0].symbol, 'US.AAPL');
+  // Exact native decimal tokens survive the JSON number wire without floating-point loss.
+  const exact = wire(data).replace('"strong_buy":77.273', '"strong_buy":9007199254740993.1000').replace('"lowest":560', '"lowest":560.00');
+  const precise = project(tool, { symbol }, exact).rows[0];
+  assert.equal(precise.strong_buy, '9007199254740993.1000');
+  assert.equal(precise.lowest, '560.00');
+  assert.equal(precise.average, '686.71');
+  // num_of_target_analysts is absent when the provider reports no target-price estimates.
+  const { num_of_target_analysts, ...noTargets } = data;
+  assert.equal(Object.hasOwn(project(tool, { symbol }, wire(noTargets)).rows[0], 'num_of_target_analysts'), false);
+  // A single aggregate row per symbol; no pagination is advertised.
+  assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: 0, data, pagination: { has_more: true } })), /INCOMPLETE_PAGE/);
+});
+
+test('analyst consensus rejects out-of-scale ratings, malformed clocks and provider error codes', () => {
+  const tool = 'quote_research_analyst_consensus';
+  const data = { rating: 4, total: 10, strong_buy: 50, buy: 30, hold: 10, underperform: 5, sell: 5,
+    average: 100, highest: 120, lowest: 80, update_time: 1780194341, update_time_str: '2026-05-31' };
+  const { rating, ...noRating } = data;
+  assert.throws(() => project(tool, { symbol }, wire(noRating)), /INVALID_PAGE/);
+  for (const bad of [{ rating: 0 }, { rating: 6 }, { total: -1 }, { update_time: -1 }, { update_time: 1.5 },
+    { update_time: 8640000000001 }, { update_time_str: '2026-02-30' }, { strong_buy: null }, { num_of_target_analysts: -1 }])
+    assert.throws(() => project(tool, { symbol }, wire({ ...data, ...bad })), /INVALID_PAGE|PRECISION_UNKNOWN/);
+  for (const bad of [{ symbol: 'hk.00700' }, { symbol: 'US.AAPL', account: 'private' }, { symbol: 'A'.repeat(33) + '.X' }])
+    assert.throws(() => build(tool, bad), /INVALID_PARAMETER/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED']])
+    assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
+});
+
+test('analyst-consensus MCP descriptor and arguments reuse the REST validation and seal the reviewed shape', () => {
+  const tool = 'quote_research_analyst_consensus';
+  const describe = marketFacade.describeMoomooAnalystConsensus, mcpArgs = marketFacade.buildMoomooAnalystConsensusArguments;
+  const shape = describe(tool);
+  assert.equal(shape.route, marketRestRoutes[tool]);
+  assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+  assert.equal(shape.single_row, true);
+  assert.deepEqual(shape.rows_path, []);
+  assert.deepEqual(shape.decimal_text, ['strong_buy', 'buy', 'hold', 'underperform', 'sell', 'average', 'highest', 'lowest']);
+  assert.deepEqual(shape.integers, ['rating', 'total', 'num_of_target_analysts', 'update_time']);
+  assert.deepEqual(shape.nullable, ['num_of_target_analysts']);
+  assert.deepEqual(shape.text, ['symbol', 'update_time_str']);
+  assert.ok(Object.keys(shape.fields).length > 0);
+  shape.text.push('caller_mutation');
+  assert.ok(!describe(tool).text.includes('caller_mutation'));
+  assert.throws(() => describe('quote_research_rating_summary'), /UNSUPPORTED/);
+
+  assert.deepEqual(mcpArgs(tool, { symbol }), { symbol });
+  // The advertised MCP argument round-trips to the identical reviewed REST request.
+  assert.equal(build(tool, mcpArgs(tool, { symbol })).path, build(tool, { symbol }).path);
+  assert.throws(() => mcpArgs(tool, { symbol, rating: 5 }), /INVALID_PARAMETER/);
+  assert.throws(() => mcpArgs(tool, { symbol: 'hk.00700' }), /INVALID_PARAMETER/);
+  assert.throws(() => mcpArgs('quote_research_rating_summary', { symbol }), /UNSUPPORTED/);
+});
+
 test('capital-flow MCP descriptors and arguments reuse the REST validation and refuse the unadvertised cursor', () => {
   const snapshot = 'quote_capital_distribution', history = 'quote_capital_flow_history';
   const describe = marketFacade.describeMoomooCapitalFlow, mcpArgs = marketFacade.buildMoomooCapitalFlowArguments;
