@@ -3,6 +3,7 @@ import { check, completePage, decimal, integer, marketDate, only, opaqueCursor, 
 export const corporateActionsRoutes = Object.freeze({
   quote_corporate_actions_stock_splits: 'GET ' + root + '{symbol}/corporate-actions/splits',
   quote_corporate_actions_buybacks: 'GET ' + root + '{symbol}/corporate-actions/buybacks',
+  quote_corporate_actions_dividend_statistics: 'GET ' + root + '{symbol}/corporate-actions/dividend-statistics',
 });
 const seconds = (n, code) => integer(n, 0, 8640000000000, code);
 const dates = ['dir_deci_pub_date', 'ex_date', 'sm_deci_date'];
@@ -95,6 +96,52 @@ export function buybacksPage(inputs, response) {
   check(opaqueCursor(cursor, 1000), 'INVALID_PAGE');
   check(page.has_more ? cursor.length > 0 && cursor !== (inputs.next_key ?? '') && rows.length > 0 : cursor === '', 'INVALID_PAGE');
   return { rows, pagination: { has_more: page.has_more, next_page_token: page.has_more ? cursor : null } };
+}
+
+const dividendSummaryNumbers = ['dividend_yield_ttm', 'payout_ratio_lfy'];
+const annualDividendNumbers = ['annual_dividend_per_share', 'annual_dividend_yield'];
+export const dividendStatisticsNumbers = new Set([...dividendSummaryNumbers, ...annualDividendNumbers]);
+const dividendEventDates = ['ex_date', 'payable_date', 'pub_date'];
+
+export function dividendStatisticsRequest(inputs, path, symbol) {
+  only(inputs, ['symbol', 'annual_count']);
+  const query = new URLSearchParams();
+  if (Object.hasOwn(inputs, 'annual_count')) query.set('annual_count', integer(inputs.annual_count, 1, 30));
+  const requestPath = path.replace('{symbol}', encodeURIComponent(symbol(inputs.symbol)));
+  return { method: 'GET', path: query.size ? requestPath + '?' + query : requestPath };
+}
+
+function dividendEvent(event, prefix, withTimestamp) {
+  check(event && typeof event === 'object' && !Array.isArray(event), 'INVALID_PAGE');
+  if (prefix === 'next' && Object.keys(event).length === 0) return {};
+  const row = { statement: string(event.statement) };
+  for (const key of dividendEventDates) row[key] = marketDate(event[key]);
+  if (withTimestamp) row.ex_date_timestamp = seconds(event.ex_date_timestamp, 'INVALID_PAGE');
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [prefix + '_' + key, value]));
+}
+
+export function dividendStatisticsPage(inputs, response) {
+  const data = response.data;
+  check(data && typeof data === 'object' && !Array.isArray(data), 'INVALID_PAGE');
+  completePage(response.pagination);
+  check(Array.isArray(data.annual_dividends), 'INVALID_PAGE');
+  const annualDividends = data.annual_dividends.map(item => {
+    check(item && typeof item === 'object' && !Array.isArray(item), 'INVALID_PAGE');
+    check(typeof item.year === 'string' && /^\d{4}$/.test(item.year) && item.year !== '0000', 'INVALID_PAGE');
+    return { year: item.year, annual_dividend_per_share: decimal(item.annual_dividend_per_share),
+      annual_dividend_yield: decimal(item.annual_dividend_yield), currency: string(item.currency) };
+  });
+  check(annualDividends.length <= (inputs.annual_count ?? 5), 'INVALID_PAGE');
+  for (let i = 1; i < annualDividends.length; i += 1)
+    check(annualDividends[i].year < annualDividends[i - 1].year, 'INVALID_PAGE');
+  const row = { symbol: inputs.symbol,
+    dividend_count: integer(data.dividend_count, 0, Number.MAX_SAFE_INTEGER, 'INVALID_PAGE'),
+    ...Object.fromEntries(dividendSummaryNumbers.map(key => [key, decimal(data[key])])),
+    distribution_frequency: integer(data.distribution_frequency, 0, Number.MAX_SAFE_INTEGER, 'INVALID_PAGE'),
+    ...dividendEvent(data.recent_dividend, 'recent', true),
+    ...dividendEvent(data.next_dividend, 'next', false),
+    annual_dividends: annualDividends };
+  return { rows: [row] };
 }
 
 const inputField = name => Object.freeze({ source: 'input', path: Object.freeze([name]) });

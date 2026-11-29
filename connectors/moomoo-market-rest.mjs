@@ -2,7 +2,8 @@
 import { WireNumber, check, only, root, string, integer, readWire, decimal, measure, marketDate, completePage } from './moomoo-rest-wire.mjs';
 import { capitalFlowRoutes, flowNumbers, flowRequest, flowPage } from './moomoo-capital-flow.mjs';
 import { analystConsensusRoutes, consensusNumbers, consensusRequest, consensusPage } from './moomoo-analyst-consensus.mjs';
-import { corporateActionsRoutes, buybackNumbers, buybacksPage, buybacksRequest, splitNumbers, splitsRequest, splitsPage } from './moomoo-corporate-actions.mjs';
+import { corporateActionsRoutes, buybackNumbers, buybacksPage, buybacksRequest, dividendStatisticsNumbers,
+  dividendStatisticsPage, dividendStatisticsRequest, splitNumbers, splitsRequest, splitsPage } from './moomoo-corporate-actions.mjs';
 import { calendarRoutes, calendarPage, calendarRequest } from './moomoo-calendar.mjs';
 import { rankRoutes, rankNumberKeys, rankRequest, rankPage } from './moomoo-rank.mjs';
 import { ipoRoutes, ipoNumberKeys, ipoRequest, ipoPage } from './moomoo-ipo.mjs';
@@ -298,8 +299,11 @@ export function buildMoomooMarketRequest(tool, inputs) {
   if (Object.hasOwn(calendarRoutes, tool)) return calendarRequest(tool, inputs, path);
   if (Object.hasOwn(capitalFlowRoutes, tool)) return flowRequest(tool, inputs, path, symbol);
   if (Object.hasOwn(analystConsensusRoutes, tool)) return consensusRequest(inputs, path, symbol);
-  if (Object.hasOwn(corporateActionsRoutes, tool))
-    return tool === 'quote_corporate_actions_buybacks' ? buybacksRequest(inputs, path, symbol) : splitsRequest(inputs, path, symbol);
+  if (Object.hasOwn(corporateActionsRoutes, tool)) {
+    if (tool === 'quote_corporate_actions_buybacks') return buybacksRequest(inputs, path, symbol);
+    if (tool === 'quote_corporate_actions_dividend_statistics') return dividendStatisticsRequest(inputs, path, symbol);
+    return splitsRequest(inputs, path, symbol);
+  }
   if (tool === 'quote_history_kline') return historyRequest(path, inputs);
   if (tool === 'quote_market_state') return { method, path, body: buildMoomooSessionArguments(tool, inputs) };
   if (tool === 'quote_trading_days') return { method, path: path + '?' + new URLSearchParams(buildMoomooSessionArguments(tool, inputs)) };
@@ -494,10 +498,11 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   const consensus = Object.hasOwn(analystConsensusRoutes, tool);
   const corporate = Object.hasOwn(corporateActionsRoutes, tool);
   const buybacks = corporate && tool === 'quote_corporate_actions_buybacks';
+  const dividendStatistics = corporate && tool === 'quote_corporate_actions_dividend_statistics';
   const calendar = Object.hasOwn(calendarRoutes, tool);
   const rank = Object.hasOwn(rankRoutes, tool);
   const ipo = Object.hasOwn(ipoRoutes, tool);
-  const response = readWire(wire, company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? buybacks ? buybackNumbers : splitNumbers : undefined);
+  const response = readWire(wire, company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? dividendStatistics ? dividendStatisticsNumbers : buybacks ? buybackNumbers : splitNumbers : undefined);
   check(Number.isSafeInteger(response?.ret_code), 'INVALID_PAGE');
   if (response.ret_code !== 0) {
     if ((capital || consensus || calendar || rank || ipo || company || corporate) && response.ret_code === -10) check(false, 'NO_DATA');
@@ -517,7 +522,7 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   if (calendar) return calendarPage(tool, inputs, response);
   if (capital) return flowPage(tool, inputs, response);
   if (consensus) return consensusPage(inputs, response);
-  if (corporate) return buybacks ? buybacksPage(inputs, response) : splitsPage(inputs, response);
+  if (corporate) return dividendStatistics ? dividendStatisticsPage(inputs, response) : buybacks ? buybacksPage(inputs, response) : splitsPage(inputs, response);
   if (company) return companyPage(tool, inputs, response);
   const data = response.data;
   if (tool === 'quote_market_state' || tool === 'quote_trading_days') {
