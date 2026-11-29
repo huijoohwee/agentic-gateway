@@ -10,7 +10,8 @@ import { ipoRoutes, ipoNumberKeys, ipoRequest, ipoPage } from './moomoo-ipo.mjs'
 import { researchRestRoutes, buildMoomooResearchRequest, projectMoomooResearchResponse } from './moomoo-research.mjs';
 import { financialsRoutes, financialNumberKeys, earningsPriceHistoryPage, earningsPriceHistoryRequest,
   earningsPriceMovePage, earningsPriceMoveRequest, revenueBreakdownPage, revenueBreakdownRequest,
-  estimatePage, estimateRequest } from './moomoo-financials.mjs';
+  estimatePage, estimateRequest, earningsCardPage, earningsCardRequest, jpPerformanceProgressPage,
+  jpPerformanceRequest, jpPerformanceRevisedPage } from './moomoo-financials.mjs';
 import { arkRestRoutes, buildMoomooArkRequest, projectMoomooArkResponse } from './moomoo-ark.mjs';
 export { describeMoomooIpo } from './moomoo-ipo.mjs';
 export { describeMoomooRanking } from './moomoo-rank.mjs';
@@ -295,6 +296,8 @@ export function buildMoomooCorporateActionsArguments(tool, inputs) {
 
 export function buildMoomooFinancialsArguments(tool, inputs) {
   check(Object.hasOwn(financialsRoutes, tool), 'UNSUPPORTED');
+  check(!['quote_financials_earnings_card', 'quote_financials_jp_performance_progress',
+    'quote_financials_jp_performance_revised'].includes(tool), 'INVALID_MAPPING');
   const path = financialsRoutes[tool].split(' ')[1];
   if (tool === 'quote_financials_revenue_breakdown') {
     only(inputs, ['symbol', 'date', 'financial_type', 'currency_code']);
@@ -330,7 +333,11 @@ export function buildMoomooMarketRequest(tool, inputs) {
     if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownRequest(inputs, path, symbol);
     if (tool === 'quote_financials_estimate') return estimateRequest(inputs, path, symbol);
     if (tool === 'quote_financials_earnings_price_history') return earningsPriceHistoryRequest(inputs, path, symbol);
-    return earningsPriceMoveRequest(inputs, path, symbol);
+    if (tool === 'quote_financials_earnings_price_move') return earningsPriceMoveRequest(inputs, path, symbol);
+    if (tool === 'quote_financials_earnings_card') return earningsCardRequest(inputs, path, symbol);
+    if (tool === 'quote_financials_jp_performance_progress' || tool === 'quote_financials_jp_performance_revised')
+      return jpPerformanceRequest(inputs, path, symbol);
+    check(false, 'UNSUPPORTED');
   }
   if (Object.hasOwn(ipoRoutes, tool)) return ipoRequest(tool, inputs, path);
   if (Object.hasOwn(researchRestRoutes, tool)) return buildMoomooResearchRequest(tool, inputs);
@@ -568,7 +575,11 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
     if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownPage(inputs, response);
     if (tool === 'quote_financials_estimate') return estimatePage(inputs, response);
     if (tool === 'quote_financials_earnings_price_history') return earningsPriceHistoryPage(inputs, response);
-    return earningsPriceMovePage(inputs, response);
+    if (tool === 'quote_financials_earnings_price_move') return earningsPriceMovePage(inputs, response);
+    if (tool === 'quote_financials_earnings_card') return earningsCardPage(inputs, response);
+    if (tool === 'quote_financials_jp_performance_progress') return jpPerformanceProgressPage(inputs, response);
+    if (tool === 'quote_financials_jp_performance_revised') return jpPerformanceRevisedPage(inputs, response);
+    check(false, 'UNSUPPORTED');
   }
   if (company) return companyPage(tool, inputs, response);
   const data = response.data;
