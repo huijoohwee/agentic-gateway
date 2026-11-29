@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildMoomooMarketRequest as build, projectMoomooMarketResponse as project, marketRestRoutes, describeMoomooCompany,
-  describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
+  describeMoomooOwnerPlate, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { publicRoutes } from 'agentic-gateway/connectors/moomoo-coverage';
 import catalog from 'agentic-gateway/connectors/moomoo-catalog.json' with { type: 'json' };
 import { buildMoomooWatchlistRequest as buildWatchlist, projectMoomooWatchlistResponse as readWatchlist,
@@ -131,6 +131,40 @@ test('company research projections retain source text, numeric tokens, market da
   assert.throws(() => project('quote_company_operational_efficiency', { symbol }, '{"ret_code":-10}'), /NO_DATA/);
   assert.throws(() => project('quote_company_operational_efficiency', { symbol }, '{"ret_code":-8}'), /UNSUPPORTED/);
   assert.throws(() => project('quote_company_operational_efficiency', { symbol }, wire({ currency_code: 'CNY', item_list: [], pagination: { has_more: true } })), /INVALID_PAGE/);
+});
+
+test('owner plate binds one symbol, preserves sector fields and accepts the documented minimal example', () => {
+  const tool = 'quote_owner_plate';
+  assert.equal(marketRestRoutes[tool], 'GET /api/v1.0/quote/{symbol}/owner-plate');
+  assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+  assert.deepEqual(build(tool, { symbol }), { method: 'GET', path: '/api/v1.0/quote/HK.00700/owner-plate' });
+  for (const inputs of [{}, { symbol: 'hk.00700' }, { symbol: '../HK.00700' }, { symbol, limit: 1 }])
+    assert.throws(() => build(tool, inputs), /INVALID_PARAMETER/);
+  const descriptor = describeMoomooOwnerPlate();
+  assert.equal(descriptor.route, marketRestRoutes[tool]);
+  assert.deepEqual(descriptor.rows_path, ['sectors']);
+  assert.equal(descriptor.series_limit, 600);
+  assert.deepEqual(descriptor.optional, ['sc_name', 'tc_name', 'plate_sc_name', 'plate_tc_name']);
+  assert.deepEqual(Object.keys(descriptor.fields), ['symbol', 'name', 'sc_name', 'tc_name', 'plate_code', 'plate_name',
+    'plate_sc_name', 'plate_tc_name', 'plate_type']);
+  descriptor.fields.symbol.path.push('caller_mutation');
+  assert.deepEqual(describeMoomooOwnerPlate().fields.symbol.path, ['symbol']);
+
+  const sector = { name: '富途控股', sc_name: '富途控股', tc_name: '富途控股', plate_code: 'US.LIST2517',
+    plate_name: 'Popular Chinese Concept Stocks', plate_sc_name: '热门中概股', plate_tc_name: '熱門中概股', plate_type: 'CONCEPT' };
+  assert.deepEqual(project(tool, { symbol }, wire({ sectors: [sector] })), { rows: [{ symbol, ...sector }] });
+  const minimal = { name: '富途控股', plate_code: 'US.LIST2260', plate_name: '资本市场', plate_type: 'INDUSTRY' };
+  assert.deepEqual(project(tool, { symbol }, wire({ sectors: [minimal] })).rows, [{ symbol, ...minimal }]);
+  assert.deepEqual(project(tool, { symbol }, wire({ sectors: [] })), { rows: [] });
+  assert.deepEqual(project(tool, { symbol }, wire({ sectors: [sector] })).rows[0].plate_type, 'CONCEPT');
+  for (const data of [[], {}, { sectors: null }, { sectors: {} }, { sectors: [null] }, { sectors: [[]] },
+    { sectors: [{ ...minimal, plate_type: 'INDUSTRY ' }] }, { sectors: [{ ...minimal, name: 1 }] },
+    { sectors: [{ ...minimal, sc_name: null }] }, { sectors: Array(601).fill(minimal) }])
+    assert.throws(() => project(tool, { symbol }, wire(data)), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: 0, data: { sectors: [sector] },
+    pagination: { has_more: true } })), /INCOMPLETE_PAGE/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-4, 'PROVIDER_ERROR']])
+    assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
 });
 
 test('documented market research readers share the market REST facade and preserve exact response values', () => {
