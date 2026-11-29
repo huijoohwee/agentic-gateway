@@ -246,7 +246,10 @@ test('the native routes agree with Gateway’s pinned catalog and produce only t
   const documented = new Set(publicRoutes(catalog).filter(row => row.transport === 'REST').flatMap(row => row.sources.map(source => source.http)));
   for (const [name, route] of Object.entries(marketRestRoutes)) {
     if (name.startsWith('rest_')) assert.ok(documented.has(route), route);
-    else assert.equal(catalog.tools.find(t => t.name === name).http, route);
+    else if (name === 'quote_corporate_actions_dividend_statistics') {
+      assert.equal(catalog.tools.some(tool => tool.name === name), false);
+      assert.equal(route, 'GET /api/v1.0/quote/{symbol}/corporate-actions/dividend-statistics');
+    } else assert.equal(catalog.tools.find(t => t.name === name).http, route);
   }
   assert.deepEqual(build(quote, { symbols: [symbol, 'US.AAPL'] }), { method: 'POST', path: '/api/v1.0/quote/stock-quote', body: { code_list: [symbol, 'US.AAPL'] } });
   assert.deepEqual(build(depth, { symbol, count: 60 }), { method: 'POST', path: '/api/v1.0/quote/order-book', body: { code: symbol, num: 60 } });
@@ -741,6 +744,86 @@ test('stock-buybacks MCP descriptor and arguments preserve the reviewed two-list
   assert.equal(build(tool, mcpArgs(tool, args)).path, build(tool, args).path);
   for (const bad of [{ symbol, next_key: 'x'.repeat(1001) }, { symbol, limit: 51 }, { symbol, page: 2 }])
     assert.throws(() => mcpArgs(tool, bad), /INVALID_PARAMETER/);
+});
+
+const recentDividend = { statement: 'USD 0.2500 per share', ex_date: '2026-11-10', payable_date: '2026-11-20',
+  pub_date: '2026-10-30', ex_date_timestamp: 1794806400 };
+const nextDividend = { statement: 'USD 0.2750 per share', ex_date: '2027-02-10', payable_date: '2027-02-20',
+  pub_date: '2027-01-30' };
+const dividendStatisticsData = { dividend_count: 42, dividend_yield_ttm: 1.2345678901234567, payout_ratio_lfy: 25.5,
+  distribution_frequency: 4, recent_dividend: recentDividend, next_dividend: nextDividend,
+  annual_dividends: [
+    { year: '2026', annual_dividend_per_share: 1.25, annual_dividend_yield: 2.5, currency: 'USD' },
+    { year: '2025', annual_dividend_per_share: 1.125, annual_dividend_yield: 2.25, currency: 'USD' },
+  ] };
+
+test('dividend statistics bind annual_count and preserve summary, event and exact annual values', () => {
+  const tool = 'quote_corporate_actions_dividend_statistics';
+  assert.equal(build(tool, { symbol }).path, '/api/v1.0/quote/HK.00700/corporate-actions/dividend-statistics');
+  assert.equal(build(tool, { symbol: 'US.AAPL', annual_count: 1 }).path,
+    '/api/v1.0/quote/US.AAPL/corporate-actions/dividend-statistics?annual_count=1');
+  assert.equal(catalog.tools.some(row => row.name === tool), false);
+  const parsed = project(tool, { symbol }, wire(dividendStatisticsData));
+  assert.equal(parsed.rows.length, 1);
+  const [row] = parsed.rows;
+  assert.equal(row.symbol, symbol);
+  assert.equal(row.dividend_count, 42);
+  assert.equal(row.dividend_yield_ttm, '1.2345678901234567');
+  assert.equal(row.payout_ratio_lfy, '25.5');
+  assert.equal(row.distribution_frequency, 4);
+  assert.equal(row.recent_statement, recentDividend.statement);
+  assert.equal(row.recent_ex_date, '2026-11-10');
+  assert.equal(row.recent_ex_date_timestamp, 1794806400);
+  assert.equal(row.next_payable_date, '2027-02-20');
+  assert.deepEqual(row.annual_dividends, [
+    { year: '2026', annual_dividend_per_share: '1.25', annual_dividend_yield: '2.5', currency: 'USD' },
+    { year: '2025', annual_dividend_per_share: '1.125', annual_dividend_yield: '2.25', currency: 'USD' },
+  ]);
+  const exact = wire(dividendStatisticsData)
+    .replace('"dividend_yield_ttm":1.2345678901234567', '"dividend_yield_ttm":9007199254740993.1000')
+    .replace('"annual_dividend_per_share":1.25', '"annual_dividend_per_share":2e-05');
+  const precise = project(tool, { symbol }, exact).rows[0];
+  assert.equal(precise.dividend_yield_ttm, '9007199254740993.1000');
+  assert.equal(precise.annual_dividends[0].annual_dividend_per_share, '2e-05');
+  const noNext = project(tool, { symbol }, wire({ ...dividendStatisticsData, next_dividend: {} })).rows[0];
+  assert.equal(Object.keys(noNext).some(key => key.startsWith('next_')), false);
+  assert.deepEqual(project(tool, { symbol }, wire({ ...dividendStatisticsData, annual_dividends: [] })).rows[0].annual_dividends, []);
+});
+
+test('dividend statistics reject invalid selectors, malformed summaries and incomplete events', () => {
+  const tool = 'quote_corporate_actions_dividend_statistics';
+  for (const bad of [{ symbol: 'hk.00700' }, { symbol, annual_count: 0 }, { symbol, annual_count: 31 },
+    { symbol, annual_count: 1.5 }, { symbol, annual_count: '5' }, { symbol, annual_count: null }, { symbol, limit: 5 }])
+    assert.throws(() => build(tool, bad), /INVALID_PARAMETER/);
+  for (const bad of [{ dividend_count: -1 }, { dividend_count: 1.5 }, { distribution_frequency: -1 },
+    { dividend_yield_ttm: null }, { payout_ratio_lfy: 'NaN' }, { recent_dividend: null },
+    { next_dividend: { statement: 'partial' } }, { annual_dividends: null }])
+    assert.throws(() => project(tool, { symbol }, wire({ ...dividendStatisticsData, ...bad })), /INVALID_PAGE|PRECISION_UNKNOWN/);
+  for (const bad of [{ ex_date: '2026-02-30' }, { payable_date: 7 }, { pub_date: '' }, { ex_date_timestamp: 1.5 }])
+    assert.throws(() => project(tool, { symbol }, wire({ ...dividendStatisticsData,
+      recent_dividend: { ...recentDividend, ...bad } })), /INVALID_PAGE/);
+  for (const annual of [
+    { year: '26', annual_dividend_per_share: 1, annual_dividend_yield: 2, currency: 'USD' },
+    { year: '2025', annual_dividend_per_share: null, annual_dividend_yield: 2, currency: 'USD' },
+    { year: '2025', annual_dividend_per_share: 1, annual_dividend_yield: 'NaN', currency: 'USD' },
+    { year: '2025', annual_dividend_per_share: 1, annual_dividend_yield: 2, currency: 7 },
+  ]) assert.throws(() => project(tool, { symbol }, wire({ ...dividendStatisticsData, annual_dividends: [annual] })), /INVALID_PAGE|PRECISION_UNKNOWN/);
+  assert.throws(() => project(tool, { symbol, annual_count: 1 }, wire(dividendStatisticsData)), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol }, wire({ ...dividendStatisticsData,
+    annual_dividends: [...dividendStatisticsData.annual_dividends].reverse() })), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol }, wire({ ...dividendStatisticsData,
+    annual_dividends: [dividendStatisticsData.annual_dividends[0], dividendStatisticsData.annual_dividends[0]] })), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: 0, data: dividendStatisticsData,
+    pagination: { has_more: true } })), /INCOMPLETE_PAGE/);
+  assert.throws(() => marketFacade.describeMoomooCorporateActions(tool), /UNSUPPORTED/);
+  assert.throws(() => marketFacade.buildMoomooCorporateActionsArguments(tool, { symbol }), /UNSUPPORTED/);
+});
+
+test('dividend statistics map documented provider refusals without fabricating rows', () => {
+  const tool = 'quote_corporate_actions_dividend_statistics';
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-2, 'PROVIDER_ERROR']])
+    assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
 });
 
 test('dividend dates and cursor bindings follow the requested market day and preserve source statements', () => {
