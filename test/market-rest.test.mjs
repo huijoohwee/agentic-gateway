@@ -919,6 +919,184 @@ test('revenue-breakdown MCP descriptor and arguments reuse the REST validation a
   assert.throws(() => mcpArgs('quote_financials_statements', { symbol }), /UNSUPPORTED/);
 });
 
+const historyTool = 'quote_financials_earnings_price_history';
+const historyBase = {
+  financial_type: 4, is_current: false, pub_trading_day: 1773763200000, pub_trading_day_str: '2026-03-18',
+  pub_time: 1773838800, pub_time_str: '2026-03-18 21:00:00', pub_type: 2,
+  predict_vola_ratio_newest: 3.347, predict_vola_ratio_highest: 4.664,
+  predict_vola_val_newest: 18.4635, predict_vola_val_highest: 25.7935,
+  option_iv_crush: 2.569, option_strike_date_iv_crush: 24.661,
+  trading_day: 1773849600000, trading_day_str: '2026-03-19',
+  open_price: 522.7, close_price: 507.7, highest_price: 524.2, lowest_price: 506.7,
+  last_close_price: 545.2, volume: 59432769,
+};
+function historyGroup(year, current = false) {
+  return Array.from({ length: 30 }, (_, index) => ({ ...historyBase, fiscal_year: year,
+    period_text: year + '/Q4', is_current: current, schedule_delta: index - 15,
+    schedule_close_price: (500 + index / 10).toFixed(4),
+    ...(year === 2024 && { pub_trading_day: 1700000000000, pub_trading_day_str: '2023-11-14',
+      pub_time: 1700003600, pub_time_str: '2023-11-14 21:00:00', trading_day: 1700086400000,
+      trading_day_str: '2023-11-15' }) }));
+}
+const earningsPriceHistoryData = { records: [...historyGroup(2025, true), ...historyGroup(2024)] };
+
+test('earnings price history preserves flat schedule rows, source decimals and disclosure clocks', () => {
+  assert.equal(build(historyTool, { symbol }).path,
+    '/api/v1.0/quote/HK.00700/financials/earnings-price-history');
+  assert.equal(catalog.tools.find(row => row.name === historyTool).http, marketRestRoutes[historyTool]);
+  const parsed = project(historyTool, { symbol }, wire(earningsPriceHistoryData));
+  assert.equal(parsed.rows.length, 60);
+  assert.equal(parsed.rows[0].symbol, symbol);
+  assert.equal(parsed.rows[0].schedule_delta, -15);
+  assert.equal(parsed.rows[29].schedule_delta, 14);
+  assert.equal(parsed.rows[30].fiscal_year, 2024);
+  assert.equal(parsed.rows[0].schedule_close_price, '500.0000');
+  const exact = wire(earningsPriceHistoryData)
+    .replace('"open_price":522.7', '"open_price":9007199254740993.1000')
+    .replace('"option_iv_crush":2.569', '"option_iv_crush":2e-05');
+  const row = project(historyTool, { symbol }, exact).rows[0];
+  assert.equal(row.open_price, '9007199254740993.1000');
+  assert.equal(row.option_iv_crush, '2e-05');
+  assert.deepEqual(project(historyTool, { symbol }, wire({ records: [] })), { rows: [] });
+});
+
+test('earnings price history refuses selectors, unsafe clocks and incomplete or mixed schedules', () => {
+  for (const bad of [{ symbol: 'hk.00700' }, { symbol, count: 1 }, { symbol, date: 20260318 }])
+    assert.throws(() => build(historyTool, bad), /INVALID_PARAMETER/);
+  const first = earningsPriceHistoryData.records[0], secondPeriod = earningsPriceHistoryData.records[30];
+  for (const bad of [
+    { records: null }, { records: earningsPriceHistoryData.records.slice(0, 29) },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, schedule_delta: -16 } : row) },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, schedule_delta: -14 } : row) },
+    { records: [...historyGroup(2025, true), ...historyGroup(2025, true)] },
+    { records: [first, secondPeriod, ...earningsPriceHistoryData.records.slice(1, 30),
+      ...earningsPriceHistoryData.records.slice(31)] },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, is_current: 'false' } : row) },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, pub_type: 3 } : row) },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, financial_type: 9 } : row) },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, fiscal_year: 9007199254740993 } : row) },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, pub_trading_day_str: '2026-02-30' } : row) },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, pub_time_str: '2026-03-18 25:00:00' } : row) },
+    { records: earningsPriceHistoryData.records.map((row, index) => index === 0 ? { ...row, volume: -1 } : row) },
+    { records: [...historyGroup(2025, true), ...historyGroup(2024, true)] },
+  ]) assert.throws(() => project(historyTool, { symbol }, wire({ ...earningsPriceHistoryData, ...bad })), /INVALID_PAGE/);
+  assert.throws(() => project(historyTool, { symbol }, JSON.stringify({ ret_code: 0,
+    data: earningsPriceHistoryData, pagination: { has_more: true } })), /INCOMPLETE_PAGE/);
+});
+
+const moveTool = 'quote_financials_earnings_price_move';
+function moveGroup(year) {
+  const publication = Date.UTC(year, 0, 22) / 1000;
+  return [-1, 0, 1].map(offset => ({ fiscal_year: year, financial_type: 1, period_text: year + '/Q1',
+    pub_trading_day: publication, pub_trading_day_str: new Date(publication * 1000).toISOString().slice(0, 10),
+    pub_type: 1, price_info_index: 1, day_offset: offset,
+    trading_day: publication + offset * 86400,
+    trading_day_str: new Date((publication + offset * 86400) * 1000).toISOString().slice(0, 10),
+    open_price: 248.238789331, close_price: 247.190736542, highest_price: 251.093485501,
+    lowest_price: 244.725317122, last_close_price: 246.242498303, option_iv: 31.095, option_hv: 15.588,
+    volume: 54641725, volume_precision: 0 }));
+}
+const earningsPriceMoveData = { records: [...moveGroup(2026), ...moveGroup(2025)],
+  overview_recent_period_count: 2, overview_avg_earnings_day_change_pct: 1.1529 };
+
+test('earnings price move binds period selectors and separates exact rows from overview summary', () => {
+  assert.equal(build(moveTool, { symbol }).path, '/api/v1.0/quote/HK.00700/financials/earnings-price-move');
+  assert.equal(build(moveTool, { symbol, count: 20, overview_count: 8 }).path,
+    '/api/v1.0/quote/HK.00700/financials/earnings-price-move?count=20&overview_count=8');
+  assert.equal(catalog.tools.find(row => row.name === moveTool).http, marketRestRoutes[moveTool]);
+  const parsed = project(moveTool, { symbol }, wire(earningsPriceMoveData));
+  assert.equal(parsed.rows.length, 6);
+  assert.equal(parsed.rows[0].symbol, symbol);
+  assert.equal(parsed.rows[1].day_offset, 0);
+  assert.deepEqual(parsed.summary, { overview_recent_period_count: 2,
+    overview_avg_earnings_day_change_pct: '1.1529' });
+  const exact = wire(earningsPriceMoveData)
+    .replace('"close_price":247.190736542', '"close_price":9007199254740993.1000')
+    .replace('"overview_avg_earnings_day_change_pct":1.1529',
+      '"overview_avg_earnings_day_change_pct":-2.5000e-03');
+  const page = project(moveTool, { symbol }, exact);
+  assert.equal(page.rows[0].close_price, '9007199254740993.1000');
+  assert.equal(page.summary.overview_avg_earnings_day_change_pct, '-2.5000e-03');
+  assert.deepEqual(project(moveTool, { symbol }, wire({ records: [], overview_recent_period_count: 0,
+    overview_avg_earnings_day_change_pct: 0 })), { rows: [], summary: {
+      overview_recent_period_count: 0, overview_avg_earnings_day_change_pct: '0' } });
+});
+
+test('earnings price move refuses invalid selectors, mixed periods and inconsistent disclosure indexes', () => {
+  for (const bad of [{ symbol: 'hk.00700' }, { symbol, count: 0 }, { symbol, count: 51 },
+    { symbol, count: 1.5 }, { symbol, overview_count: 0 }, { symbol, overview_count: 51 }, { symbol, limit: 5 }])
+    assert.throws(() => build(moveTool, bad), /INVALID_PARAMETER/);
+  const first = earningsPriceMoveData.records[0], secondPeriod = earningsPriceMoveData.records[3];
+  for (const bad of [
+    { records: null },
+    { records: earningsPriceMoveData.records.map((row, index) => index === 1 ? { ...row, day_offset: -2 } : row) },
+    { records: earningsPriceMoveData.records.map((row, index) => index === 2 ? { ...row, day_offset: 0 } : row) },
+    { records: earningsPriceMoveData.records.map((row, index) => index === 0 ? { ...row, price_info_index: 2 } : row) },
+    { records: [first, secondPeriod, ...earningsPriceMoveData.records.slice(1, 3),
+      ...earningsPriceMoveData.records.slice(4)] },
+    { records: earningsPriceMoveData.records.map((row, index) => index === 0 ? { ...row, pub_type: 3 } : row) },
+    { records: earningsPriceMoveData.records.map((row, index) => index === 0 ? { ...row, financial_type: 9 } : row) },
+    { records: earningsPriceMoveData.records.map((row, index) => index === 0 ? { ...row, pub_trading_day_str: '2026-02-30' } : row) },
+    { records: earningsPriceMoveData.records.map((row, index) => index === 0 ? { ...row, volume: -1 } : row) },
+    { records: earningsPriceMoveData.records.map((row, index) => index === 0 ? { ...row, volume_precision: 0.5 } : row) },
+    { overview_recent_period_count: 3 }, { overview_avg_earnings_day_change_pct: 'NaN' },
+  ]) assert.throws(() => project(moveTool, { symbol }, wire({ ...earningsPriceMoveData, ...bad })), /INVALID_PAGE|PRECISION_UNKNOWN/);
+  assert.throws(() => project(moveTool, { symbol, count: 1 }, wire(earningsPriceMoveData)), /INVALID_PAGE/);
+  assert.throws(() => project(moveTool, { symbol, count: 5, overview_count: 1 }, wire(earningsPriceMoveData)), /INVALID_PAGE/);
+  assert.throws(() => project(moveTool, { symbol }, wire({ records: [], overview_recent_period_count: 1,
+    overview_avg_earnings_day_change_pct: 0 })), /INVALID_PAGE/);
+  assert.throws(() => project(moveTool, { symbol }, JSON.stringify({ ret_code: 0, data: earningsPriceMoveData,
+    pagination: { has_more: true } })), /INCOMPLETE_PAGE/);
+});
+
+test('earnings financial MCP descriptors seal flat rows, signed offsets, summaries and argument defaults', () => {
+  const describe = marketFacade.describeMoomooFinancials, mcpArgs = marketFacade.buildMoomooFinancialsArguments;
+  const history = describe(historyTool), move = describe(moveTool);
+  assert.equal(history.route, marketRestRoutes[historyTool]);
+  assert.deepEqual(history.rows_path, ['records']);
+  assert.equal(history.series_limit, 5000);
+  assert.deepEqual(history.params, {});
+  assert.deepEqual(history.signed_integers, ['schedule_delta']);
+  assert.deepEqual(history.booleans, ['is_current']);
+  assert.ok(history.decimal_text.includes('schedule_close_price'));
+  assert.equal(move.route, marketRestRoutes[moveTool]);
+  assert.deepEqual(move.rows_path, ['records']);
+  assert.equal(move.series_limit, 5000);
+  assert.deepEqual(move.signed_integers, ['day_offset']);
+  assert.deepEqual(move.params.count.integer, [1, 50]);
+  assert.deepEqual(move.params.overview_count.integer, [1, 50]);
+  assert.deepEqual(move.summary_fields, ['overview_recent_period_count', 'overview_avg_earnings_day_change_pct']);
+  assert.ok(move.decimal_text.includes('overview_avg_earnings_day_change_pct'));
+  history.fields.symbol.path.push('caller_mutation');
+  move.summary_fields.push('caller_mutation');
+  assert.ok(!describe(historyTool).fields.symbol.path.includes('caller_mutation'));
+  assert.ok(!describe(moveTool).summary_fields.includes('caller_mutation'));
+  for (const inputs of [{ symbol }, { symbol, count: 20 }, { symbol, overview_count: 4 },
+    { symbol, count: 20, overview_count: 8 }]) {
+    assert.deepEqual(mcpArgs(moveTool, inputs), inputs);
+    assert.equal(build(moveTool, mcpArgs(moveTool, inputs)).path, build(moveTool, inputs).path);
+  }
+  assert.deepEqual(mcpArgs(historyTool, { symbol }), { symbol });
+  for (const bad of [{ symbol, count: 0 }, { symbol, overview_count: 51 }, { symbol, annual_count: 2 }])
+    assert.throws(() => mcpArgs(moveTool, bad), /INVALID_PARAMETER/);
+  assert.throws(() => mcpArgs(historyTool, { symbol, count: 2 }), /INVALID_PARAMETER/);
+  assert.throws(() => describe('quote_financials_statements'), /UNSUPPORTED/);
+  assert.throws(() => mcpArgs('quote_financials_statements', { symbol }), /UNSUPPORTED/);
+});
+
+test('earnings financial tools preserve empty success and map documented provider refusals', () => {
+  for (const [tool, inputs, data] of [
+    [historyTool, { symbol }, { records: [] }],
+    [moveTool, { symbol }, { records: [], overview_recent_period_count: 0,
+      overview_avg_earnings_day_change_pct: 0 }],
+  ]) {
+    assert.deepEqual(project(tool, inputs, wire(data)).rows, []);
+    for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+      [-9, 'PERMISSION_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-6, 'PROVIDER_ERROR']])
+      assert.throws(() => project(tool, inputs, JSON.stringify({ ret_code: code })), new RegExp(reason));
+  }
+});
+
 test('dividend dates and cursor bindings follow the requested market day and preserve source statements', () => {
   const op = 'rest_dividend_calendar', args = { market: 'US', date: '2026-10-16', page_size: 1, page_flag: 'a/b+1' };
   assert.equal(build(op, args).path, '/api/v1.0/quote/dividend-calendar?market=US&date=2026-10-16&page_size=1&page_flag=a%2Fb%2B1');
