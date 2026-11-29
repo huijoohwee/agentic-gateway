@@ -553,6 +553,22 @@ const splitItem = {
   simul_trade_begin_date: 1400083200, simul_trade_begin_date_str: '2014-05-15',
   simul_trade_end_date: 1400169600, simul_trade_end_date_str: '2014-05-16' };
 
+const hkBuyback = {
+  publ_date: 1767225600000, publ_date_str: '2026-01-01', end_date: 1769904000000, end_date_str: '2026-02-01',
+  currency: 'HKD', share_type: 'Ordinary Shares', buy_back_sum: 1200, cumulative_sum: 3400,
+  buy_back_money: '123456789.1000', percentage: '0.123400', high_price: '345.6700', low_price: '320.0100',
+  cumulative_percentage: '0.456700' };
+const aBuyback = {
+  change_reg_date: 1767225600000, change_reg_date_str: '2026-01-01', change_date: 1767312000000, change_date_str: '2026-01-02',
+  advance_date: 1767398400000, advance_date_str: '2026-01-03', meet_pass_date: 1767484800000, meet_pass_date_str: '2026-01-04',
+  start_date: 1767571200000, start_date_str: '2026-01-05', end_date: 1767657600000, end_date_str: '2026-01-06',
+  pay_date: 1767744000000, pay_date_str: '2026-01-07', event_proce_desc: 'Repurchase for employee incentives.',
+  seller: 'Example Issuer', buy_back_mode: 'Centralized bidding', share_type: 'A Shares', buy_back_sum: 5000,
+  volume_floor: 100, volume_ceiling: 10000, buy_back_money: '987654321.0000', percentage: '0.250000',
+  value_floor: '1000000.00', value_ceiling: '9000000.00', price_floor: '10.0000', price_ceiling: '12.5000' };
+const buybackData = { hk_buy_back_list: [hkBuyback], a_buy_back_list: [aBuyback] };
+const buybackPage = (pagination = { has_more: false, next_key: null }) => JSON.stringify({ ret_code: 0, data: buybackData, pagination });
+
 test('stock splits bind the requested symbol and preserve the reported event fields and exact decimals', () => {
   const tool = 'quote_corporate_actions_stock_splits';
   assert.equal(build(tool, { symbol }).path, '/api/v1.0/quote/HK.00700/corporate-actions/splits');
@@ -621,13 +637,110 @@ test('stock-splits MCP descriptor and arguments reuse the REST validation and se
   assert.ok(Object.keys(shape.fields).length > 0);
   shape.text.push('caller_mutation');
   assert.ok(!describe(tool).text.includes('caller_mutation'));
-  assert.throws(() => describe('quote_corporate_actions_buybacks'), /UNSUPPORTED/);
+  assert.throws(() => describe('quote_corporate_actions_dividends'), /UNSUPPORTED/);
 
   assert.deepEqual(mcpArgs(tool, { symbol }), { symbol });
   assert.equal(build(tool, mcpArgs(tool, { symbol })).path, build(tool, { symbol }).path);
   assert.throws(() => mcpArgs(tool, { symbol, limit: 10 }), /INVALID_PARAMETER/);
   assert.throws(() => mcpArgs(tool, { symbol: 'hk.00700' }), /INVALID_PARAMETER/);
-  assert.throws(() => mcpArgs('quote_corporate_actions_buybacks', { symbol }), /UNSUPPORTED/);
+  assert.throws(() => mcpArgs('quote_corporate_actions_dividends', { symbol }), /UNSUPPORTED/);
+});
+
+test('stock buybacks bind symbol and cursor selectors and preserve HK and A-share rows exactly', () => {
+  const tool = 'quote_corporate_actions_buybacks';
+  assert.equal(build(tool, { symbol }).path, '/api/v1.0/quote/HK.00700/corporate-actions/buybacks');
+  assert.equal(build(tool, { symbol: 'SH.600000', next_key: 'opaque/+=', limit: 2 }).path,
+    '/api/v1.0/quote/SH.600000/corporate-actions/buybacks?next_key=opaque%2F%2B%3D&limit=2');
+  assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+  const parsed = project(tool, { symbol, limit: 2 }, buybackPage({ has_more: true, next_key: 'next/+=' }));
+  assert.equal(parsed.rows.length, 2);
+  assert.deepEqual(parsed.pagination, { has_more: true, next_page_token: 'next/+=' });
+  const [hk, a] = parsed.rows;
+  assert.equal(hk.symbol, symbol);
+  assert.equal(hk.publ_date, 1767225600000);
+  assert.equal(hk.publ_date_str, '2026-01-01');
+  assert.equal(hk.buy_back_sum, 1200);
+  assert.equal(hk.buy_back_money, '123456789.1000');
+  assert.equal(hk.high_price, '345.6700');
+  assert.equal(a.symbol, symbol);
+  assert.equal(a.change_reg_date, 1767225600000);
+  assert.equal(a.pay_date_str, '2026-01-07');
+  assert.equal(a.volume_ceiling, 10000);
+  assert.equal(a.price_ceiling, '12.5000');
+  assert.equal(project(tool, { symbol: 'SZ.000001' }, buybackPage()).rows[0].symbol, 'SZ.000001');
+  const exact = buybackPage().replace('"buy_back_money":"123456789.1000"', '"buy_back_money":9007199254740993.1000')
+    .replace('"percentage":"0.123400"', '"percentage":0.123400')
+    .replace('"price_ceiling":"12.5000"', '"price_ceiling":9007199254740993.1000');
+  const precise = project(tool, { symbol }, exact).rows;
+  assert.equal(precise[0].buy_back_money, '9007199254740993.1000');
+  assert.equal(precise[0].percentage, '0.123400');
+  assert.equal(precise[1].price_ceiling, '9007199254740993.1000');
+  const emptyWire = JSON.stringify({ ret_code: 0, data: { hk_buy_back_list: [], a_buy_back_list: [] },
+    pagination: { has_more: false, next_key: null } });
+  const empty = project(tool, { symbol }, emptyWire);
+  assert.deepEqual(empty, { rows: [], pagination: { has_more: false, next_page_token: null } });
+});
+
+test('stock buybacks reject malformed rows, unpaired millisecond clocks and invalid opaque pagination', () => {
+  const tool = 'quote_corporate_actions_buybacks';
+  for (const bad of [{ publ_date: -1 }, { publ_date: 1.5 }, { publ_date: 8640000000000001 },
+    { publ_date_str: '2026-02-30' }, { buy_back_sum: -1 }, { cumulative_sum: 1.5 },
+    { buy_back_money: null }, { percentage: 'NaN' }, { currency: 7 }])
+    assert.throws(() => project(tool, { symbol }, wire({ ...buybackData, hk_buy_back_list: [{ ...hkBuyback, ...bad }] })),
+      /INVALID_PAGE|PRECISION_UNKNOWN/);
+  for (const bad of [{ volume_floor: -1 }, { volume_ceiling: 2.5 }, { value_floor: null }, { seller: null }])
+    assert.throws(() => project(tool, { symbol }, wire({ ...buybackData, a_buy_back_list: [{ ...aBuyback, ...bad }] })),
+      /INVALID_PAGE|PRECISION_UNKNOWN/);
+  const { publ_date_str, ...missingPair } = hkBuyback;
+  assert.throws(() => project(tool, { symbol }, wire({ ...buybackData, hk_buy_back_list: [missingPair] })), /INVALID_PAGE/);
+  const { pay_date, ...missingClock } = aBuyback;
+  assert.throws(() => project(tool, { symbol }, wire({ ...buybackData, a_buy_back_list: [missingClock] })), /INVALID_PAGE/);
+  for (const data of [{ hk_buy_back_list: null, a_buy_back_list: [] }, { hk_buy_back_list: [] },
+    { hk_buy_back_list: [], a_buy_back_list: null }])
+    assert.throws(() => project(tool, { symbol }, wire(data)), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol, limit: 1 }, buybackPage()), /INVALID_PAGE/);
+  for (const pagination of [undefined, {}, { has_more: 'false', next_key: null }, { has_more: true, next_key: null },
+    { has_more: true, next_key: '' }, { has_more: true, next_key: 'x\n' }, { has_more: false, next_key: 'leftover' }])
+    assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: 0, data: buybackData, pagination })), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol, next_key: 'same' }, buybackPage({ has_more: true, next_key: 'same' })), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: 0, data: { hk_buy_back_list: [], a_buy_back_list: [] },
+    pagination: { has_more: true, next_key: 'next' } })), /INVALID_PAGE/);
+  for (const bad of [{ symbol: 'hk.00700' }, { symbol, account: 'private' }, { symbol, next_key: null },
+    { symbol, next_key: 'x'.repeat(1001) }, { symbol, next_key: 'x\n' }, { symbol, limit: 0 },
+    { symbol, limit: 51 }, { symbol, limit: 1.5 }])
+    assert.throws(() => build(tool, bad), /INVALID_PARAMETER/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-2, 'PROVIDER_ERROR']])
+    assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
+});
+
+test('stock-buybacks MCP descriptor and arguments preserve the reviewed two-list paged shape', () => {
+  const tool = 'quote_corporate_actions_buybacks';
+  const describe = marketFacade.describeMoomooCorporateActions, mcpArgs = marketFacade.buildMoomooCorporateActionsArguments;
+  const shape = describe(tool);
+  assert.equal(shape.route, marketRestRoutes[tool]);
+  assert.deepEqual(shape.rows_path, ['hk_buy_back_list', 'a_buy_back_list']);
+  assert.deepEqual(shape.pagination, ['pagination']);
+  assert.equal(shape.pagination_mode, 'next_key');
+  assert.equal(shape.cursor_limit, 1000);
+  assert.deepEqual(shape.row_limit, { input: 'limit', fallback: 10 });
+  assert.deepEqual(shape.params.limit.integer, [1, 50]);
+  assert.deepEqual(shape.params.next_key.length, [0, 1000]);
+  assert.deepEqual(shape.decimal_text, ['buy_back_money', 'percentage', 'high_price', 'low_price', 'cumulative_percentage',
+    'value_floor', 'value_ceiling', 'price_floor', 'price_ceiling']);
+  assert.ok(shape.integers.includes('publ_date') && shape.integers.includes('pay_date') && shape.integers.includes('buy_back_sum'));
+  assert.ok(shape.text.includes('currency') && shape.text.includes('buy_back_mode') && shape.text.includes('end_date_str'));
+  assert.ok(Object.hasOwn(shape.fields, 'hkBuyBackList') === false && Object.hasOwn(shape.fields, 'buy_back_money'));
+  shape.text.push('caller_mutation');
+  shape.params.limit.integer.push(999);
+  assert.ok(!describe(tool).text.includes('caller_mutation'));
+  assert.deepEqual(describe(tool).params.limit.integer, [1, 50]);
+  assert.deepEqual(mcpArgs(tool, { symbol }), { symbol });
+  const args = { symbol, next_key: 'opaque/+=', limit: 20 };
+  assert.deepEqual(mcpArgs(tool, args), args);
+  assert.equal(build(tool, mcpArgs(tool, args)).path, build(tool, args).path);
+  for (const bad of [{ symbol, next_key: 'x'.repeat(1001) }, { symbol, limit: 51 }, { symbol, page: 2 }])
+    assert.throws(() => mcpArgs(tool, bad), /INVALID_PARAMETER/);
 });
 
 test('dividend dates and cursor bindings follow the requested market day and preserve source statements', () => {
