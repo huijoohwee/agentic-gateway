@@ -66,15 +66,17 @@ test('community search preserves content fields, clocks and requested type filte
   assert.throws(() => page(community, { keyword: 'x' }, { ret_code: 0, data: { items: [item] }, pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
 });
 
-test('trending stocks preserve names and source security type within the requested market', () => {
+test('trending stocks preserve names and source security type without inventing market-prefix equality', () => {
   const item = { code: 'HK.00700', market: 'HK', name: 'TENCENT', sc_name: '腾讯控股', tc_name: '騰訊控股', sec_type: 0 };
   assert.deepEqual(page(stocks, { market: 'HK', count: 1 }, { ret_code: 0, data: { items: [item] } }).rows, [item]);
   const textType = { ...item, sec_type: 'STOCK' };
   assert.deepEqual(page(stocks, { market: 'HK' }, { ret_code: 0, data: { items: [textType] } }).rows, [textType]);
+  const numericSelector = { ...item, code: 'US.TSLA', market: 'US', name: 'TESLA' };
+  assert.deepEqual(page(stocks, { market: '1' }, { ret_code: 0, data: { items: [numericSelector] } }).rows, [numericSelector]);
   assert.deepEqual(page(stocks, {}, { ret_code: 0, data: { items: [] } }).rows, []);
   assert.throws(() => page(stocks, { market: 'HK', count: 1 }, { ret_code: 0, data: { items: [item, item] } }), /INVALID_PAGE/);
-  assert.throws(() => page(stocks, { market: 'US' }, { ret_code: 0, data: { items: [item] } }), /SECURITY_MISMATCH/);
-  assert.throws(() => page(stocks, { market: 'HK' }, { ret_code: 0, data: { items: [{ ...item, code: 'hk.00700' }] } }), /SECURITY_MISMATCH/);
+  assert.throws(() => page(stocks, { market: 'HK' }, { ret_code: 0, data: { items: [{ ...item, code: 'hk.00700' }] } }), /INVALID_PAGE/);
+  assert.throws(() => page(stocks, { market: 'HK' }, { ret_code: 0, data: { items: [{ ...item, code: '00700' }] } }), /INVALID_PAGE/);
   assert.throws(() => page(stocks, { market: 'HK' }, { ret_code: 0, data: { items: [{ ...item, sec_type: -1 }] } }), /INVALID_PAGE/);
 });
 
