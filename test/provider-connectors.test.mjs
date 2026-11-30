@@ -147,6 +147,11 @@ test('the published catalog resolves offline and keeps documented HTTP schemas s
   assert.equal(quotePush.routes.filter(route => route.startsWith('PUSH ')).length, 6);
   assert.ok(catalog.sources.find(row => row.path === '/api/quote/calendar/earnings-calendar').routes
     .includes('GET /api/v1.0/quote/earnings-calendar'));
+  const snapshot = catalog.sources.find(row => row.path === '/api/quote/realtime/market-snapshot');
+  assert.equal(snapshot.reference.sha256, '902797f95ecd248bcf37db1d29e08bf6672dfb86aa1ee4274c6af1a9fd66a19a');
+  assert.deepEqual(snapshot.reference.routes, ['POST /api/v1.0/quote/snapshot']);
+  assert.equal(catalog.tools.find(row => row.name === 'quote_market_snapshot').http_schema_sha256,
+    'a7dd67d42cf64c4f9b7425fcc8503b018e4f31b87afc4a6e090d6702ec4d4746');
 });
 
 test('public HTTP field data reconciles every tool with the pinned catalog and preserves nested constraints', async () => {
@@ -158,6 +163,10 @@ test('public HTTP field data reconciles every tool with the pinned catalog and p
   const quote = spec.tools.find(row => row.name === 'quote_stock_quote');
   assert.deepEqual(quote.body[0], { name: 'code_list', type: 'string_array', required: true, minItems: 1, maxItems: 400 });
   assert(quote.response.length > 1);
+  const snapshot = spec.tools.find(row => row.name === 'quote_market_snapshot');
+  assert.deepEqual(snapshot.body, [{ name: 'code_list', type: 'string_array', required: true, minItems: 1, maxItems: 400 }]);
+  assert.ok(snapshot.response.includes('last_price'));
+  assert.ok(snapshot.response.includes('future_ex_data'));
   const news = spec.tools.find(row => row.name === 'news_search');
   assert.equal(news.params.find(field => field.name === 'keyword').maxLength, 200);
   assert.equal(news.wrap, 'items');
