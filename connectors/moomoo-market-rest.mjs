@@ -5,6 +5,7 @@ import { analystConsensusRoutes, consensusNumbers, consensusRequest, consensusPa
 import { corporateActionsRoutes, buybackNumbers, buybacksPage, buybacksRequest, dividendStatisticsNumbers,
   dividendStatisticsPage, dividendStatisticsRequest, splitNumbers, splitsRequest, splitsPage } from './moomoo-corporate-actions.mjs';
 import { calendarRoutes, calendarPage, calendarRequest } from './moomoo-calendar.mjs';
+import { valuationRoutes, valuationNumbers, valuationPage, valuationRequest } from './moomoo-valuation.mjs';
 import { rankRoutes, rankNumberKeys, rankRequest, rankPage } from './moomoo-rank.mjs';
 import { ipoRoutes, ipoNumberKeys, ipoRequest, ipoPage } from './moomoo-ipo.mjs';
 import { researchRestRoutes, buildMoomooResearchRequest, projectMoomooResearchResponse } from './moomoo-research.mjs';
@@ -21,6 +22,8 @@ export { watchlistRestRoutes, buildMoomooWatchlistRequest, projectMoomooWatchlis
 export { describeMoomooCapitalFlow } from './moomoo-capital-flow.mjs';
 export { describeMoomooAnalystConsensus } from './moomoo-analyst-consensus.mjs';
 export { describeMoomooCorporateActions } from './moomoo-corporate-actions.mjs';
+export { describeMoomooCalendar } from './moomoo-calendar.mjs';
+export { describeMoomooValuation } from './moomoo-valuation.mjs';
 export { describeMoomooFinancials } from './moomoo-financials.mjs';
 
 const companyRoutes = Object.freeze({
@@ -37,6 +40,7 @@ export const marketRestRoutes = Object.freeze({
   ...analystConsensusRoutes,
   ...corporateActionsRoutes,
   ...calendarRoutes,
+  ...valuationRoutes,
   ...rankRoutes,
   ...ipoRoutes,
   ...researchRestRoutes,
@@ -307,6 +311,27 @@ export function buildMoomooCorporateActionsArguments(tool, inputs) {
   return { symbol: inputs.symbol };
 }
 
+const calendarMcpInputs = Object.freeze({
+  quote_economic_calendar_hot: Object.freeze(['limit', 'next_key', 'date', 'timezone']),
+  quote_economic_calendar_search: Object.freeze(['keyword', 'search_type', 'limit', 'next_key', 'time_order_type']),
+});
+export function buildMoomooCalendarArguments(tool, inputs) {
+  const allowed = calendarMcpInputs[tool]; check(allowed, 'UNSUPPORTED');
+  only(inputs, allowed);
+  calendarRequest(tool, inputs, calendarRoutes[tool].split(' ')[1]);
+  return { ...inputs };
+}
+
+const valuationMcpInputs = Object.freeze({
+  quote_valuation_plate_stock_list: Object.freeze(['symbol', 'valuation_type', 'next_key', 'limit', 'sort_type', 'sort_id']),
+});
+export function buildMoomooValuationArguments(tool, inputs) {
+  const allowed = valuationMcpInputs[tool]; check(allowed, 'UNSUPPORTED');
+  only(inputs, allowed);
+  valuationRequest(inputs, valuationRoutes[tool].split(' ')[1]);
+  return { ...inputs };
+}
+
 export function buildMoomooFinancialsArguments(tool, inputs) {
   check(Object.hasOwn(financialsRoutes, tool), 'UNSUPPORTED');
   check(!['quote_financials_earnings_card', 'quote_financials_jp_performance_progress',
@@ -360,6 +385,7 @@ export function buildMoomooMarketRequest(tool, inputs) {
   if (Object.hasOwn(researchRestRoutes, tool)) return buildMoomooResearchRequest(tool, inputs);
   if (Object.hasOwn(arkRestRoutes, tool)) return buildMoomooArkRequest(tool, inputs);
   if (Object.hasOwn(rankRoutes, tool)) return rankRequest(tool, inputs, path);
+  if (Object.hasOwn(valuationRoutes, tool)) return valuationRequest(inputs, path);
   if (Object.hasOwn(calendarRoutes, tool)) return calendarRequest(tool, inputs, path);
   if (Object.hasOwn(capitalFlowRoutes, tool)) return flowRequest(tool, inputs, path, symbol);
   if (Object.hasOwn(analystConsensusRoutes, tool)) return consensusRequest(inputs, path, symbol);
@@ -582,13 +608,14 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   const buybacks = corporate && tool === 'quote_corporate_actions_buybacks';
   const dividendStatistics = corporate && tool === 'quote_corporate_actions_dividend_statistics';
   const calendar = Object.hasOwn(calendarRoutes, tool);
+  const valuation = Object.hasOwn(valuationRoutes, tool);
   const rank = Object.hasOwn(rankRoutes, tool);
   const ipo = Object.hasOwn(ipoRoutes, tool);
-  const response = readWire(wire, financials ? financialNumberKeys(tool) : company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? dividendStatistics ? dividendStatisticsNumbers : buybacks ? buybackNumbers : splitNumbers : undefined);
+  const response = readWire(wire, financials ? financialNumberKeys(tool) : valuation ? valuationNumbers : company ? companyNumberKeys : ipo ? ipoNumberKeys(tool) : capital ? flowNumbers : rank ? rankNumberKeys(tool) : consensus ? consensusNumbers : corporate ? dividendStatistics ? dividendStatisticsNumbers : buybacks ? buybackNumbers : splitNumbers : undefined);
   check(Number.isSafeInteger(response?.ret_code), 'INVALID_PAGE');
   if (response.ret_code !== 0) {
-    if ((capital || consensus || calendar || rank || ipo || company || corporate || financials) && response.ret_code === -10) check(false, 'NO_DATA');
-    if ((capital || consensus || calendar || rank || ipo || company || corporate || financials) && response.ret_code === -8) check(false, 'UNSUPPORTED');
+    if ((capital || consensus || calendar || valuation || rank || ipo || company || corporate || financials) && response.ret_code === -10) check(false, 'NO_DATA');
+    if ((capital || consensus || calendar || valuation || rank || ipo || company || corporate || financials) && response.ret_code === -8) check(false, 'UNSUPPORTED');
     if (tool === 'quote_history_kline') {
       if (response.ret_code === -3 && response.error?.code === 'invalid_page_token') check(false, 'INVALID_PAGE_TOKEN');
       const errors = { [-8]: 'UNSUPPORTED', [-11]: 'RATE_LIMITED', [-12]: 'HISTORY_QUOTA_EXCEEDED', [-13]: 'QUOTA_UNAVAILABLE' };
@@ -601,6 +628,7 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   }
   if (ipo) return ipoPage(tool, response);
   if (rank) return rankPage(tool, inputs, response);
+  if (valuation) return valuationPage(inputs, response);
   if (calendar) return calendarPage(tool, inputs, response);
   if (capital) return flowPage(tool, inputs, response);
   if (consensus) return consensusPage(inputs, response);
