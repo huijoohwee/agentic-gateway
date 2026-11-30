@@ -15,6 +15,7 @@ import { financialsRoutes, financialNumberKeys, earningsPriceHistoryPage, earnin
   jpPerformanceRequest, jpPerformanceRevisedPage } from './moomoo-financials.mjs';
 import { arkRestRoutes, buildMoomooArkRequest, projectMoomooArkResponse } from './moomoo-ark.mjs';
 import { indicatorRoutes, buildMoomooIndicatorRequest, projectMoomooIndicatorResponse } from './moomoo-indicators.mjs';
+import { rtDataRoutes, buildMoomooRtDataRequest, projectMoomooRtDataResponse } from './moomoo-rt-data.mjs';
 export { describeMoomooIpo } from './moomoo-ipo.mjs';
 export { describeMoomooRanking } from './moomoo-rank.mjs';
 export { describeMoomooResearch } from './moomoo-research.mjs';
@@ -27,6 +28,7 @@ export { describeMoomooCalendar } from './moomoo-calendar.mjs';
 export { describeMoomooValuation } from './moomoo-valuation.mjs';
 export { describeMoomooFinancials } from './moomoo-financials.mjs';
 export { indicatorRoutes, buildMoomooIndicatorRequest, projectMoomooIndicatorResponse, describeMoomooIndicators } from './moomoo-indicators.mjs';
+export { rtDataRoutes, buildMoomooRtDataArguments, buildMoomooRtDataRequest, projectMoomooRtDataResponse, describeMoomooRtData } from './moomoo-rt-data.mjs';
 
 const companyRoutes = Object.freeze({
   quote_company_executive_background: 'GET ' + root + '{symbol}/company/executive-background',
@@ -50,6 +52,7 @@ export const marketRestRoutes = Object.freeze({
   ...arkRestRoutes,
   ...companyRoutes,
   ...indicatorRoutes,
+  ...rtDataRoutes,
   quote_stock_quote: 'POST ' + root + 'stock-quote',
   quote_order_book: 'POST ' + root + 'order-book',
   quote_rt_ticker: 'GET ' + root + '{symbol}/rt-ticker',
@@ -380,6 +383,7 @@ export function buildMoomooMarketRequest(tool, inputs) {
     return { method, path: path.replace('{symbol}', encodeURIComponent(symbol(inputs.symbol))) };
   }
   if (Object.hasOwn(indicatorRoutes, tool)) return buildMoomooIndicatorRequest(tool, inputs);
+  if (Object.hasOwn(rtDataRoutes, tool)) return buildMoomooRtDataRequest(tool, inputs);
   if (Object.hasOwn(companyRoutes, tool)) return companyRequest(tool, inputs, path);
   if (Object.hasOwn(financialsRoutes, tool)) {
     if (tool === 'quote_financials_revenue_breakdown') return revenueBreakdownRequest(inputs, path, symbol);
@@ -610,6 +614,7 @@ export function projectMoomooMarketResponse(tool, inputs, wire) {
   if (Object.hasOwn(researchRestRoutes, tool)) return projectMoomooResearchResponse(tool, inputs, wire);
   if (Object.hasOwn(arkRestRoutes, tool)) return projectMoomooArkResponse(tool, inputs, wire);
   if (Object.hasOwn(indicatorRoutes, tool)) return projectMoomooIndicatorResponse(tool, inputs, wire);
+  if (Object.hasOwn(rtDataRoutes, tool)) return projectMoomooRtDataResponse(tool, inputs, wire);
   const request = buildMoomooMarketRequest(tool, inputs);
   const company = Object.hasOwn(companyRoutes, tool);
   const financials = Object.hasOwn(financialsRoutes, tool);
