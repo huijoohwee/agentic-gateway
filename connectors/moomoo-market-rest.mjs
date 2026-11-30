@@ -293,6 +293,12 @@ export function buildMoomooAnalystConsensusArguments(tool, inputs) {
   return { symbol: inputs.symbol };
 }
 
+export function buildMoomooOwnerPlateArguments(tool, inputs) {
+  check(tool === 'quote_owner_plate', 'UNSUPPORTED');
+  buildMoomooMarketRequest(tool, inputs);
+  return { symbol: inputs.symbol };
+}
+
 const corporateMcpInputs = Object.freeze({
   quote_corporate_actions_stock_splits: Object.freeze(['symbol']),
   quote_corporate_actions_buybacks: Object.freeze(['symbol', 'next_key', 'limit']),

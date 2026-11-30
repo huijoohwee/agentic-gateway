@@ -147,8 +147,16 @@ test('owner plate binds one symbol, preserves sector fields and accepts the docu
   assert.deepEqual(descriptor.optional, ['sc_name', 'tc_name', 'plate_sc_name', 'plate_tc_name']);
   assert.deepEqual(Object.keys(descriptor.fields), ['symbol', 'name', 'sc_name', 'tc_name', 'plate_code', 'plate_name',
     'plate_sc_name', 'plate_tc_name', 'plate_type']);
+  assert.deepEqual(descriptor.fields.symbol, { source: 'input', path: ['symbol'] });
+  assert.deepEqual(descriptor.params, {});
   descriptor.fields.symbol.path.push('caller_mutation');
   assert.deepEqual(describeMoomooOwnerPlate().fields.symbol.path, ['symbol']);
+  const mcpArgs = marketFacade.buildMoomooOwnerPlateArguments;
+  assert.deepEqual(mcpArgs(tool, { symbol }), { symbol });
+  assert.equal(build(tool, mcpArgs(tool, { symbol })).path, build(tool, { symbol }).path);
+  for (const inputs of [{}, { symbol: 'hk.00700' }, { symbol: '../HK.00700' }, { symbol, limit: 1 }, { symbol: 'A'.repeat(33) + '.X' }])
+    assert.throws(() => mcpArgs(tool, inputs), /INVALID_PARAMETER/);
+  assert.throws(() => mcpArgs('quote_plate_stock', { symbol }), /UNSUPPORTED/);
 
   const sector = { name: '富途控股', sc_name: '富途控股', tc_name: '富途控股', plate_code: 'US.LIST2517',
     plate_name: 'Popular Chinese Concept Stocks', plate_sc_name: '热门中概股', plate_tc_name: '熱門中概股', plate_type: 'CONCEPT' };
