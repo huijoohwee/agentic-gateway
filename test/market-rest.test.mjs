@@ -167,6 +167,123 @@ test('owner plate binds one symbol, preserves sector fields and accepts the docu
     assert.throws(() => project(tool, { symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
 });
 
+test('valuation plate stocks bind the plate, preserve exact values and enforce cursor pagination', () => {
+  const tool = 'quote_valuation_plate_stock_list';
+  const args = { symbol: 'HK.LIST1003', valuation_type: 2, next_key: '-2', limit: 2, sort_type: 'desc', sort_id: 'valuation' };
+  assert.equal(marketRestRoutes[tool], 'GET /api/v1.0/quote/valuation/plate-stocks');
+  assert.equal(catalog.tools.find(row => row.name === tool).http, marketRestRoutes[tool]);
+  assert.equal(build(tool, args).path,
+    '/api/v1.0/quote/valuation/plate-stocks?symbol=HK.LIST1003&valuation_type=2&next_key=-2&limit=2&sort_type=desc&sort_id=valuation');
+  assert.equal(build(tool, { symbol: args.symbol, next_key: '' }).path,
+    '/api/v1.0/quote/valuation/plate-stocks?symbol=HK.LIST1003');
+  const item = { symbol: 'HK.02318', name: 'Ping An', sc_name: '中国平安', tc_name: '中國平安',
+    valuation_val: 6.691, forward_value: 5.792, valuation_percentile: 18.8452285, market_cap: 1006241665662.15 };
+  const response = JSON.stringify({ ret_code: 0, data: { stock_list: [item] },
+    pagination: { has_more: true, next_key: '2', total: 19 } })
+    .replace('"valuation_val":6.691', '"valuation_val":9007199254740993.1000')
+    .replace('"market_cap":1006241665662.15', '"market_cap":9007199254740993.1000');
+  const parsed = project(tool, args, response);
+  assert.deepEqual(parsed.rows, [{ ...item, valuation_val: '9007199254740993.1000', forward_value: '5.792',
+    valuation_percentile: '18.8452285', market_cap: '9007199254740993.1000' }]);
+  assert.deepEqual(parsed.pagination, { has_more: true, next_page_token: '2', total: 19 });
+  const minimal = { symbol: 'HK.02628', name: 'China Life', valuation_val: 4.83, valuation_percentile: 23.5765838, market_cap: 791977034100 };
+  assert.deepEqual(project(tool, { symbol: args.symbol }, JSON.stringify({ ret_code: 0, data: { stock_list: [minimal] },
+    pagination: { has_more: false, next_key: '' } })).rows,
+    [{ ...minimal, valuation_val: '4.83', valuation_percentile: '23.5765838', market_cap: '791977034100' }]);
+  assert.deepEqual(project(tool, { symbol: args.symbol }, JSON.stringify({ ret_code: 0, data: { stock_list: [] },
+    pagination: { has_more: false, next_key: '' } })), { rows: [], pagination: { has_more: false, next_page_token: null } });
+
+  const describe = marketFacade.describeMoomooValuation, mcpArgs = marketFacade.buildMoomooValuationArguments;
+  const shape = describe(tool);
+  assert.equal(shape.route, marketRestRoutes[tool]);
+  assert.deepEqual(shape.rows_path, ['stock_list']);
+  assert.deepEqual(shape.optional, ['sc_name', 'tc_name', 'forward_value']);
+  assert.deepEqual(shape.decimal_text, ['valuation_val', 'forward_value', 'valuation_percentile', 'market_cap']);
+  assert.deepEqual(shape.row_limit, { input: 'limit', fallback: 10 });
+  assert.deepEqual(shape.params.next_key.length, [0, 1000]);
+  shape.fields.symbol.path.push('caller_mutation');
+  assert.deepEqual(describe(tool).fields.symbol.path, ['symbol']);
+  assert.deepEqual(mcpArgs(tool, args), args);
+  assert.equal(build(tool, mcpArgs(tool, args)).path, build(tool, args).path);
+  assert.throws(() => describe('quote_plate_stock'), /UNSUPPORTED/);
+  assert.throws(() => mcpArgs('quote_plate_stock', args), /UNSUPPORTED/);
+
+  for (const bad of [{ symbol: 'hk.list1003' }, { symbol: args.symbol, valuation_type: 0 }, { symbol: args.symbol, limit: 51 },
+    { symbol: args.symbol, next_key: 'x' }, { symbol: args.symbol, next_key: '1'.repeat(1001) },
+    { symbol: args.symbol, sort_type: 'ASC' }, { symbol: args.symbol, sort_id: 'name' }, { symbol: args.symbol, account: 'private' }])
+    assert.throws(() => build(tool, bad), /INVALID_PARAMETER/);
+  for (const data of [{}, { stock_list: null }, { stock_list: [null] }, { stock_list: [{ ...minimal, symbol: 'HK.00700/../x' }] },
+    { stock_list: [{ ...minimal, valuation_percentile: 100.1 }] }, { stock_list: [{ ...minimal, market_cap: null }] },
+    { stock_list: [{ ...minimal, forward_value: null }] }])
+    assert.throws(() => project(tool, { symbol: args.symbol }, wire(data)), /INVALID_PAGE|PRECISION_UNKNOWN/);
+  assert.throws(() => project(tool, { symbol: args.symbol, limit: 1 }, wire({ stock_list: [minimal, minimal] })), /INVALID_PAGE/);
+  for (const pagination of [undefined, {}, { has_more: 'true', next_key: '2' }, { has_more: true, next_key: '' },
+    { has_more: true, next_key: 'x' }, { has_more: false, next_key: '2' }, { has_more: false, next_key: '', total: null }])
+    assert.throws(() => project(tool, { symbol: args.symbol }, JSON.stringify({ ret_code: 0, data: { stock_list: [minimal] }, pagination })), /INVALID_PAGE/);
+  assert.throws(() => project(tool, { symbol: args.symbol, next_key: '2' }, JSON.stringify({ ret_code: 0, data: { stock_list: [minimal] },
+    pagination: { has_more: true, next_key: '2' } })), /INVALID_PAGE/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-10, 'NO_DATA'], [-2, 'PROVIDER_ERROR'], [-5, 'PROVIDER_ERROR']])
+    assert.throws(() => project(tool, { symbol: args.symbol }, JSON.stringify({ ret_code: code })), new RegExp(reason));
+});
+
+test('economic calendar hot and search preserve source event fields and paginate with bounded cursors', () => {
+  const hot = 'quote_economic_calendar_hot', search = 'quote_economic_calendar_search';
+  const hotArgs = { limit: 2, next_key: 'a/b', date: '20260618', timezone: 'America/New_York' };
+  const searchArgs = { keyword: 'CPI & Fed', search_type: 3, limit: 2, next_key: '5', time_order_type: 1 };
+  assert.equal(marketRestRoutes[hot], 'GET /api/v1.0/quote/economic-calendar/hot');
+  assert.equal(marketRestRoutes[search], 'GET /api/v1.0/quote/economic-calendar/search');
+  assert.equal(catalog.tools.find(row => row.name === hot).http, marketRestRoutes[hot]);
+  assert.equal(catalog.tools.find(row => row.name === search).http, marketRestRoutes[search]);
+  assert.equal(build(hot, hotArgs).path,
+    '/api/v1.0/quote/economic-calendar/hot?limit=2&next_key=a%2Fb&date=20260618&timezone=America%2FNew_York');
+  assert.equal(build(search, searchArgs).path,
+    '/api/v1.0/quote/economic-calendar/search?keyword=CPI+%26+Fed&search_type=3&limit=2&next_key=5&time_order_type=1');
+  const item = { event_text: 'US CPI', previous: '0.1000%', predictive: '0.2000%', announce: '0.3000%', star: 5,
+    event_time: 1781784000, country: 1, currency: 'USD', unit: '%', unique_id: 9007199254740991, detail_url: '' };
+  const page = (has_more, next_key, rows = [item]) => JSON.stringify({ ret_code: 0, data: rows, pagination: { has_more, next_key } });
+  for (const [tool, args] of [[hot, hotArgs], [search, searchArgs]]) {
+    const parsed = project(tool, args, page(true, 'next/+='));
+    assert.deepEqual(parsed.rows, [item]);
+    assert.deepEqual(parsed.pagination, { has_more: true, next_page_token: 'next/+=' });
+    assert.deepEqual(project(tool, args, page(false, '-1', [])), { rows: [], pagination: { has_more: false, next_page_token: null } });
+    assert.deepEqual(project(tool, args, page(false, '', [])), { rows: [], pagination: { has_more: false, next_page_token: null } });
+    const describe = marketFacade.describeMoomooCalendar, mcpArgs = marketFacade.buildMoomooCalendarArguments;
+    const shape = describe(tool);
+    assert.equal(shape.route, marketRestRoutes[tool]);
+    assert.deepEqual(shape.rows_path, []);
+    assert.deepEqual(shape.integers, ['star', 'event_time', 'country', 'unique_id']);
+    assert.deepEqual(shape.params.next_key.length, [0, 20]);
+    assert.deepEqual(shape.pagination, ['pagination']);
+    assert.equal(shape.pagination_mode, 'next_key');
+    shape.text.push('caller_mutation');
+    assert.ok(!describe(tool).text.includes('caller_mutation'));
+    assert.deepEqual(mcpArgs(tool, args), args);
+    assert.equal(build(tool, mcpArgs(tool, args)).path, build(tool, args).path);
+  }
+  assert.deepEqual(marketFacade.describeMoomooCalendar(hot).params.date.length, [8, 8]);
+  assert.deepEqual(marketFacade.describeMoomooCalendar(search).params.keyword.length, [1, 200]);
+  assert.throws(() => marketFacade.describeMoomooCalendar('rest_economic_calendar_list'), /UNSUPPORTED/);
+  assert.throws(() => marketFacade.buildMoomooCalendarArguments('rest_economic_calendar_list', {}), /UNSUPPORTED/);
+
+  for (const bad of [{ date: '20260230' }, { date: '2026-06-18' }, { limit: 21 }, { next_key: 'x\n' },
+    { next_key: 'x'.repeat(21) }, { timezone: '' }, { account: 'private' }])
+    assert.throws(() => build(hot, { ...hotArgs, ...bad }), /INVALID_PARAMETER/);
+  for (const bad of [{ keyword: '' }, { keyword: 'x'.repeat(201) }, { search_type: 0 }, { search_type: 5 },
+    { limit: 31 }, { time_order_type: 2 }, { next_key: null }, { date: '20260618' }])
+    assert.throws(() => build(search, { ...searchArgs, ...bad }), /INVALID_PARAMETER/);
+  for (const data of [{}, null, [null], [{ ...item, star: 6 }], [{ ...item, event_time: -1 }],
+    [{ ...item, country: 1.5 }], [{ ...item, unique_id: null }], [{ ...item, previous: 0.1 }]])
+    assert.throws(() => project(hot, hotArgs, wire(data)), /INVALID_PAGE/);
+  assert.throws(() => project(hot, { limit: 1 }, page(false, '', [item, item])), /INVALID_PAGE/);
+  for (const pagination of [undefined, {}, { has_more: 'false', next_key: '' }, { has_more: true, next_key: '' },
+    { has_more: true, next_key: '-1' }, { has_more: true, next_key: 'x\n' }, { has_more: false, next_key: 'leftover' }])
+    assert.throws(() => project(hot, hotArgs, JSON.stringify({ ret_code: 0, data: [item], pagination })), /INVALID_PAGE/);
+  assert.throws(() => project(hot, { next_key: 'same' }, page(true, 'same')), /INVALID_PAGE/);
+  assert.throws(() => project(hot, hotArgs, page(true, 'next', [])), /INVALID_PAGE/);
+  for (const tool of [hot, search]) for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-4, 'PROVIDER_ERROR']])
+    assert.throws(() => project(tool, tool === hot ? hotArgs : searchArgs, JSON.stringify({ ret_code: code })), new RegExp(reason));
+});
+
 test('documented market research readers share the market REST facade and preserve exact response values', () => {
   const cases = [
     ['rest_research_analyst_stock_ratings', { symbol: 'US.AAPL', analyst_uid: 'analyst / 1', count: 20 },
