@@ -77,7 +77,7 @@ function communityRow(item) {
   return row;
 }
 
-function hotStockRow(item, market) {
+function hotStockRow(item) {
   check(item && typeof item === 'object' && !Array.isArray(item), 'INVALID_PAGE');
   const row = {
     code: string(item.code),
@@ -87,7 +87,7 @@ function hotStockRow(item, market) {
     tc_name: string(item.tc_name),
     sec_type: typeof item.sec_type === 'string' ? string(item.sec_type) : integer(item.sec_type, 0, 2147483647, 'INVALID_PAGE'),
   };
-  check(symbolPattern.test(row.code) && row.code.startsWith(market + '.') && row.market === market, 'SECURITY_MISMATCH');
+  check(symbolPattern.test(row.code), 'INVALID_PAGE');
   return row;
 }
 
@@ -126,7 +126,7 @@ export function projectMoomooSearchDiscoveryResponse(tool, inputs, wire) {
   }
   if (tool === 'quote_search_hot_stocks') {
     check(Array.isArray(data.items) && data.items.length <= (inputs.count ?? 10), 'INVALID_PAGE');
-    return { rows: data.items.map(item => hotStockRow(item, inputs.market ?? 'US')) };
+    return { rows: data.items.map(hotStockRow) };
   }
   check(Array.isArray(data.items) && data.items.length <= 100, 'INVALID_PAGE');
   return { rows: data.items.map(hotTopicRow) };
