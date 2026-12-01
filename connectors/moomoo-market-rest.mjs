@@ -302,6 +302,18 @@ export function buildMoomooAnalystConsensusArguments(tool, inputs) {
   return { symbol: inputs.symbol };
 }
 
+const ipoMcpInputs = Object.freeze({
+  quote_ipo_list_cn: Object.freeze(['request_type']),
+  quote_ipo_list_us: Object.freeze(['request_type']),
+  quote_ipo_list_sg: Object.freeze(['request_type']),
+  quote_ipo_list_my: Object.freeze(['request_type']),
+});
+export function buildMoomooIpoArguments(tool, inputs) {
+  const allowed = ipoMcpInputs[tool]; check(allowed, 'UNSUPPORTED');
+  ipoRequest(tool, inputs, ipoRoutes[tool].split(' ')[1]);
+  return Object.hasOwn(inputs, 'request_type') ? { request_type: inputs.request_type } : {};
+}
+
 export function buildMoomooOwnerPlateArguments(tool, inputs) {
   check(tool === 'quote_owner_plate', 'UNSUPPORTED');
   buildMoomooMarketRequest(tool, inputs);

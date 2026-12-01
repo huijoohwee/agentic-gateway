@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMoomooMarketRequest as request, projectMoomooMarketResponse as project, describeMoomooIpo } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { buildMoomooMarketRequest as request, buildMoomooIpoArguments as mcpArguments,
+  projectMoomooMarketResponse as project, describeMoomooIpo } from 'agentic-gateway/connectors/moomoo-market-rest';
 
 const markets = [
   ['quote_ipo_list_cn', 'SH.601077', [1, 2, 3, 4, 5], 4],
@@ -15,10 +16,17 @@ for (const [tool, code, types, defaultType] of markets) {
     const path = '/api/v1.0/quote/ipo-list/' + tool.slice(-2);
     assert.deepEqual(request(tool, {}), { method: 'GET', path });
     assert.deepEqual(description.requestTypes, types);
+    if (tool !== 'rest_ipo_list_jp') assert.deepEqual(mcpArguments(tool, {}), {});
+    else assert.throws(() => mcpArguments(tool, {}), { code: 'UNSUPPORTED' });
     assert.equal(description.defaultRequestType, defaultType);
-    for (const type of types) assert.equal(request(tool, { request_type: type }).path, path + '?request_type=' + type);
-    for (const inputs of [{ request_type: 0 }, { request_type: '11' }, { broker_id: 1 }, { page_flag: 'p' }])
+    for (const type of types) {
+      assert.equal(request(tool, { request_type: type }).path, path + '?request_type=' + type);
+      assert.deepEqual(mcpArguments(tool, { request_type: type }), { request_type: type });
+    }
+    for (const inputs of [{ request_type: 0 }, { request_type: '11' }, { broker_id: 1 }, { page_flag: 'p' }]) {
       assert.throws(() => request(tool, inputs), { code: 'INVALID_PARAMETER' });
+      assert.throws(() => mcpArguments(tool, inputs), { code: tool === 'rest_ipo_list_jp' ? 'UNSUPPORTED' : 'INVALID_PARAMETER' });
+    }
     const amount = description.decimalFields[0];
     const wire = '{"ret_code":0,"data":[{"code":"' + code + '","name":"Example","' + amount + '":1.000000000000000021,' +
       '"list_timestamp":9007199254740993,"list_time":"","is_user_applied":true,"placing_user_has_permission":true,' +
@@ -29,6 +37,11 @@ for (const [tool, code, types, defaultType] of markets) {
     assert.deepEqual(project(tool, {}, '{"ret_code":0,"data":[]}'), { rows: [] });
   });
 }
+
+test('Regional IPO MCP bindings reject unadvertised tools', () => {
+  for (const tool of ['quote_ipo_list_hk', 'rest_ipo_list_jp', 'quote_ipo_list_unknown'])
+    assert.throws(() => mcpArguments(tool, {}), { code: 'UNSUPPORTED' });
+});
 
 test('IPO pages preserve missing values and reject contradictions or invalid types', () => {
   const tool = 'quote_ipo_list_sg', row = { code: 'SG.1V2', name: 'Example', ipo_price_min: null, list_timestamp: 0 };
