@@ -50,11 +50,11 @@ test('each optional quote side preserves only a positive provider price', () => 
 
 test('offline discovery checks pinned contract bytes and lists unmet route requirements without dispatch', () => {
   const records = discoverProviderProfiles(['browser-dom','hyperframes-importer','snapshot-replay','opend-reader']);
-  assert.equal(records.length,2);
+  assert.equal(records.length,4);
   for (const {manifest} of records) {
     const {schemaDigest,revision,...schema} = manifest;
     assert.equal(createHash('sha256').update(JSON.stringify(schema)).digest('hex'),schemaDigest);
-    const name = manifest.id === 'media/hyperframes-import' ? 'hyperframes' : 'moomoo';
+    const name = manifest.id === 'media/hyperframes-import' ? 'hyperframes' : manifest.id === 'commerce/hitpay' ? 'hitpay' : manifest.id === 'commerce/stripe-payment-link' ? 'stripe-payment-link' : 'moomoo';
     const source = readFileSync(new URL('../connectors/'+name+'.mjs',import.meta.url));
     assert.equal(createHash('sha1').update('blob '+source.length+'\0').update(source).digest('hex'),revision);
     assert.ok(Object.isFrozen(manifest.requirements[manifest.routes[0]]));
