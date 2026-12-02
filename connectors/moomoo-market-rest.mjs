@@ -314,6 +314,20 @@ export function buildMoomooIpoArguments(tool, inputs) {
   return Object.hasOwn(inputs, 'request_type') ? { request_type: inputs.request_type } : {};
 }
 
+const historyMcpFields = Object.freeze(['symbol', 'start', 'end', 'next_time', 'page_token', 'count', 'ktype', 'autype', 'extended_time', 'pred_side']);
+export function buildMoomooHistoryArguments(tool, inputs) {
+  check(tool === 'quote_history_kline', 'UNSUPPORTED');
+  only(inputs, historyMcpFields);
+  buildMoomooMarketRequest(tool, inputs);
+  return Object.fromEntries(historyMcpFields.filter(key => Object.hasOwn(inputs, key)).map(key => [key, inputs[key]]));
+}
+export function describeMoomooHistory() {
+  return {
+    decimalFields: Object.freeze(['open', 'high', 'low', 'close', 'last_close', 'turnover', 'turnover_rate', 'change_rate', 'pe_ratio', 'settle_price', 'implied_volatility']),
+    integerFields: Object.freeze(['time_key', 'volume', 'open_interest', 'time_zone', 'volume_precision', 'next_time']),
+  };
+}
+
 export function buildMoomooOwnerPlateArguments(tool, inputs) {
   check(tool === 'quote_owner_plate', 'UNSUPPORTED');
   buildMoomooMarketRequest(tool, inputs);

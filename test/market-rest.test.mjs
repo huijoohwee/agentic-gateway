@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildMoomooMarketRequest as build, projectMoomooMarketResponse as project, marketRestRoutes, describeMoomooCompany,
-  describeMoomooOwnerPlate, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
+  describeMoomooOwnerPlate, describeMoomooResearch, buildMoomooHistoryArguments, describeMoomooHistory } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { publicRoutes } from 'agentic-gateway/connectors/moomoo-coverage';
 import catalog from 'agentic-gateway/connectors/moomoo-catalog.json' with { type: 'json' };
 import { buildMoomooWatchlistRequest as buildWatchlist, projectMoomooWatchlistResponse as readWatchlist,
@@ -541,6 +541,17 @@ test('historical bars retain wire precision, optional metadata and independently
   for (const [code, reason] of [[-8, 'UNSUPPORTED'], [-11, 'RATE_LIMITED'], [-12, 'HISTORY_QUOTA_EXCEEDED'], [-13, 'QUOTA_UNAVAILABLE']])
     assert.throws(() => project(history, historical, JSON.stringify({ ret_code: code })), new RegExp(reason));
   assert.throws(() => project(history, historical, '{"ret_code":-3,"error":{"code":"invalid_page_token"}}'), /INVALID_PAGE_TOKEN/);
+});
+
+test('historical MCP arguments reuse the REST selector contract and name exact bar fields', () => {
+  assert.deepEqual(buildMoomooHistoryArguments(history, historical), historical);
+  assert.deepEqual(buildMoomooHistoryArguments(history, { symbol: 'US.QQQ', page_token: pageToken, count: 1 }),
+    { symbol: 'US.QQQ', page_token: pageToken, count: 1 });
+  assert.deepEqual(describeMoomooHistory().decimalFields.includes('close'), true);
+  assert.deepEqual(describeMoomooHistory().integerFields.includes('volume'), true);
+  assert.throws(() => buildMoomooHistoryArguments('quote_cur_kline', historical), /UNSUPPORTED/);
+  assert.throws(() => buildMoomooHistoryArguments(history, { ...historical, account: 'other' }), /INVALID_PARAMETER/);
+  assert.throws(() => buildMoomooHistoryArguments(history, { symbol: 'US.QQQ', count: 371 }), /INVALID_PARAMETER/);
 });
 
 test('market state binds the entire symbol batch and distinguishes expanded crypto broker rows', () => {
