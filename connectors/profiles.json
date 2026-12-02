@@ -70,5 +70,83 @@
     },
     "schemaDigest": "aa0414dfffd11137b7a418f223e02209208847b3e0ebb10b7b879790313376a8",
     "revision": "b88d0fa4f33c6e1612fc899e84b8bf42a9b7dd86"
+  },
+  {
+    "id": "commerce/hitpay",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "collect",
+    "input": "sandbox or live payment request and raw webhook body",
+    "output": "hosted checkout request and verified event",
+    "mode": "request",
+    "fidelity": "decimal text",
+    "locality": "device",
+    "features": [
+      "payment-request",
+      "paynow-qr",
+      "fpx",
+      "webhook-signature",
+      "mcp-read",
+      "vercel-token",
+      "stripe-cpm"
+    ],
+    "losses": [
+      "connector does not send requests or hold credentials",
+      "MCP and plugin cannot refund, transfer or change settings",
+      "redirect is not payment proof",
+      "WebMCP tools must be discovered at runtime",
+      "a Stripe PaymentIntent stays incomplete until a Payment Record is reported"
+    ],
+    "routes": [
+      "sandbox",
+      "mcp",
+      "vercel"
+    ],
+    "requirements": {
+      "sandbox": [
+        "hitpay-sandbox-api-key"
+      ],
+      "mcp": [
+        "hitpay-oauth"
+      ],
+      "vercel": [
+        "hitpay-vercel-token"
+      ]
+    },
+    "schemaDigest": "0b117cbfa657717dc49d11ba5c68a47fed5519d2ac8932c68fdade47fc1ddb71",
+    "revision": "89caf1444859e082983db412a1d91dd2c8d24252"
+  },
+  {
+    "id": "commerce/stripe-payment-link",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "collect",
+    "input": "price or inline amount and optional checkout limits",
+    "output": "hosted payment link request",
+    "mode": "request",
+    "fidelity": "integer cents",
+    "locality": "device",
+    "features": [
+      "payment-link",
+      "subscription",
+      "customer-amount",
+      "promotion-code",
+      "utm"
+    ],
+    "losses": [
+      "connector does not send requests or hold the secret key",
+      "a payment link cannot set a subscription billing date, end date, or payment count",
+      "partial payments and quotes stay on invoicing"
+    ],
+    "routes": [
+      "api"
+    ],
+    "requirements": {
+      "api": [
+        "stripe-secret-key"
+      ]
+    },
+    "schemaDigest": "ae21ded2ff2d5e0d56372d8c3467183d2466ef615aeb95167169958981623ab5",
+    "revision": "62a6119741ab2552de57c1bac6ae81251fae1a27"
   }
 ]
