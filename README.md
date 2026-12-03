@@ -18,6 +18,30 @@ The optional `agentic-gateway/presets` export reads a pinned metadata index. Its
 
 Edit shared presets in [catalog/PROMPT-PRESETS.md](catalog/PROMPT-PRESETS.md). Run `npm ci`, `npm run presets:build`, then `npm test`. Commit the authored Markdown and its generated index, pin and body files together. The source revision in the index is the Git blob ID of the Markdown. Consumers pin a gateway commit. The OS compatibility export retains its existing path and refreshes from a gateway commit.
 
+## Hosted MCP routing
+
+Import `createHostedMcpGateway` from `agentic-gateway/provider-profiles` on the credential-owning host. The factory loads the hosted adapter on demand. Each provider has one binding. Omitting `provider` selects Cloudflare. Supabase requires both `provider: 'supabase'` and the exact bound development project reference on every call.
+
+```js
+import { createHostedMcpGateway } from 'agentic-gateway/provider-profiles';
+
+const gateway = await createHostedMcpGateway([
+  {provider: 'cloudflare', accountId, reserve: reserveCloudflareCall},
+  {provider: 'supabase', projectRef, reserve: reserveSupabaseRead},
+]);
+const identity = await gateway.callTool({tool: 'whoami'});
+const tables = await gateway.callTool({
+  provider: 'supabase', projectRef, tool: 'list_tables',
+  arguments: {schemas: ['public']},
+});
+```
+
+Cloudflare uses its API MCP endpoint. It supports `whoami`, `docs`, `search` and `execute`. The adapter binds `execute` to the configured `account_id`. Supabase uses its hosted endpoint with `project_ref`, `read_only=true` and `features=database`. Its allowlist contains `list_tables`, `list_extensions` and `list_migrations`. The gateway rejects other Supabase tools, project overrides, duplicate provider bindings and unknown selectors before reserving a call. [Cloudflare MCP](https://github.com/cloudflare/mcp) · [Supabase MCP](https://github.com/supabase/mcp)
+
+Implement each `reserve(effect)` on the trusted host. The frozen effect contains `provider`, `scope` (account ID or project reference), `endpoint`, `tool` and the exact `argumentsJson`. Verify the credential, current Free plan, provider-enforced zero charge including downstream effects, and sufficient quota. For Cloudflare `execute`, verify the exact code and use a credential restricted to the bound account and authorized operations. Reject any effect whose scope or cost is unknown. Atomically reserve one call against the verified headroom before returning `{effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt, bearerToken}`. Return the original effect object and an expiry in Unix milliseconds. Keep evidence, quota accounting and tokens on the host. A reservation is spent even if the connection fails.
+
+Each admitted call sends one MCP 2026-07-28 HTTP POST. The adapter refuses redirects and caps the response at 480,000 bytes and the transport deadline at the earlier of grant expiry or 30 seconds. Pass `{signal}` as the second argument to cancel. The native tool result, including a tool refusal or request for further input, goes back to the caller. HTTP, protocol and transport failures end the call. There is no automatic retry or provider switch. [MCP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+
 ## Optional provider connectors
 
 Import `agentic-gateway/connectors/hyperframes` for standalone declarative HTML. Pass the source and a browser document to `importHyperframesHtml` to get inspected HTML, composition identity, dimensions, duration in milliseconds and ordered clip intervals. The host applies clip visibility at each seek. The authored HTML remains the editable source.
