@@ -58,13 +58,6 @@ nav a, #reference-selection a {
 
 #reference-filters select, #reference-filters input {
   width: 100%;
-  min-height: 44px;
-  padding-inline: 0.65rem;
-  border: 1px solid var(--agentic-base-border);
-  border-radius: 0.375rem;
-  background: var(--agentic-base-surface);
-  color: inherit;
-  font: inherit;
 }
 
 #reference-details {

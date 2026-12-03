@@ -45,7 +45,7 @@ const html = `<!doctype html>
   ${SELECTION_TARGET_ATTRIBUTE}="gateway-reference-browser">
 <h2 id="reference-heading">Browse references</h2>
 <div id="reference-interactive" hidden>
-<div id="reference-filters">
+<div id="reference-filters" class="agentic-form-controls">
 <label>Category
 <select id="reference-category">
 <option value="all">All entries</option>
