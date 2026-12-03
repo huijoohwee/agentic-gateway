@@ -7,3 +7,9 @@ const resolver = createResolver(manifests.map(manifest => ({manifest, bindings: 
 export function discoverProviderProfiles(hostFacts = [], options) {
   return resolver.discover(hostFacts, options).map(({manifest, routes}) => ({manifest, routes}));
 }
+
+// Keep the network adapter outside offline discovery and the default resolver import.
+export async function createHostedMcpGateway(bindings, options) {
+  const hosted = await import('./connectors/hosted-mcp.mjs');
+  return hosted.createHostedMcpGateway(bindings, options);
+}
