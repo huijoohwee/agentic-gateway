@@ -44,6 +44,8 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'geo/google-maps-mcp': 'google-maps-mcp.mjs',
   'vcs/github-mcp': 'github-mcp.mjs',
   'commerce/a2a-x402': 'x402-facilitator.mjs',
+  'web/app-manifest': 'web-app-manifest.mjs',
+  'web/app-capabilities': 'web-app-capabilities.mjs',
 });
 
 function trackedAndAuthoredFiles() {
@@ -81,7 +83,7 @@ test('package exports, .d.mts contracts, and profile manifest digests stay synch
     const slug = file.slice(0, -4);
     assert.ok(import.meta.resolve(`agentic-gateway/connectors/${slug}`), `Unresolvable connector ${slug}`);
   }
-  for (const modName of ['moomoo-rest-wire', 'x402-qualification', 'x402-wire', 'x402-facilitator']) {
+  for (const modName of ['moomoo-rest-wire', 'x402-qualification', 'x402-wire', 'x402-facilitator', 'web-app-manifest', 'web-app-capabilities']) {
     const mod = await import(`../connectors/${modName}.mjs`);
     const dts = readFileSync(join(ROOT, 'connectors', `${modName}.d.mts`), 'utf8');
     for (const exported of Object.keys(mod)) {
