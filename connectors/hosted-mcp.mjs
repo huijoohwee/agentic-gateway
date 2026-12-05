@@ -124,7 +124,7 @@ function authHeaders(binding, grant, skuTier) {
   const headers = {};
   if (hasApiKey) {
     requireValue(binding.authMode !== 'oauth-bearer', 'MCP_CREDENTIAL_MISMATCH');
-    requireValue(!Object.hasOwn(grant, 'oauthScope'), 'MCP_AMBIGUOUS_CREDENTIALS');
+    requireValue(!Object.hasOwn(grant, 'oauthScope') || grant.oauthScope === undefined, 'MCP_AMBIGUOUS_CREDENTIALS');
     requireValue(scopeId(grant.apiKey, API_KEY_PATTERN), 'MCP_API_KEY_REQUIRED');
     headers['X-Goog-Api-Key'] = grant.apiKey;
   } else {

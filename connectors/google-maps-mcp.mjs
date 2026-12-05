@@ -56,7 +56,7 @@ const LANGUAGE_CODE = /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/;
 const REGION_CODE = /^[A-Z]{2}$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
 const SERVER_NAME = /^[A-Za-z0-9_-]{1,64}$/;
-const PLACE_ID = /^[A-Za-z0-9_-]{1,256}$/;
+const PLACE_ID = /^[A-Za-z0-9_=-]{1,512}$/;
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 const ROUTE_PREFERENCES = new Set(['ROUTING_PREFERENCE_TRAFFIC_UNAWARE', 'ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL']);
 const COMPUTE_MODES = new Set(['DRIVE', 'WALK', 'BICYCLE', 'TRANSIT', 'ROUTE_TRAVEL_MODE_UNSPECIFIED']);

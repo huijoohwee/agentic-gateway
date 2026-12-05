@@ -148,6 +148,13 @@ test('response projections preserve Google Maps attribution, place IDs, pointLng
   assert.deepEqual(parseGoogleMapsPlaceResource('places/ChIJ_test-1'), {
     id: 'ChIJ_test-1', place: 'places/ChIJ_test-1', resourceName: 'places/ChIJ_test-1',
   });
+  const paddedAddressId = 'EixBayBGcm9udCBBLXYsIFNpbmcxMjM0NTY3ODkw' + 'A'.repeat(280) + '==';
+  assert.deepEqual(parseGoogleMapsPlaceResource('places/' + paddedAddressId), {
+    id: paddedAddressId, place: 'places/' + paddedAddressId, resourceName: 'places/' + paddedAddressId,
+  });
+  assert.equal(classifyGoogleMapsMcpSku('compute_routes', {
+    origin: { place_id: paddedAddressId }, destination: { address: 'Changi Airport' },
+  }).skuTier, 'essentials');
   assert.deepEqual(projectGoogleMapsAttribution({ title: 'Google Maps', url: 'https://maps.google.com/?cid=1' }), {
     title: 'Google Maps', url: 'https://maps.google.com/?cid=1',
   });

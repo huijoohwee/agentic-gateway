@@ -296,7 +296,7 @@ test('google-maps hosted MCP routes both X-Goog-Api-Key and OAuth Bearer with SK
       const base = {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 60_000};
       return useOAuth
         ? {...base, bearerToken: 'ya29.fixture-maps-token', oauthScope: mapsScope}
-        : {...base, apiKey: 'AIzaSyFixtureDemoKey12345'};
+        : {...base, apiKey: 'AIzaSyFixtureDemoKey12345', bearerToken: undefined, oauthScope: undefined};
     }},
   ], {fetchImpl(url, options) {
     assert.equal(url, mapsEndpoint);
@@ -378,6 +378,7 @@ test('google-maps refuses unapproved Pro SKUs, dual/missing credentials, wrong O
   for (const [authMode, badGrant, pattern] of [
     [undefined, {}, /MCP_CREDENTIAL_REQUIRED/],
     [undefined, {apiKey: 'AIzaSyFixtureDemoKey12345', bearerToken: 'tok'}, /MCP_AMBIGUOUS_CREDENTIALS/],
+    [undefined, {apiKey: 'AIzaSyFixtureDemoKey12345', oauthScope: mapsScope}, /MCP_AMBIGUOUS_CREDENTIALS/],
     [undefined, {bearerToken: 'tok', oauthScope: 'https://www.googleapis.com/auth/cloud-platform'}, /MCP_INVALID_OAUTH_SCOPE/],
     ['api-key', {bearerToken: 'tok'}, /MCP_CREDENTIAL_MISMATCH/],
     ['oauth-bearer', {apiKey: 'AIzaSyFixtureDemoKey12345'}, /MCP_CREDENTIAL_MISMATCH/],
