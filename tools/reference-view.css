@@ -58,6 +58,7 @@ nav a, #reference-selection a {
 
 #reference-filters select, #reference-filters input {
   width: 100%;
+  min-height: 44px;
 }
 
 #reference-details {
@@ -78,7 +79,8 @@ nav a, #reference-selection a {
   border-radius: 0.5rem;
 }
 
-#reference-toolbar .base-layout-picker {
+#reference-toolbar .base-layout-picker,
+#reference-toolbar .base-record-controls button {
   min-width: 44px;
   min-height: 44px;
 }
