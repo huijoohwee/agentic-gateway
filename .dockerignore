@@ -1,0 +1,16 @@
+.git
+node_modules
+.local-plans
+agentic-os-plans
+test
+qualification
+fixtures
+*.tgz
+.DS_Store
+**/.DS_Store
+.github
+.agentic-os*
+.env
+.env.*
+coverage
+npm-debug.log*

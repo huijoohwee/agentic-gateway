@@ -56,13 +56,13 @@ const LANGUAGE_CODE = /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/;
 const REGION_CODE = /^[A-Z]{2}$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
 const SERVER_NAME = /^[A-Za-z0-9_-]{1,64}$/;
-const PLACE_ID = /^[A-Za-z0-9_=-]{1,512}$/;
+const PLACE_ID = /^[A-Za-z0-9_+=-]{1,512}$/;
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
-const ROUTE_PREFERENCES = new Set(['ROUTING_PREFERENCE_TRAFFIC_UNAWARE', 'ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL']);
+const ROUTE_PREFERENCES = new Set(['ROUTING_PREFERENCE_UNSPECIFIED', 'ROUTING_PREFERENCE_TRAFFIC_UNAWARE', 'ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL']);
 const COMPUTE_MODES = new Set(['DRIVE', 'WALK', 'BICYCLE', 'TRANSIT', 'ROUTE_TRAVEL_MODE_UNSPECIFIED']);
-const ALONG_ROUTE_MODES = new Set(['DRIVE', 'WALK', 'BICYCLE']);
+const ALONG_ROUTE_MODES = new Set(['DRIVE', 'WALK', 'BICYCLE', 'ROUTE_TRAVEL_MODE_UNSPECIFIED']);
 const WEATHER_CAPABILITIES = new Set(['WEATHER', 'AIR_QUALITY', 'POLLEN']);
-const UNITS_SYSTEMS = new Set(['METRIC', 'IMPERIAL']);
+const UNITS_SYSTEMS = new Set(['UNITS_SYSTEM_UNSPECIFIED', 'METRIC', 'IMPERIAL']);
 const ENCODER = new TextEncoder();
 
 function reject(code, message = code) { throw Object.assign(new Error(message), { code }); }
@@ -130,11 +130,11 @@ function validatePolyline5(value) {
       do {
         if (index >= value.length) reject('MCP_INVALID_POLYLINE');
         byte = value.charCodeAt(index++) - 63;
-        if (byte < 0 || byte > 63 || shift > 30) reject('MCP_INVALID_POLYLINE');
+        if (byte < 0 || byte > 63 || shift > 30 || (shift === 30 && byte > 3)) reject('MCP_INVALID_POLYLINE');
         result |= (byte & 0x1f) << shift;
         shift += 5;
       } while (byte >= 0x20);
-      const delta = (result & 1) ? ~(result >> 1) : (result >> 1);
+      const delta = (result & 1) ? ~(result >>> 1) : (result >>> 1);
       if (axis === 0) lat += delta; else lng += delta;
     }
     if (lat < -9_000_000 || lat > 9_000_000 || lng < -18_000_000 || lng > 18_000_000) reject('MCP_INVALID_POLYLINE');
@@ -171,11 +171,12 @@ function validateHttpsUrl(value, code = 'INVALID_ATTRIBUTION_URL') {
 }
 function validateMapsUrl(value, code = 'MCP_INVALID_MAPS_URL') {
   validateHttpsUrl(value, code);
-  const url = new URL(value), host = url.hostname.toLowerCase();
-  const mapsHost = host === 'maps.app.goo.gl' || host === 'maps.google.com' || (host === 'goo.gl' && url.pathname.startsWith('/maps/')) ||
-    ((host === 'www.google.com' || /^www\.google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(host) ||
-      host === 'google.com' || /^google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(host)) && url.pathname.startsWith('/maps'));
-  if (!mapsHost || url.pathname.length <= 1) reject(code);
+  const url = new URL(value), host = url.hostname.toLowerCase(), hasTarget = url.pathname.length > 1 || url.search.length > 1;
+  const mapsHost = (host === 'maps.app.goo.gl' && url.pathname.length > 1) ||
+    (host === 'goo.gl' && url.pathname.startsWith('/maps/') && url.pathname.length > 6) ||
+    (/^maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(host) && hasTarget) ||
+    (/^(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(host) && url.pathname.startsWith('/maps') && (url.pathname.length > 5 || url.search.length > 1));
+  if (!mapsHost) reject(code);
   return value;
 }
 
@@ -195,6 +196,7 @@ export function admitGoogleMapsMcpTool(tool, rawArgs = {}, { allowProSku = false
 }
 
 export function classifyGoogleMapsMcpSku(tool, rawArgs = {}, { now = Date.now() } = {}) {
+  if (typeof now !== 'number' || !Number.isFinite(now)) reject('MCP_INVALID_TIMESTAMP');
   describeGoogleMapsMcpTool(tool);
   const args = plain(rawArgs, 'MCP_UNEXPECTED_FIELDS'), proReasons = [];
   let normalized;
@@ -235,13 +237,13 @@ export function classifyGoogleMapsMcpSku(tool, rawArgs = {}, { now = Date.now() 
           origin: validateWaypoint(args.route_endpoints.origin), destination: validateWaypoint(args.route_endpoints.destination),
         };
       }
-      const mode = Object.hasOwn(args, 'travel_mode') ? args.travel_mode : 'DRIVE';
+      const mode = Object.hasOwn(args, 'travel_mode') ? args.travel_mode : 'DRIVE', effectiveMode = mode === 'ROUTE_TRAVEL_MODE_UNSPECIFIED' ? 'DRIVE' : mode;
       if (!ALONG_ROUTE_MODES.has(mode)) reject('MCP_INVALID_TRAVEL_MODE');
-      if (mode !== 'DRIVE' && specs[0] !== 'route_endpoints') reject('MCP_INVALID_ROUTE_SPEC');
+      if (effectiveMode !== 'DRIVE' && specs[0] !== 'route_endpoints') reject('MCP_INVALID_ROUTE_SPEC');
       if (Object.hasOwn(args, 'travel_mode')) normalized.travel_mode = mode;
       if (Object.hasOwn(args, 'routing_preference')) {
         if (!ROUTE_PREFERENCES.has(args.routing_preference) ||
-            (args.routing_preference === 'ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL' && mode !== 'DRIVE')) reject('MCP_INVALID_ROUTING_PREFERENCE');
+            (args.routing_preference === 'ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL' && effectiveMode !== 'DRIVE')) reject('MCP_INVALID_ROUTING_PREFERENCE');
         normalized.routing_preference = args.routing_preference;
       }
       if (Object.hasOwn(args, 'include_extended_details')) normalized.include_extended_details = bool(args.include_extended_details);
@@ -301,7 +303,7 @@ export function classifyGoogleMapsMcpSku(tool, rawArgs = {}, { now = Date.now() 
         normalized.hour = args.hour;
       }
       if (capabilities.includes('AIR_QUALITY') && normalized.date) {
-        const ref = new Date(now), todayUtc = Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate());
+        const ref = new Date(now + 14 * 3_600_000), todayUtc = Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate());
         const targetUtc = Date.UTC(normalized.date.year, normalized.date.month - 1, normalized.date.day);
         if (targetUtc < todayUtc || (targetUtc === todayUtc && normalized.hour !== undefined && normalized.hour < ref.getUTCHours())) {
           proReasons.push('historical_air_quality');
@@ -317,10 +319,12 @@ export function classifyGoogleMapsMcpSku(tool, rawArgs = {}, { now = Date.now() 
         exactKeys(args.weather_options, ['units_system'], 'MCP_INVALID_WEATHER_OPTIONS');
         const opts = {};
         if (Object.hasOwn(args.weather_options, 'units_system')) {
-          if (!UNITS_SYSTEMS.has(args.weather_options.units_system) || (topUnits && topUnits !== args.weather_options.units_system)) {
+          const optUnits = args.weather_options.units_system;
+          if (!UNITS_SYSTEMS.has(optUnits) ||
+              (topUnits && topUnits !== 'UNITS_SYSTEM_UNSPECIFIED' && optUnits !== 'UNITS_SYSTEM_UNSPECIFIED' && topUnits !== optUnits)) {
             reject('MCP_INVALID_UNITS_SYSTEM');
           }
-          opts.units_system = args.weather_options.units_system;
+          opts.units_system = optUnits;
         }
         normalized.weather_options = opts;
       }
