@@ -51,9 +51,9 @@ test('each optional quote side preserves only a positive provider price', () => 
 test('offline discovery checks pinned contract bytes and lists unmet route requirements without dispatch', () => {
   const records = discoverProviderProfiles([
     'browser-dom', 'hyperframes-importer', 'snapshot-replay', 'opend-reader', 'google-maps-api-key',
-    'github-mcp-server-binary', 'github-pat-env', 'zero-cost-cap',
+    'github-mcp-server-binary', 'github-pat-env', 'zero-cost-cap', 'web-standard-runtime', 'web-share',
   ]);
-  assert.equal(records.length, 6);
+  assert.equal(records.length, 8);
   const connectorName = {
     'media/hyperframes-import': 'hyperframes',
     'trading/moomoo-snapshot': 'moomoo',
@@ -61,6 +61,8 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     'commerce/stripe-payment-link': 'stripe-payment-link',
     'geo/google-maps-mcp': 'google-maps-mcp',
     'vcs/github-mcp': 'github-mcp',
+    'web/app-manifest': 'web-app-manifest',
+    'web/app-capabilities': 'web-app-capabilities',
   };
   for (const {manifest} of records) {
     const {schemaDigest,revision,...schema} = manifest;
@@ -83,6 +85,16 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
   assert.deepEqual(githubRecord.routes, [
     {route: 'stdio', available: true, missing: []},
     {route: 'gh-token', available: false, missing: ['gh-auth-session']},
+  ]);
+  const webManifestRecord = records.find(record => record.manifest.id === 'web/app-manifest');
+  assert.deepEqual(webManifestRecord.routes, [{route: 'local', available: true, missing: []}]);
+  const webCapsRecord = records.find(record => record.manifest.id === 'web/app-capabilities');
+  assert.deepEqual(webCapsRecord.routes, [
+    {route: 'host-facts', available: true, missing: []},
+    {route: 'file-launch', available: false, missing: ['file-handling-launch-queue']},
+    {route: 'share', available: true, missing: []},
+    {route: 'input-mode', available: true, missing: []},
+    {route: 'managed-config', available: false, missing: ['managed-configuration']},
   ]);
   assert.ok(discoverProviderProfiles().every(record => record.routes.every(route => !route.available)));
 });

@@ -6,7 +6,7 @@ import test from 'node:test';
 import { assertAnnotationTargets, supportedResponsiveTargets } from 'agentic-design-system/annotation-targets';
 import { chromium } from 'playwright';
 
-test('shared reference views support desktop and mobile annotation and source selection', { timeout: 30000 }, async t => {
+test('shared reference views support desktop and mobile annotation, deep links, keyboard shortcuts and source selection', { timeout: 30000 }, async t => {
   const server = spawn(process.execPath, ['tools/dev.mjs', '--port', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = once(server, 'exit');
   const lines = createInterface({ input: server.stdout });
@@ -44,6 +44,10 @@ test('shared reference views support desktop and mobile annotation and source se
         const viewport = page.getByRole('region', { name: 'Reference data viewport' });
         const picker = page.getByRole('combobox', { name: 'View layout' });
         await picker.waitFor();
+        const focusSearchBtn = page.getByRole('button', { name: 'Focus search (/)' });
+        const btnBox = await focusSearchBtn.boundingBox();
+        assert.ok(btnBox && btnBox.width >= 44 && btnBox.height >= 44);
+
         const table = page.getByRole('table', { name: 'Gateway reference records' });
         const record = table.getByRole('row').filter({ hasText: first.id });
         const total = entries.length + records.length;
@@ -56,12 +60,14 @@ test('shared reference views support desktop and mobile annotation and source se
         else await record.press('Enter');
         const source = page.getByRole('link', { name: 'Open pinned source' });
         assert.equal(await source.getAttribute('href'), pinnedSource);
+        assert.match(page.url(), /[?&]ref=/);
 
         await picker.selectOption('multiDimensional');
         const pivot = page.getByRole('button', { name: /orientation: rows as records/i });
         await pivot.click();
         await page.getByRole('button', { name: /orientation: columns as records/i }).waitFor();
         await page.locator('#reference-view').getByRole('columnheader', { name: first.id }).waitFor();
+        assert.match(page.url(), /orientation=columns/);
 
         await picker.selectOption('kanban');
         const board = page.getByRole('region', { name: 'Gateway reference records' });
@@ -104,7 +110,14 @@ test('shared reference views support desktop and mobile annotation and source se
         await search.fill('no reference should match this phrase');
         assert.equal(await status.textContent(), '0 references');
         assert.equal(await source.isVisible(), false);
-        await search.fill('');
+
+        // Keyboard '/' focuses search from outside inputs; Escape clears active search text.
+        await viewport.focus();
+        await page.keyboard.press('/');
+        assert.equal(await search.evaluate(el => document.activeElement === el), true);
+        await page.keyboard.press('Escape');
+        assert.equal(await search.inputValue(), '');
+
         await category.selectOption('command');
         for (const layout of ['table', 'multiDimensional', 'kanban']) {
           await picker.selectOption(layout);
@@ -118,6 +131,42 @@ test('shared reference views support desktop and mobile annotation and source se
             ['gateway-reference-browser', 'gateway-reference-views', 'gateway-reference-data']);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
         }
+
+        // Deep-link & Web Share Target GET hydration (?kind=skill&text=canvas&ref=skill/canvas)
+        await page.goto(url + '?kind=skill&text=canvas&ref=skill%2Fcanvas');
+        await picker.waitFor();
+        assert.equal(await category.inputValue(), 'skill');
+        assert.equal(await search.inputValue(), 'canvas');
+        assert.equal(await page.locator('#reference-selection span').textContent(), 'skill/canvas');
+        assert.ok((await source.getAttribute('href')).endsWith('/skills/canvas/SKILL.md'));
+
+        // Toolbar export popover, input-mode tracking, and Service Worker precache verification
+        const exportBtn = page.getByRole('button', { name: 'Export view' });
+        await exportBtn.waitFor();
+        if (profile.hasTouch) await exportBtn.tap();
+        else await exportBtn.click();
+        const exportGroup = page.getByRole('group', { name: 'Export format' });
+        await exportGroup.waitFor();
+        assert.equal(await exportGroup.getByRole('button').count(), 4);
+        await page.keyboard.press('Escape');
+        assert.equal(
+          await page.locator('#gateway-reference-browser').getAttribute('data-input-mode'),
+          profile.hasTouch ? 'touch' : 'keyboard',
+        );
+
+        const swState = await page.evaluate(async () => {
+          const manifestHref = document.querySelector('link[rel="manifest"]')?.getAttribute('href');
+          if (!navigator.serviceWorker) return { manifestHref, cachedCount: 0 };
+          const reg = await navigator.serviceWorker.ready;
+          const names = await caches.keys();
+          const gwCache = names.find(name => name.startsWith('gateway-references-'));
+          const keys = gwCache ? await (await caches.open(gwCache)).keys() : [];
+          return { manifestHref, scope: reg.scope, cachedCount: keys.length };
+        });
+        assert.equal(swState.manifestHref, '/manifest.webmanifest');
+        assert.ok(swState.scope.endsWith('/'));
+        assert.ok(swState.cachedCount >= 17, `Expected >= 17 precached PWA assets, got ${swState.cachedCount}`);
+
         assert.deepEqual(errors, []);
         assert.deepEqual(outside, []);
       } finally {

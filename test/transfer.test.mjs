@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPageCaptureStore, readCopiedPage} from 'agentic-gateway/transfer/copied-page';
 import {importWithFallback, saveBlobWithPicker, downloadBlob} from 'agentic-gateway/transfer/browser-files';
+import './web-app-manifest.test.mjs';
+import './web-app-capabilities.test.mjs';
 
 test('record exports preserve full cell values, quoted rows, numeric measures and pivot orientation', async () => {
   const { serializeRecordView } = await import('agentic-gateway/transfer/record-export')
