@@ -19,6 +19,7 @@ import {
   createGatewayMcpServer,
 } from '../mcp/server.mjs';
 import { registerGatewayWebMcp } from '../mcp/webmcp.mjs';
+import catalogIndexJson from '../catalog/index.json' with { type: 'json' };
 
 const MODERN_META = Object.freeze({
   'io.modelcontextprotocol/protocolVersion': MODERN_PROTOCOL_VERSION,
@@ -164,6 +165,11 @@ test('resources: static catalog digests, authority: false, and --owners SHA-256 
     const read = await server.handleRequest(modernReq(3, 'resources/read', { uri }));
     assert.equal(read.result.contents[0].uri, uri);
     assert.ok(read.result.contents[0].text.length > 10);
+    if (uri === 'gateway://profiles') {
+      const profiles = JSON.parse(read.result.contents[0].text);
+      assert.equal(profiles.length, 6);
+      assert.equal(profiles.some(item => item.id === 'vcs/github-mcp'), true);
+    }
   }
 
   const metaOnly = await server.handleRequest(modernReq(4, 'resources/read', { uri: 'gateway://references/entry/prd-tad' }));
@@ -236,7 +242,8 @@ test('prompts: dev-preset publish policy gate off by default and SHA-256 verifie
 
   const enabledServer = createGatewayMcpServer({ allowDevPresets: true });
   const fullList = await enabledServer.handleRequest(modernReq(3, 'prompts/list'));
-  assert.equal(fullList.result.prompts.length, 22);
+  assert.ok(catalogIndexJson.presets.length >= 22);
+  assert.equal(fullList.result.prompts.length, catalogIndexJson.presets.length);
 
   const byId = await enabledServer.handleRequest(modernReq(4, 'prompts/get', { name: 'video-agent' }));
   const bySlash = await enabledServer.handleRequest(modernReq(5, 'prompts/get', { name: '/video-prompt-preset' }));
@@ -406,8 +413,14 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
   assert.equal(handle.names.length, 16);
   assert.equal(registered.has('gateway.hosted_mcp.call_readonly'), false);
 
-  const disc = await registered.get('gateway.profiles.discover').execute({ hostFacts: ['snapshot-replay'] });
-  assert.equal(disc.count, 5);
+  const disc = await registered.get('gateway.profiles.discover').execute({
+    hostFacts: ['snapshot-replay', 'github-mcp-server-binary', 'gh-auth-session', 'zero-cost-cap'],
+  });
+  assert.equal(disc.count, 6);
+  const ghProfile = disc.profiles.find(p => p.manifest.id === 'vcs/github-mcp');
+  assert.ok(ghProfile);
+  assert.equal(ghProfile.mcpToolName, 'vcs.github-mcp');
+  assert.equal(ghProfile.routes.find(r => r.route === 'gh-token').available, true);
 
   handle.dispose();
   assert.equal(capturedSignal.aborted, true);

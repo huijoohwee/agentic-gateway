@@ -8,6 +8,7 @@ import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import refIndexJson from '../references/index.json' with { type: 'json' };
+import catalogIndexJson from '../catalog/index.json' with { type: 'json' };
 import { RPC_CODES } from '../mcp/schemas.mjs';
 import { MODERN_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION, createGatewayMcpServer } from '../mcp/server.mjs';
 import { MAX_LINE_BYTES, createLineFramer, createStdioConnection, runGatewayMcpStdio } from '../mcp/stdio.mjs';
@@ -185,7 +186,13 @@ test('CLI bin: executable permissions, --version, --help, stderr-only errors, an
   assert.equal(modernById.get(1).result.resultType, 'complete');
   assert.equal(modernById.get(2).result.tools.length, 16);
   assert.equal(modernById.get(3).result.isError, false);
-  assert.equal(modernById.get(3).result.structuredContent.count, 5);
+  assert.equal(modernById.get(3).result.structuredContent.count, 6);
+  assert.equal(
+    modernById.get(3).result.structuredContent.profiles.some(
+      p => p.manifest.id === 'vcs/github-mcp' && p.mcpToolName === 'vcs.github-mcp',
+    ),
+    true,
+  );
   assert.ok(modernById.get(4).result.contents[0].text.includes('indexDigest'));
   assert.deepEqual(modernById.get(5).result.prompts, []);
 
@@ -213,7 +220,8 @@ test('CLI bin: executable permissions, --version, --help, stderr-only errors, an
     assert.equal(legacyMsgs.length, 4);
     const legacyById = new Map(legacyMsgs.map(m => [m.id, m]));
     assert.equal(legacyById.get('init').result.protocolVersion, LEGACY_PROTOCOL_VERSION);
-    assert.equal(legacyById.get('p-list').result.prompts.length, 22);
+    assert.ok(catalogIndexJson.presets.length >= 22);
+    assert.equal(legacyById.get('p-list').result.prompts.length, catalogIndexJson.presets.length);
     assert.match(legacyById.get('p-get').result.messages[0].content.text, /\/canvas\.project/);
     assert.equal(legacyById.get('r-tampered').error.data.code, 'body_digest_mismatch');
     assert.notEqual(createHash('sha256').update(fakeBytes).digest('hex'), firstEntry.digest);

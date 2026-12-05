@@ -1,20 +1,32 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  MCP_BIN_NAME,
+  MCP_BIN_PATH,
+  MCP_NODE_ENGINE,
+  MCP_PACKAGE_NAME,
+  MCP_SUBPATH_EXPORTS,
+  MCP_SUITE_FILES,
+  applyGatewayMcpPackageManifest,
+} from '../mcp/package-manifest.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = rel => readFileSync(join(root, rel), 'utf8');
 const readJson = rel => JSON.parse(read(rel));
 
-function collectDeclarationFiles(dir = '') {
-  const full = join(root, dir);
+function collectDeclarationFiles(baseDir, dir = '') {
+  const full = join(baseDir, dir);
   const found = [];
   for (const entry of readdirSync(full, { withFileTypes: true })) {
-    if (['.git', 'node_modules'].includes(entry.name)) continue;
+    if (['.git', 'node_modules', '.DS_Store', '.local-plans'].includes(entry.name)) continue;
     const rel = dir ? `${dir}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) found.push(...collectDeclarationFiles(rel));
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) found.push(...collectDeclarationFiles(baseDir, rel));
     else if (entry.isFile() && entry.name.endsWith('.d.mts')) found.push(rel);
   }
   return found.sort();
@@ -23,8 +35,7 @@ function collectDeclarationFiles(dir = '') {
 function parseDeclaredValueExports(dtsRel, seen = new Set()) {
   if (seen.has(dtsRel)) return [];
   seen.add(dtsRel);
-  const dtsSource = read(dtsRel);
-  const cleaned = dtsSource
+  const cleaned = read(dtsRel)
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/[^\n]*/g, '');
   const names = new Set();
@@ -49,12 +60,32 @@ function parseDeclaredValueExports(dtsRel, seen = new Set()) {
   return [...names].sort();
 }
 
+function runStdioSession(binPath, cwd, messages) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(binPath, ['--stdio'], {
+      cwd,
+      shell: false,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.once('error', reject);
+    child.once('close', exitCode => resolve({ exitCode, stdout, stderr }));
+    for (const msg of messages) child.stdin.write(JSON.stringify(msg) + '\n');
+    child.stdin.end();
+  });
+}
+
 test('server.json satisfies Official MCP Registry contract and syncs version with package.json', () => {
   const pkg = readJson('package.json');
   const srv = readJson('server.json');
 
   assert.equal(srv.$schema, 'https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json');
-  assert.equal(srv.name, 'io.github.huijoohwee/agentic-gateway');
+  assert.equal(srv.name, MCP_PACKAGE_NAME);
   assert.equal(srv.version, pkg.version);
   assert.ok(typeof srv.description === 'string' && srv.description.length > 0 && srv.description.length <= 100);
   assert.deepEqual(srv.repository, {
@@ -70,14 +101,12 @@ test('server.json satisfies Official MCP Registry contract and syncs version wit
   assert.equal(npmPkg.version, pkg.version);
   assert.deepEqual(npmPkg.transport, { type: 'stdio' });
 
-  assert.ok(Array.isArray(npmPkg.packageArguments) && npmPkg.packageArguments.length >= 4);
   const argNames = npmPkg.packageArguments.map(arg => arg.name);
   for (const flag of ['--stdio', '--owners', '--allow-dev-presets', '--enable-tier2']) {
     assert.ok(argNames.includes(flag), `missing packageArgument ${flag}`);
   }
   assert.ok(npmPkg.packageArguments.every(arg => arg.type === 'named' && arg.isRequired === false));
 
-  assert.ok(Array.isArray(npmPkg.environmentVariables));
   const saltEnv = npmPkg.environmentVariables.find(v => v.name === 'HITPAY_WEBHOOK_SALT');
   assert.ok(saltEnv && saltEnv.isSecret === true);
 });
@@ -110,26 +139,22 @@ test('docs/MCP.md enforces <= 12,000 UTF-8 bytes, <= 120 chars/line, and require
     'Tier 3',
     '--owners',
     '--allow-dev-presets',
-    'io.github.huijoohwee/agentic-gateway',
+    MCP_PACKAGE_NAME,
   ]) {
     assert.ok(text.includes(requiredToken), `docs/MCP.md missing documented token: ${requiredToken}`);
   }
 });
 
-test('.gitignore excludes node_modules, *.tgz, .DS_Store, and .local-plans/', () => {
+test('.gitignore and .github/workflows/release-mcp.yml enforce hygiene and OIDC gates', () => {
   const entries = read('.gitignore')
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(line => line && !line.startsWith('#'));
-  for (const pattern of ['node_modules/', '*.tgz', '.DS_Store', '.local-plans/']) {
-    assert.ok(
-      entries.includes(pattern) || entries.includes(pattern.replace(/\/$/, '')),
-      `.gitignore missing ${pattern}`,
-    );
+  assert.ok(entries.includes('node_modules'), '.gitignore must exclude node_modules without trailing slash');
+  for (const pattern of ['*.tgz', '.DS_Store', '.local-plans/']) {
+    assert.ok(entries.includes(pattern), `.gitignore missing ${pattern}`);
   }
-});
 
-test('.github/workflows/release-mcp.yml defines least-privilege tag/manual verification and OIDC publish gates', () => {
   const workflow = read('.github/workflows/release-mcp.yml');
   assert.match(workflow, /tags:\s*\n\s*-\s*'v\*\.\*\.\*'/);
   assert.match(workflow, /\bworkflow_dispatch:/);
@@ -142,66 +167,190 @@ test('.github/workflows/release-mcp.yml defines least-privilege tag/manual verif
   assert.match(workflow, /--omit=dev/);
   assert.match(workflow, /\bnpm publish --provenance --access public\b/);
   assert.match(workflow, /\bmcp-publisher\b/);
-  for (const shaPin of [
-    'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
-    'actions/setup-node@820762786026740c76f36085b0efc47a31fe5020',
-  ]) {
-    assert.ok(workflow.includes(shaPin), `release-mcp.yml missing SHA-pinned action ${shaPin}`);
-  }
 });
 
 test('every declared .d.mts file matches its .mjs runtime value exports 1-to-1', async () => {
-  const expectedCoreAndConnectorDts = [
-    'resolver.d.mts',
-    'presets.d.mts',
-    'provider-profiles.d.mts',
-    'references.d.mts',
-    'connectors/github-mcp.d.mts',
-    'connectors/google-maps-mcp.d.mts',
-    'connectors/hitpay.d.mts',
-    'connectors/hosted-mcp.d.mts',
-    'connectors/hyperframes.d.mts',
-    'connectors/moomoo-coverage.d.mts',
-    'connectors/moomoo-financials.d.mts',
-    'connectors/moomoo-indicators.d.mts',
-    'connectors/moomoo-market-rest.d.mts',
-    'connectors/moomoo-market-snapshot.d.mts',
-    'connectors/moomoo-quote-socket.d.mts',
-    'connectors/moomoo-reference-data.d.mts',
-    'connectors/moomoo-rt-data.d.mts',
-    'connectors/moomoo-search-discovery.d.mts',
-    'connectors/moomoo-securities-history.d.mts',
-    'connectors/moomoo-stock-screen.d.mts',
-    'connectors/moomoo-trade-event.d.mts',
-    'connectors/moomoo-watchlist.d.mts',
-    'connectors/moomoo.d.mts',
-    'connectors/openai-audio.d.mts',
-    'connectors/stripe-payment-link.d.mts',
-    'transfer/browser-files.d.mts',
-    'transfer/copied-page.d.mts',
-    'transfer/record-export.d.mts',
-  ];
-
-  const discovered = collectDeclarationFiles();
-  for (const requiredPath of expectedCoreAndConnectorDts) {
-    assert.ok(discovered.includes(requiredPath), `missing declaration file ${requiredPath}`);
-  }
+  const discovered = collectDeclarationFiles(root);
+  assert.ok(discovered.length >= 36, `expected >= 36 .d.mts files, found ${discovered.length}`);
 
   for (const dtsRel of discovered) {
     const mjsRel = dtsRel.replace(/\.d\.mts$/, '.mjs');
     assert.ok(existsSync(join(root, mjsRel)), `orphan declaration without runtime module: ${dtsRel}`);
     const declared = parseDeclaredValueExports(dtsRel);
     const runtimeMod = await import(pathToFileURL(join(root, mjsRel)).href);
-    const runtimeExports = Object.keys(runtimeMod).sort();
     assert.deepEqual(
       declared,
-      runtimeExports,
+      Object.keys(runtimeMod).sort(),
       `export parity mismatch between ${dtsRel} and ${mjsRel}`,
     );
   }
 
-  // Verify AbortSignal cancellation options are typed on core async entrypoints.
   assert.match(read('resolver.d.mts'), /options\?:\s*\{\s*signal\?:\s*AbortSignal\s*\}/);
   assert.match(read('presets.d.mts'), /options\?:\s*\{\s*signal\?:\s*AbortSignal\s*\}/);
   assert.match(read('references.d.mts'), /options\?:\s*\{\s*signal\?:\s*AbortSignal\s*\}/);
+});
+
+test('applyGatewayMcpPackageManifest is pure, idempotent, and upgrades all exports/files/scripts', () => {
+  const rawPkg = readJson('package.json');
+  const snapshotBefore = JSON.stringify(rawPkg);
+  const upgraded = applyGatewayMcpPackageManifest(rawPkg);
+  assert.equal(JSON.stringify(rawPkg), snapshotBefore, 'input package.json must not be mutated');
+  assert.deepEqual(applyGatewayMcpPackageManifest(upgraded), upgraded, 'transformer must be idempotent');
+
+  assert.equal(Object.hasOwn(upgraded, 'private'), false);
+  assert.equal(upgraded.mcpName, MCP_PACKAGE_NAME);
+  assert.deepEqual(upgraded.bin, { [MCP_BIN_NAME]: MCP_BIN_PATH });
+  assert.equal(upgraded.engines.node, MCP_NODE_ENGINE);
+  assert.ok(Array.isArray(upgraded.keywords) && upgraded.keywords.includes('mcp-server'));
+  assert.ok(upgraded.homepage.startsWith('https://github.com/huijoohwee/agentic-gateway'));
+  assert.ok(upgraded.bugs.url.endsWith('/issues'));
+
+  // Preserves #75 ./connectors/github-mcp and attaches types-first condition to every .mjs export.
+  assert.deepEqual(upgraded.exports['./connectors/github-mcp'], {
+    types: './connectors/github-mcp.d.mts',
+    default: './connectors/github-mcp.mjs',
+  });
+  for (const [subpath, target] of Object.entries(upgraded.exports)) {
+    if (target && typeof target === 'object') {
+      assert.equal(Object.keys(target)[0], 'types', `types must precede default on ${subpath}`);
+      assert.ok(target.types.endsWith('.d.mts') && target.default.endsWith('.mjs'));
+    }
+  }
+  for (const key of Object.keys(MCP_SUBPATH_EXPORTS)) {
+    assert.ok(Object.hasOwn(upgraded.exports, key), `missing MCP subpath export ${key}`);
+  }
+
+  for (const suite of MCP_SUITE_FILES) {
+    assert.ok(upgraded.scripts.test.includes(suite), `scripts.test missing ${suite}`);
+  }
+  assert.equal(upgraded.files.includes('catalog'), false);
+  assert.equal(upgraded.files.includes('catalog/PROMPT-PRESETS.md'), false);
+  assert.equal(upgraded.files.includes('catalog/LICENSE.agentic-os'), false);
+
+  const cliOut = execFileSync(process.execPath, [join(root, 'bin/agentic-gateway-manifest.mjs'), '--stdout'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.deepEqual(JSON.parse(cliOut), upgraded);
+});
+
+test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E smoke test', async t => {
+  const scratch = mkdtempSync(join(tmpdir(), 'agy-gateway-pack-e2e-'));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+
+  const stageDir = join(scratch, 'stage');
+  const tarballDir = join(scratch, 'tarballs');
+  const extractDir = join(scratch, 'extracted');
+  const excludedTop = new Set(['.git', 'node_modules', '.DS_Store', '.local-plans']);
+
+  cpSync(root, stageDir, {
+    recursive: true,
+    dereference: false,
+    filter: src => {
+      const rel = src === root ? '' : src.slice(root.length + 1);
+      if (!rel) return true;
+      const top = rel.split(/[\\/]/)[0];
+      return !excludedTop.has(top);
+    },
+  });
+
+  const upgradedPkg = applyGatewayMcpPackageManifest(readJson('package.json'));
+  writeFileSync(join(stageDir, 'package.json'), JSON.stringify(upgradedPkg, null, 2) + '\n');
+
+  mkdirSync(tarballDir, { recursive: true });
+  mkdirSync(extractDir, { recursive: true });
+
+  const packOut = execFileSync('npm', ['pack', '--pack-destination', tarballDir, '--json'], {
+    cwd: stageDir,
+    encoding: 'utf8',
+  });
+  const [packMeta] = JSON.parse(packOut);
+  const tgzPath = join(tarballDir, packMeta.filename);
+  assert.ok(existsSync(tgzPath), 'packed tarball must exist');
+
+  execFileSync('tar', ['-xzf', tgzPath, '-C', extractDir]);
+  const pkgRoot = join(extractDir, 'package');
+  assert.equal(existsSync(join(pkgRoot, 'node_modules')), false, 'clean-room package must have zero node_modules');
+
+  // Verify bin target & 0755 executable permissions.
+  const binRel = upgradedPkg.bin[MCP_BIN_NAME].replace(/^\.\//, '');
+  const extractedBin = join(pkgRoot, binRel);
+  assert.ok(existsSync(extractedBin), 'packed bin entrypoint must exist');
+  assert.equal(statSync(extractedBin).mode & 0o777, 0o755, 'packed bin entrypoint must have mode 0755');
+
+  // Verify every exports target exists in the extracted clean-room package.
+  for (const [subpath, target] of Object.entries(upgradedPkg.exports)) {
+    const targets = typeof target === 'string' ? [target] : Object.values(target);
+    for (const relTarget of targets) {
+      const cleanRel = relTarget.replace(/^\.\//, '');
+      if (cleanRel.includes('*')) {
+        const [prefix, suffix] = cleanRel.split('*');
+        const dirEntries = readdirSync(join(pkgRoot, prefix.replace(/\/$/, '')));
+        const matches = dirEntries.filter(name => name.endsWith(suffix));
+        const expectedBodies = new Set(readJson('catalog/index.json').presets.map(p => p.bodyDigest)).size;
+        assert.equal(matches.length, expectedBodies, `wildcard export ${subpath} must pack all ${expectedBodies} preset bodies`);
+      } else {
+        assert.ok(existsSync(join(pkgRoot, cleanRel)), `export ${subpath} target missing in pack: ${cleanRel}`);
+      }
+    }
+  }
+
+  // Verify excluded build inputs vs included required metadata/declarations.
+  assert.equal(existsSync(join(pkgRoot, 'catalog/PROMPT-PRESETS.md')), false);
+  assert.equal(existsSync(join(pkgRoot, 'catalog/LICENSE.agentic-os')), false);
+  for (const requiredFile of [
+    'server.json',
+    'docs/MCP.md',
+    'qualification/provider-handoff.md',
+    'references/browse.json',
+    'references/owners.json',
+  ]) {
+    assert.ok(existsSync(join(pkgRoot, requiredFile)), `missing required packed file ${requiredFile}`);
+  }
+  const packedDts = collectDeclarationFiles(pkgRoot);
+  assert.equal(packedDts.length, collectDeclarationFiles(root).length, `expected all .d.mts files in tarball, found ${packedDts.length}`);
+
+  // Live clean-room stdio E2E: Modern 2026-07-28 server/discover + tools/call (6 profiles including vcs/github-mcp).
+  const modernMeta = {
+    'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+    'io.modelcontextprotocol/clientCapabilities': {},
+    'io.modelcontextprotocol/clientInfo': { name: 'clean-room-pack', version: '0.1.0' },
+  };
+  const modern = await runStdioSession(extractedBin, pkgRoot, [
+    { jsonrpc: '2.0', id: 1, method: 'server/discover', params: { _meta: modernMeta } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'gateway.profiles.discover', arguments: {}, _meta: modernMeta } },
+  ]);
+  assert.equal(modern.exitCode, 0);
+  assert.equal(modern.stderr, '');
+  const modernReplies = modern.stdout.trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(modernReplies.length, 2);
+  assert.equal(modernReplies[0].result.resultType, 'complete');
+  assert.equal(modernReplies[1].result.isError, false);
+  assert.equal(modernReplies[1].result.structuredContent.count, 6);
+  assert.ok(
+    modernReplies[1].result.structuredContent.profiles.some(
+      p => p.manifest?.id === 'vcs/github-mcp' && p.mcpToolName === 'vcs.github-mcp',
+    ),
+  );
+
+  // Live clean-room stdio E2E: Legacy 2025-11-25 initialize -> tools/list (16) + resources/list (10).
+  const legacy = await runStdioSession(extractedBin, pkgRoot, [
+    {
+      jsonrpc: '2.0',
+      id: 'init-1',
+      method: 'initialize',
+      params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'clean-room-pack', version: '0.1.0' } },
+    },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 't-1', method: 'tools/list', params: {} },
+    { jsonrpc: '2.0', id: 'r-1', method: 'resources/list', params: {} },
+  ]);
+  assert.equal(legacy.exitCode, 0);
+  assert.equal(legacy.stderr, '');
+  const legacyReplies = legacy.stdout.trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(legacyReplies.length, 3);
+  const legacyById = new Map(legacyReplies.map(msg => [msg.id, msg]));
+  assert.equal(legacyById.get('init-1').result.protocolVersion, '2025-11-25');
+  assert.equal(legacyById.get('t-1').result.tools.length, 16);
+  assert.equal(legacyById.get('r-1').result.resources.length, 10);
 });

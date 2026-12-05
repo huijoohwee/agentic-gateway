@@ -110,8 +110,9 @@ test('connectors/profiles.json preserves exact Git blob SHA-1 revisions and SHA-
     'commerce/hitpay': 'hitpay.mjs',
     'commerce/stripe-payment-link': 'stripe-payment-link.mjs',
     'geo/google-maps-mcp': 'google-maps-mcp.mjs',
+    'vcs/github-mcp': 'github-mcp.mjs',
   };
-  assert.ok(Array.isArray(profiles) && profiles.length >= 5);
+  assert.ok(Array.isArray(profiles) && profiles.length >= 6);
   for (const manifest of profiles) {
     validateManifest(manifest);
     const { schemaDigest, revision, ...schema } = manifest;
