@@ -1,0 +1,56 @@
+{
+  "id": "commerce/a2a-x402",
+  "major": 1,
+  "owner": "agentic-gateway",
+  "operation": "settle",
+  "input": "A2A v0.1/v0.2, AP2 CartMandate/PaymentMandate, HTTP 402 v1/v2 or MCP _meta x402 challenge and submission",
+  "output": "qualified payment decision, facilitator/RPC verification request, and settlement receipt",
+  "mode": "request",
+  "fidelity": "atomic integer string",
+  "locality": "device",
+  "features": [
+    "a2a-v0.1-v0.2",
+    "ap2-embedded-mandates",
+    "http-402-v1-v2",
+    "mcp-meta-x402",
+    "webmcp-confirmation-gate",
+    "caip2-chain-agnostic",
+    "hmac-quote-commitment",
+    "ed25519-p256-spend-mandate",
+    "xrpl-sha512half-rpc",
+    "sign-once-client-flow"
+  ],
+  "losses": [
+    "connector holds no private keys, RPC credentials, or default facilitator URL",
+    "verifier and settler calls require an explicit zero-cost single-call host reservation",
+    "autonomous outbound spend defaults to zero unless an owner-signed SpendMandateGrantV1 is supplied",
+    "settlement_pending holds budget until finality or authorization expiry"
+  ],
+  "routes": [
+    "a2a",
+    "http-402",
+    "mcp",
+    "webmcp"
+  ],
+  "requirements": {
+    "a2a": [
+      "x402-verifier-endpoint",
+      "zero-cost-cap"
+    ],
+    "http-402": [
+      "x402-verifier-endpoint",
+      "zero-cost-cap"
+    ],
+    "mcp": [
+      "x402-verifier-endpoint",
+      "zero-cost-cap"
+    ],
+    "webmcp": [
+      "browser-dom",
+      "user-confirmation-or-tier1-mandate",
+      "zero-cost-cap"
+    ]
+  },
+  "schemaDigest": "2f725773d6f73d0a841402051c8e4a5f141776ae4ab54f745a2861a69de25059",
+  "revision": "ca639dddd3d95c5c66d05e3b3f167c030a4345a2"
+}
