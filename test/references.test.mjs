@@ -61,3 +61,31 @@ test('rejects stale pins, duplicate IDs, alias collisions, body content and inva
     await assert.rejects(open([{...row, ...patch}]), {code: 'invalid_reference'});
   }
 });
+
+test('select honors pre-aborted and in-flight AbortSignal without masking AbortError as owner_unavailable', async () => {
+  const bytes = Uint8Array.of(0x61, 0x62, 0x63);
+  const row = {...JSON.parse(index).entries[0], digest: hash(bytes)};
+  const catalog = await open([row]);
+  const preAborted = new AbortController();
+  preAborted.abort();
+  let calls = 0;
+  await assert.rejects(catalog.select(row.id, () => { calls++; return bytes; }, {signal: preAborted.signal}), {name: 'AbortError'});
+  assert.equal(calls, 0);
+
+  const inFlight = new AbortController();
+  await assert.rejects(catalog.select(row.id, (_ref, options) => {
+    calls++;
+    assert.equal(options.signal, inFlight.signal);
+    inFlight.abort();
+    inFlight.signal.throwIfAborted();
+  }, {signal: inFlight.signal}), {name: 'AbortError'});
+  assert.equal(calls, 1);
+
+  const afterRead = new AbortController();
+  await assert.rejects(catalog.select(row.id, () => {
+    calls++;
+    afterRead.abort();
+    return bytes;
+  }, {signal: afterRead.signal}), {name: 'AbortError'});
+  assert.equal(calls, 2);
+});
