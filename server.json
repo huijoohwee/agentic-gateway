@@ -1,0 +1,81 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.huijoohwee/agentic-gateway",
+  "title": "Agentic Gateway",
+  "description": "Zero-dependency offline capability, reference, preset, and connector MCP server",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/huijoohwee/agentic-gateway",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "agentic-gateway",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--stdio",
+          "description": "Run newline-delimited JSON-RPC 2.0 MCP server over stdin/stdout (default)",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--owners",
+          "description": "Local workspace directory of owner Git checkouts for SHA-256 reference body reads",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "type": "named",
+          "name": "--allow-dev-presets",
+          "description": "Explicitly enable Dev-only prompt presets on prompts/list and prompts/get",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--enable-tier2",
+          "description": "Enable opt-in Tier 2 $0-reserved read-only live tools",
+          "isRequired": false
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "AGENTIC_GATEWAY_OWNERS_DIR",
+          "description": "Fallback local directory of owner checkouts when --owners is not passed",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "AGENTIC_GATEWAY_ALLOW_DEV_PRESETS",
+          "description": "Set to 1 to expose Dev-only prompt presets on prompts/list and prompts/get",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "HITPAY_WEBHOOK_SALT",
+          "description": "Server-side HitPay webhook endpoint HMAC-SHA256 salt for gateway.hitpay.verify_webhook",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "AGENTIC_GATEWAY_AUDIO_BASE_URL",
+          "description": "Fixed loopback OpenAI-compatible /v1 origin for opt-in Tier 2 local audio tools",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "AGENTIC_GATEWAY_AUDIO_ZERO_COST",
+          "description": "Set to 1 to confirm the configured local audio endpoint runs at $0.00 cost",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
