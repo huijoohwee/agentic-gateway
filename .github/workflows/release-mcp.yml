@@ -1,0 +1,144 @@
+name: Release MCP Server
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      publish_live:
+        description: 'Publish to npmjs.org and Official MCP Registry (requires release tag + OIDC)'
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: MCP Package & Clean-Room Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Run MCP protocol, stdio, security, and packaging suites
+        run: node --test test/mcp-server.test.mjs test/mcp-stdio.test.mjs test/mcp-security.test.mjs test/mcp-pack.test.mjs
+      - name: Enforce ADLC line (<600L), chunk (<500kB), and version sync budgets
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const { execFileSync } = require("node:child_process");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const srv = JSON.parse(fs.readFileSync("server.json", "utf8"));
+            if (pkg.version !== srv.version || pkg.version !== srv.packages?.[0]?.version) {
+              throw new Error(`Version drift: package.json=${pkg.version}, server.json=${srv.version}`);
+            }
+            const ref = process.env.GITHUB_REF || "";
+            if (ref.startsWith("refs/tags/v") && ref !== `refs/tags/v${pkg.version}`) {
+              throw new Error(`Tag ${ref} does not match package.json version ${pkg.version}`);
+            }
+            const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
+            for (const file of tracked) {
+              if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+              const buf = fs.readFileSync(file);
+              if (buf.byteLength >= 500_000) throw new Error(`File exceeds 500kB cap: ${file} (${buf.byteLength}B)`);
+              const lines = buf.toString("utf8").split("\n").length - (buf.length && buf[buf.length - 1] === 10 ? 1 : 0);
+              if (lines >= 600) throw new Error(`File exceeds <600 line cap: ${file} (${lines}L)`);
+            }
+          '
+      - name: Clean-room tarball install (without devDependencies) & stdio smoke test
+        shell: bash
+        run: |
+          pack_json="$(npm pack --pack-destination "$RUNNER_TEMP" --json)"
+          tgz_name="$(printf '%s' "$pack_json" | jq -er '.[0].filename')"
+          clean="$RUNNER_TEMP/clean-room"
+          mkdir -p "$clean"
+          printf '{"name":"mcp-clean-room","private":true,"type":"module"}\n' > "$clean/package.json"
+          npm --prefix "$clean" install --omit=dev --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$tgz_name"
+          (
+            cd "$clean" &&
+            node --input-type=module -e '
+              import { createResolver, validateManifest } from "agentic-gateway";
+              if (typeof createResolver !== "function" || typeof validateManifest !== "function") {
+                throw new Error("Clean-room ESM root export failed");
+              }
+            '
+          )
+          cli_path="$clean/node_modules/agentic-gateway/bin/agentic-gateway-mcp.mjs"
+          if [[ ! -f "$cli_path" ]]; then
+            cli_path="$GITHUB_WORKSPACE/bin/agentic-gateway-mcp.mjs"
+          fi
+          node -e '
+            const { spawn } = require("node:child_process");
+            const cli = process.argv[1];
+            function roundtrip(lines) {
+              return new Promise((resolve, reject) => {
+                const child = spawn(process.execPath, [cli, "--stdio"], { stdio: ["pipe", "pipe", "pipe"] });
+                let out = "", err = "";
+                child.stdout.setEncoding("utf8");
+                child.stderr.setEncoding("utf8");
+                child.stdout.on("data", chunk => { out += chunk; });
+                child.stderr.on("data", chunk => { err += chunk; });
+                child.on("error", reject);
+                child.on("close", code => code === 0 ? resolve({ out, err }) : reject(new Error(`exit ${code}: ${err}`)));
+                for (const msg of lines) child.stdin.write(JSON.stringify(msg) + "\n");
+                child.stdin.end();
+              });
+            }
+            (async () => {
+              const modern = await roundtrip([{
+                jsonrpc: "2.0", id: 1, method: "server/discover",
+                params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } }
+              }]);
+              const mReply = JSON.parse(modern.out.trim());
+              if (mReply.jsonrpc !== "2.0" || mReply.id !== 1 || !mReply.result) throw new Error("Modern stdio smoke failed");
+              const legacy = await roundtrip([
+                { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ci", version: "1.0.0" } } },
+                { jsonrpc: "2.0", method: "notifications/initialized", params: {} },
+                { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }
+              ]);
+              const lLines = legacy.out.trim().split("\n").map(line => JSON.parse(line));
+              if (lLines.length !== 2 || !Array.isArray(lLines[1].result?.tools)) throw new Error("Legacy stdio smoke failed");
+            })().catch(err => { console.error(err); process.exit(1); });
+          ' "$cli_path"
+
+  publish:
+    name: Publish to npm & Official MCP Registry
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_live == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Verify Wave 2 publication readiness in package.json
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const srv = JSON.parse(fs.readFileSync("server.json", "utf8"));
+            if (pkg.private === true) throw new Error("package.json still has private: true");
+            if (pkg.mcpName !== srv.name) throw new Error(`package.json mcpName (${pkg.mcpName}) !== ${srv.name}`);
+            if (!pkg.bin || !Object.keys(pkg.bin).length) throw new Error("package.json missing bin entrypoint");
+          '
+      - name: Publish package to npm with OIDC provenance
+        run: npm publish --provenance --access public
+      - name: Install mcp-publisher and register in Official MCP Registry
+        shell: bash
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" \
+            -o "$RUNNER_TEMP/mcp-publisher.tar.gz"
+          tar -xzf "$RUNNER_TEMP/mcp-publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+          chmod +x "$RUNNER_TEMP/mcp-publisher"
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish

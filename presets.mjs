@@ -30,11 +30,14 @@ export async function openPresetCatalog(indexText, pin) {
   }
   return Object.freeze({
     list() { return structuredClone(index.presets); },
-    async select(key, readBody) {
+    async select(key, readBody, options = {}) {
       const item = byKey.get(key);
       if (!item) throw failure('unknown_preset');
-      const text = await readBody(item.bodyDigest);
+      options?.signal?.throwIfAborted?.();
+      const text = await readBody(item.bodyDigest, options);
+      options?.signal?.throwIfAborted?.();
       if (typeof text !== 'string' || await sha256Text(text) !== item.bodyDigest) throw failure('body_digest_mismatch');
+      options?.signal?.throwIfAborted?.();
       return { metadata: structuredClone(item), prompt: text };
     },
   });
