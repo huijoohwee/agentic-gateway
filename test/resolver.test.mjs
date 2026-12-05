@@ -282,3 +282,215 @@ test('cancellation during reservation stops dispatch and a pre-aborted call skip
   }
   assert.equal(reserved, 1);
 });
+
+const mapsEndpoint = 'https://mapstools.googleapis.com/mcp';
+const mapsProject = 'maps-demo-project';
+const mapsScope = 'https://www.googleapis.com/auth/maps-platform.mapstools';
+
+test('google-maps hosted MCP routes both X-Goog-Api-Key and OAuth Bearer with SKU-aware $0 reservation', async () => {
+  const effects = [], wireHeaders = [];
+  let useOAuth = false;
+  const gateway = await createHostedMcpGateway([
+    {provider: 'google-maps', projectId: mapsProject, userProject: mapsProject, reserve(effect) {
+      effects.push(effect);
+      const base = {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 60_000};
+      return useOAuth
+        ? {...base, bearerToken: 'ya29.fixture-maps-token', oauthScope: mapsScope}
+        : {...base, apiKey: 'AIzaSyFixtureDemoKey12345', bearerToken: undefined, oauthScope: undefined};
+    }},
+  ], {fetchImpl(url, options) {
+    assert.equal(url, mapsEndpoint);
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    const headers = new Headers(options.headers);
+    const wire = JSON.parse(options.body);
+    assert.equal(headers.get('mcp-protocol-version'), '2026-07-28');
+    assert.equal(headers.get('mcp-method'), 'tools/call');
+    assert.equal(headers.get('mcp-name'), wire.params.name);
+    assert.equal(headers.get('x-goog-user-project'), mapsProject);
+    wireHeaders.push({
+      apiKey: headers.get('x-goog-api-key'),
+      authorization: headers.get('authorization'),
+    });
+    return jsonReply(wire.id, {
+      content: [{type: 'text', text: '{"results":[{"entity":{"place":"places/ChIJ123"}}]}'}],
+      structuredContent: {results: [{entity: {place: 'places/ChIJ123'}, confidence: 'HIGH'}]},
+    });
+  }});
+
+  const first = await gateway.callTool({
+    provider: 'google-maps', projectId: mapsProject, tool: 'resolve_names',
+    arguments: {queries: [{text: 'Gardens by the Bay'}], region_code: 'SG'},
+  });
+  assert.equal(first.structuredContent.results[0].entity.place, 'places/ChIJ123');
+  useOAuth = true;
+  await gateway.callTool({
+    provider: 'google-maps', tool: 'search_places',
+    arguments: {text_query: 'hawker centres in Singapore', page_size: 5},
+  });
+  assert.deepEqual(wireHeaders, [
+    {apiKey: 'AIzaSyFixtureDemoKey12345', authorization: null},
+    {apiKey: null, authorization: 'Bearer ya29.fixture-maps-token'},
+  ]);
+  assert.deepEqual(effects.map(e => [e.scope, e.tool, e.skuTier]), [
+    [mapsProject, 'resolve_names', 'free_ids_only'],
+    [mapsProject, 'search_places', 'essentials'],
+  ]);
+});
+
+test('google-maps refuses unapproved Pro SKUs, dual/missing credentials, wrong OAuth scope and stored secrets', async () => {
+  let reserved = 0, sent = 0;
+  const fetchImpl = () => { sent++; throw new Error('unexpected network call'); };
+  await assert.rejects(createHostedMcpGateway([
+    {provider: 'google-maps', apiKey: 'secret-in-binding', reserve() {}},
+  ], {fetchImpl}), /MCP_UNEXPECTED_FIELDS/);
+  await assert.rejects(createHostedMcpGateway([
+    {provider: 'google-maps', reserve() {}},
+    {provider: 'google-maps', projectId: mapsProject, reserve() {}},
+  ], {fetchImpl}), /MCP_DUPLICATE_PROVIDER/);
+
+  const strictGateway = await createHostedMcpGateway([
+    {provider: 'google-maps', reserve() { reserved++; throw new Error('should not reserve'); }},
+  ], {fetchImpl});
+  for (const proCall of [
+    {provider: 'google-maps', tool: 'search_along_route', arguments: {text_query: 'coffee', retrieval_token: 'tok-1'}},
+    {provider: 'google-maps', tool: 'search_places', arguments: {text_query: 'cafes', page_size: 6}},
+    {provider: 'google-maps', tool: 'search_places', arguments: {text_query: 'cafes', include_extended_details: true}},
+    {provider: 'google-maps', tool: 'compute_routes', arguments: {
+      origin: {address: 'A'}, destination: {address: 'B'}, routing_preference: 'ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL',
+    }},
+    {provider: 'google-maps', tool: 'lookup_weather', arguments: {
+      location: {address: 'Tokyo'}, capabilities: ['POLLEN'],
+    }},
+  ]) {
+    await assert.rejects(strictGateway.callTool(proCall), /MCP_PRO_SKU_UNAPPROVED/);
+  }
+  for (const invalidCall of [
+    {provider: 'google-maps', tool: 'unknown_maps_tool', arguments: {}},
+    {provider: 'google-maps', projectRef, tool: 'resolve_names', arguments: {queries: [{text: 'A'}]}},
+    {provider: 'google-maps', projectId: mapsProject, tool: 'resolve_names', arguments: {queries: [{text: 'A'}]}},
+    {provider: 'google-maps', tool: 'lookup_weather', arguments: {location: {address: 'SG'}, capabilities: ['WEATHER'], hour: 9}},
+  ]) {
+    await assert.rejects(strictGateway.callTool(invalidCall), /MCP_/);
+  }
+  assert.equal(reserved, 0);
+
+  for (const [authMode, badGrant, pattern] of [
+    [undefined, {}, /MCP_CREDENTIAL_REQUIRED/],
+    [undefined, {apiKey: 'AIzaSyFixtureDemoKey12345', bearerToken: 'tok'}, /MCP_AMBIGUOUS_CREDENTIALS/],
+    [undefined, {apiKey: 'AIzaSyFixtureDemoKey12345', oauthScope: mapsScope}, /MCP_AMBIGUOUS_CREDENTIALS/],
+    [undefined, {bearerToken: 'tok', oauthScope: 'https://www.googleapis.com/auth/cloud-platform'}, /MCP_INVALID_OAUTH_SCOPE/],
+    ['api-key', {bearerToken: 'tok'}, /MCP_CREDENTIAL_MISMATCH/],
+    ['oauth-bearer', {apiKey: 'AIzaSyFixtureDemoKey12345'}, /MCP_CREDENTIAL_MISMATCH/],
+    [undefined, {apiKey: 'bad key with spaces'}, /MCP_API_KEY_REQUIRED/],
+  ]) {
+    const gw = await createHostedMcpGateway([{
+      provider: 'google-maps', ...(authMode ? {authMode} : {}),
+      reserve(effect) {
+        return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, ...badGrant};
+      },
+    }], {fetchImpl});
+    await assert.rejects(gw.callTool({
+      provider: 'google-maps', tool: 'resolve_maps_urls', arguments: {urls: ['https://maps.app.goo.gl/abc123']},
+    }), pattern);
+  }
+  assert.equal(sent, 0);
+
+  let proSent = 0;
+  const proGateway = await createHostedMcpGateway([{
+    provider: 'google-maps', allowProSku: true,
+    reserve(effect) {
+      assert.equal(effect.skuTier, 'pro');
+      return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'};
+    },
+  }], {fetchImpl(url, {body}) {
+    proSent++;
+    assert.equal(url, mapsEndpoint);
+    return jsonReply(JSON.parse(body).id, {content: [{type: 'text', text: '{"summary":"ok","results":[]}'}]});
+  }});
+  const proReply = await proGateway.callTool({
+    provider: 'google-maps', tool: 'search_along_route',
+    arguments: {text_query: 'ev chargers', retrieval_token: 'route-token-1'},
+  });
+  assert.equal(proSent, 1);
+  assert.match(proReply.content[0].text, /summary/);
+});
+
+test('google-maps enforces $0 hard-cap grants, SSE streamable HTTP, byte cap, redirects and AbortSignal', async t => {
+  for (const badPatch of [
+    {effect: {}}, {freeTier: false}, {providerHardCapUsd: 0.01}, {reservedCalls: 2}, {expiresAt: Date.now() - 1},
+  ]) {
+    let sent = 0;
+    const gw = await createHostedMcpGateway([{
+      provider: 'google-maps',
+      reserve(effect) {
+        return {
+          effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1,
+          expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0', ...badPatch,
+        };
+      },
+    }], {fetchImpl() { sent++; }});
+    await assert.rejects(gw.callTool({
+      provider: 'google-maps', tool: 'resolve_names', arguments: {queries: [{text: 'Merlion'}]},
+    }), /MCP_/);
+    assert.equal(sent, 0);
+  }
+
+  const sseGateway = await createHostedMcpGateway([{
+    provider: 'google-maps',
+    reserve(effect) {
+      return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 5_000, apiKey: 'AIzaSyDemoKeyCap0'};
+    },
+  }], {fetchImpl(_url, {body, signal}) {
+    assert.ok(signal instanceof AbortSignal);
+    const {id} = JSON.parse(body);
+    const sse = 'data: {"jsonrpc":"2.0","method":"notifications/progress"}\n\n' +
+      'event: message\ndata: ' + JSON.stringify({jsonrpc: '2.0', id, result: {content: [{type: 'text', text: '{"entities":[]}'}]}} ) + '\n\n';
+    return new Response(sse, {headers: {'content-type': 'text/event-stream'}});
+  }});
+  const sseOut = await sseGateway.callTool({
+    provider: 'google-maps', tool: 'resolve_maps_urls', arguments: {urls: ['https://maps.app.goo.gl/item']},
+  });
+  assert.equal(sseOut.content[0].text, '{"entities":[]}');
+
+  const oversizedGateway = await createHostedMcpGateway([{
+    provider: 'google-maps',
+    reserve(effect) {
+      return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'};
+    },
+  }], {fetchImpl() {
+    return new Response('x'.repeat(480_001), {headers: {'content-type': 'application/json'}});
+  }});
+  await assert.rejects(oversizedGateway.callTool({
+    provider: 'google-maps', tool: 'resolve_names', arguments: {queries: [{text: 'Merlion'}]},
+  }), /MCP_RESPONSE_TOO_LARGE/);
+
+  const aborted = new AbortController();
+  aborted.abort();
+  let abortReserved = 0;
+  const abortGateway = await createHostedMcpGateway([{
+    provider: 'google-maps', reserve() { abortReserved++; },
+  }], {fetchImpl() {}});
+  await assert.rejects(abortGateway.callTool({
+    provider: 'google-maps', tool: 'resolve_names', arguments: {queries: [{text: 'Merlion'}]},
+  }, {signal: aborted.signal}), {name: 'AbortError'});
+  assert.equal(abortReserved, 0);
+
+  const {createServer} = await import('node:http');
+  const {once} = await import('node:events');
+  const server = createServer((_req, res) => res.writeHead(302, {location: '/redirected'}).end());
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const redirectGateway = await createHostedMcpGateway([{
+    provider: 'google-maps',
+    reserve(effect) {
+      return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'};
+    },
+  }], {fetchImpl(_url, options) {
+    return fetch('http://127.0.0.1:' + server.address().port + '/mcp', options);
+  }});
+  await assert.rejects(redirectGateway.callTool({
+    provider: 'google-maps', tool: 'resolve_names', arguments: {queries: [{text: 'Merlion'}]},
+  }));
+});
