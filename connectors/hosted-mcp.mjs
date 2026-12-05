@@ -1,7 +1,14 @@
+import {
+  admitGoogleMapsMcpTool, GOOGLE_MAPS_MCP_ENDPOINT, GOOGLE_MAPS_MCP_OAUTH_SCOPE,
+  GOOGLE_MAPS_MCP_PROVIDER, GOOGLE_MAPS_MCP_SERVICE, googleMapsMcpTools, validateGoogleMapsProjectId,
+} from './google-maps-mcp.mjs';
+
 const VERSION = '2026-07-28';
 const MAX_BYTES = 480_000;
 const CLOUDFLARE_TOOLS = Object.freeze(['whoami', 'docs', 'search', 'execute']);
 const SUPABASE_TOOLS = Object.freeze(['list_tables', 'list_extensions', 'list_migrations']);
+const TOKEN_PATTERN = /^[A-Za-z0-9._~+/-]+=*$/;
+const API_KEY_PATTERN = /^[A-Za-z0-9._-]{8,256}$/;
 
 function requireValue(ok, reason) {
   if (!ok) throw new Error(reason);
@@ -17,6 +24,7 @@ function scopeId(value, pattern) {
 }
 
 function bindProvider(binding) {
+  requireValue(binding && typeof binding === 'object' && !Array.isArray(binding), 'MCP_UNEXPECTED_FIELDS');
   const {provider, reserve} = binding;
   requireValue(typeof reserve === 'function', 'MCP_RESERVATION_REQUIRED');
   if (provider === 'cloudflare') {
@@ -25,21 +33,46 @@ function bindProvider(binding) {
     return {provider, scope: binding.accountId, endpoint: 'https://mcp.cloudflare.com/mcp',
       tools: CLOUDFLARE_TOOLS, reserve};
   }
-  requireValue(provider === 'supabase', 'MCP_UNKNOWN_PROVIDER');
-  fields(binding, ['provider', 'projectRef', 'reserve']);
-  requireValue(scopeId(binding.projectRef, /^[a-z0-9]{20}$/), 'MCP_PROJECT_REQUIRED');
-  const url = new URL('https://mcp.supabase.com/mcp');
-  url.search = new URLSearchParams({project_ref: binding.projectRef, read_only: 'true', features: 'database'});
-  return {provider, scope: binding.projectRef, endpoint: url.href, tools: SUPABASE_TOOLS, reserve};
+  if (provider === 'supabase') {
+    fields(binding, ['provider', 'projectRef', 'reserve']);
+    requireValue(scopeId(binding.projectRef, /^[a-z0-9]{20}$/), 'MCP_PROJECT_REQUIRED');
+    const url = new URL('https://mcp.supabase.com/mcp');
+    url.search = new URLSearchParams({project_ref: binding.projectRef, read_only: 'true', features: 'database'});
+    return {provider, scope: binding.projectRef, endpoint: url.href, tools: SUPABASE_TOOLS, reserve};
+  }
+  requireValue(provider === GOOGLE_MAPS_MCP_PROVIDER, 'MCP_UNKNOWN_PROVIDER');
+  fields(binding, ['provider', 'projectId', 'userProject', 'allowProSku', 'authMode', 'reserve']);
+  const projectId = Object.hasOwn(binding, 'projectId')
+    ? validateGoogleMapsProjectId(binding.projectId, 'MCP_PROJECT_REQUIRED') : null;
+  const userProject = Object.hasOwn(binding, 'userProject')
+    ? validateGoogleMapsProjectId(binding.userProject, 'MCP_PROJECT_REQUIRED') : null;
+  const allowProSku = Object.hasOwn(binding, 'allowProSku') ? binding.allowProSku : false;
+  requireValue(typeof allowProSku === 'boolean', 'MCP_INVALID_PRO_POLICY');
+  const authMode = Object.hasOwn(binding, 'authMode') ? binding.authMode : null;
+  requireValue(authMode === null || authMode === 'api-key' || authMode === 'oauth-bearer', 'MCP_INVALID_AUTH_MODE');
+  return {
+    provider,
+    scope: projectId ?? userProject ?? GOOGLE_MAPS_MCP_SERVICE,
+    projectId,
+    userProject,
+    allowProSku,
+    authMode,
+    endpoint: GOOGLE_MAPS_MCP_ENDPOINT,
+    tools: googleMapsMcpTools,
+    reserve,
+  };
 }
 
 function toolArguments(binding, tool, args) {
+  if (binding.provider === GOOGLE_MAPS_MCP_PROVIDER) {
+    return admitGoogleMapsMcpTool(tool, args, {allowProSku: binding.allowProSku});
+  }
   switch (tool) {
     case 'whoami':
     case 'list_extensions':
     case 'list_migrations':
       fields(args, []);
-      return {};
+      return {arguments: {}};
     case 'list_tables': {
       fields(args, ['schemas', 'verbose']);
       const result = {};
@@ -53,12 +86,12 @@ function toolArguments(binding, tool, args) {
         requireValue(typeof args.verbose === 'boolean', 'MCP_INVALID_VERBOSE');
         result.verbose = args.verbose;
       }
-      return result;
+      return {arguments: result};
     }
     case 'docs':
       fields(args, ['query']);
       requireValue(typeof args.query === 'string' && args.query.trim() && args.query.length <= 8192, 'MCP_INVALID_QUERY');
-      return {query: args.query};
+      return {arguments: {query: args.query}};
     case 'search':
     case 'execute': {
       fields(args, tool === 'execute' ? ['code', 'truncate', 'account_id'] : ['code', 'truncate']);
@@ -72,10 +105,42 @@ function toolArguments(binding, tool, args) {
         requireValue(!Object.hasOwn(args, 'account_id') || args.account_id === binding.scope, 'MCP_SCOPE_CONFLICT');
         result.account_id = binding.scope;
       }
-      return result;
+      return {arguments: result};
     }
     default: throw new Error('MCP_UNSUPPORTED_TOOL');
   }
+}
+
+function authHeaders(binding, grant, skuTier) {
+  if (binding.provider !== GOOGLE_MAPS_MCP_PROVIDER) {
+    requireValue(scopeId(grant.bearerToken, TOKEN_PATTERN), 'MCP_BEARER_REQUIRED');
+    return {Authorization: 'Bearer ' + grant.bearerToken};
+  }
+  if (skuTier === 'pro') requireValue(grant.allowProSku !== false, 'MCP_PRO_SKU_UNAPPROVED');
+  const hasApiKey = Object.hasOwn(grant, 'apiKey') && grant.apiKey !== undefined;
+  const hasBearer = Object.hasOwn(grant, 'bearerToken') && grant.bearerToken !== undefined;
+  requireValue(!(hasApiKey && hasBearer), 'MCP_AMBIGUOUS_CREDENTIALS');
+  requireValue(hasApiKey || hasBearer, 'MCP_CREDENTIAL_REQUIRED');
+  const headers = {};
+  if (hasApiKey) {
+    requireValue(binding.authMode !== 'oauth-bearer', 'MCP_CREDENTIAL_MISMATCH');
+    requireValue(!Object.hasOwn(grant, 'oauthScope'), 'MCP_AMBIGUOUS_CREDENTIALS');
+    requireValue(scopeId(grant.apiKey, API_KEY_PATTERN), 'MCP_API_KEY_REQUIRED');
+    headers['X-Goog-Api-Key'] = grant.apiKey;
+  } else {
+    requireValue(binding.authMode !== 'api-key', 'MCP_CREDENTIAL_MISMATCH');
+    requireValue(scopeId(grant.bearerToken, TOKEN_PATTERN), 'MCP_BEARER_REQUIRED');
+    if (Object.hasOwn(grant, 'oauthScope') && grant.oauthScope !== undefined) {
+      requireValue(grant.oauthScope === GOOGLE_MAPS_MCP_OAUTH_SCOPE, 'MCP_INVALID_OAUTH_SCOPE');
+    }
+    headers.Authorization = 'Bearer ' + grant.bearerToken;
+  }
+  const grantProject = Object.hasOwn(grant, 'userProject') && grant.userProject !== undefined
+    ? validateGoogleMapsProjectId(grant.userProject, 'MCP_PROJECT_REQUIRED') : null;
+  requireValue(!binding.userProject || !grantProject || binding.userProject === grantProject, 'MCP_SCOPE_CONFLICT');
+  const userProject = grantProject ?? binding.userProject;
+  if (userProject) headers['X-Goog-User-Project'] = userProject;
+  return headers;
 }
 
 // A notification on the response stream precedes the terminal tool result.
@@ -157,20 +222,29 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
   }
 
   async function callTool(request, {signal} = {}) {
-    fields(request, ['provider', 'projectRef', 'tool', 'arguments']);
+    fields(request, ['provider', 'projectRef', 'projectId', 'tool', 'arguments']);
     const provider = Object.hasOwn(request, 'provider') ? request.provider : 'cloudflare';
     const binding = routes.get(provider);
     requireValue(binding, 'MCP_PROVIDER_UNAVAILABLE');
     if (provider === 'supabase') {
+      requireValue(!Object.hasOwn(request, 'projectId'), 'MCP_SCOPE_CONFLICT');
       requireValue(Object.hasOwn(request, 'projectRef') && request.projectRef === binding.scope, 'MCP_PROJECT_MISMATCH');
-    } else {
+    } else if (provider === GOOGLE_MAPS_MCP_PROVIDER) {
       requireValue(!Object.hasOwn(request, 'projectRef'), 'MCP_SCOPE_CONFLICT');
+      if (Object.hasOwn(request, 'projectId')) {
+        requireValue(binding.projectId && request.projectId === binding.projectId, 'MCP_PROJECT_MISMATCH');
+      }
+    } else {
+      requireValue(!Object.hasOwn(request, 'projectRef') && !Object.hasOwn(request, 'projectId'), 'MCP_SCOPE_CONFLICT');
     }
     const tool = request.tool;
     requireValue(binding.tools.includes(tool), 'MCP_UNSUPPORTED_TOOL');
-    const args = toolArguments(binding, tool, Object.hasOwn(request, 'arguments') ? request.arguments : {});
+    const admitted = toolArguments(binding, tool, Object.hasOwn(request, 'arguments') ? request.arguments : {});
+    const args = admitted.arguments;
     const {scope, endpoint} = binding;
-    const effect = Object.freeze({provider, scope, endpoint, tool, argumentsJson: JSON.stringify(args)});
+    const effect = Object.freeze(provider === GOOGLE_MAPS_MCP_PROVIDER
+      ? {provider, scope, endpoint, tool, skuTier: admitted.skuTier, argumentsJson: JSON.stringify(args)}
+      : {provider, scope, endpoint, tool, argumentsJson: JSON.stringify(args)});
     signal?.throwIfAborted();
     // Trusted host verifies the credential and provider cap and atomically reserves this exact call.
     const grant = await binding.reserve(effect);
@@ -178,8 +252,7 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
       grant.reservedCalls === 1, 'MCP_ZERO_COST_RESERVATION_REQUIRED');
     const remainingMs = grant.expiresAt - Date.now();
     requireValue(Number.isSafeInteger(grant.expiresAt) && remainingMs > 0, 'MCP_RESERVATION_EXPIRED');
-    requireValue(typeof grant.bearerToken === 'string' && /^[A-Za-z0-9._~+/-]+=*$/.test(grant.bearerToken) &&
-      grant.bearerToken.trim() === grant.bearerToken, 'MCP_BEARER_REQUIRED');
+    const credentialHeaders = authHeaders(binding, grant, admitted.skuTier);
     signal?.throwIfAborted();
     const deadline = AbortSignal.timeout(Math.min(30_000, remainingMs));
     const id = crypto.randomUUID();
@@ -187,7 +260,7 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
     const response = await fetchImpl(endpoint, {
       method: 'POST', redirect: 'error', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
       signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-      headers: {Authorization: 'Bearer ' + grant.bearerToken, Accept: 'application/json, text/event-stream',
+      headers: {...credentialHeaders, Accept: 'application/json, text/event-stream',
         'Content-Type': 'application/json', 'MCP-Protocol-Version': VERSION, 'Mcp-Method': method, 'Mcp-Name': tool},
       body: JSON.stringify({jsonrpc: '2.0', id, method, params: {name: tool, arguments: args, _meta: {
         'io.modelcontextprotocol/protocolVersion': VERSION,
