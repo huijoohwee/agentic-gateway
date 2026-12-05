@@ -379,6 +379,34 @@ prompt_presets:
       /investment-research-agent @source.frontmatter @source.body @cost-log @runtime-proof #frontmatter #token-economics #runtime-ready #approval-gate
 
       Assess the proposed investment plan against the user-named objective, constraints, evidence, and review horizon. Ask one focused clarification when a missing constraint or decision variable would materially change the assessment. Separate supported strengths, unsupported assumptions, concentration or liquidity risks, contradictions, monitoring triggers, and verification steps. Do not invent portfolio facts, expected returns, market data, transactions, or personalized financial advice.
+  - id: "browser-extension-mv3-preflight"
+    label: "Browser Extension MV3 Preflight"
+    slash_command: "/browser-extension-mv3-preflight-prompt-preset"
+    runtime_command: "/validation.run"
+    description: "Offline Manifest V3, CSP, permission scrutiny, locale, deterministic extension ID, and clean ZIP package preflight before Chrome Web Store upload."
+    activation: "chat-agent"
+    invocation_modes: ["llm-chat-response", "mcp-invocation"]
+    chat_route: "active Chat provider, endpoint, and model"
+    mcp_tool: "agentic-graph.agentic_canvas_os.docs.invoke"
+    mcp_token: "/validation.run"
+    prompt: |-
+      /validation.run @application-manifest @working-directory @artifact @runtime-proof #tool-gateway #no-legacy #runtime-ready #approval-gate
+
+      Audit the selected Chromium Manifest V3 extension source offline before packaging or upload. Verify manifest_version 3, name (<=75 chars), 1-4 segment version, description (<=132 chars), 16/32/48/128 PNG icons, service-worker background (rejecting MV2 background scripts, persistent pages, browser_action, page_action, string CSP, string web_accessible_resources, and URL patterns in permissions), strict extension_pages CSP without unsafe-eval, unsafe-inline, remote origins, or localhost in store builds, bidirectional _locales and default_locale consistency, and [a-p]{32} ID derivation from SPKI DER. Confirm root manifest.json ZIP hygiene (zero .pem keys, traversal, or dev clutter) and list permissions needing justifications and a Privacy Policy URL. Stop before network or store mutations.
+  - id: "chrome-web-store-v2-release"
+    label: "Chrome Web Store v2 Release"
+    slash_command: "/chrome-web-store-v2-release-prompt-preset"
+    runtime_command: "/tool.gateway.audit"
+    description: "Review-gated Chrome Web Store listing readiness, API v2 request/status audit, staged rollout checks, and zero-spend host admission."
+    activation: "chat-agent"
+    invocation_modes: ["llm-chat-response", "mcp-invocation"]
+    chat_route: "active Chat provider, endpoint, and model"
+    mcp_tool: "agentic-graph.agentic_canvas_os.docs.invoke"
+    mcp_token: "/tool.gateway.audit"
+    prompt: |-
+      /tool.gateway.audit @url:https://chromewebstore.google.com @tool-gateway @integration-profile @cost-log @human-review @approval-gate #tool-gateway #marketplace #cost #read-only #no-legacy #approval-gate
+
+      Audit Chrome Web Store release readiness and API v2 (chromewebstore.googleapis.com) boundaries for an existing publisherId and [a-p]{32} itemId. Canonicalize chromewebstore.google.com detail and devconsole URLs, check Store Listing bounds (name <=75, short <=132, detailed <=16000, category, single purpose, 128x128 PNG icon, screenshots), and verify Privacy Policy URL, Data Use disclosures, and Limited Use certifications against requested permissions. Build or project v2 fetchStatus, upload, publish (DEFAULT_PUBLISH or STAGED_PUBLISH), cancelSubmission, and strictly increasing setPublishedDeployPercentage (>10,000 7DAU) contracts offline. Reject v1.1, new-item creation, visibility edits, or $5 console signup; require an atomic $0 host reservation and confirmation before live calls.
 owner: "agentic-os"
 load_policy: "on-demand"
 migration_source_revision: "8460fc01c7dbd8af6880d346a71829e20887c44e"
@@ -424,5 +452,7 @@ Every `slash_command` is a catalog-owned selection alias matching `/*-prompt-pre
 | SME Protection Comparison | `/sme-protection-comparison-prompt-preset` | `/sme-care-agent` | Load a semantic comparison prompt over user-named choices and sources. | Use the active Chat tuple; do not fabricate products, terms, providers, or premiums. |
 | Investment Options Comparison | `/investment-options-comparison-prompt-preset` | `/investment-research-agent` | Load a source-grounded comparison prompt over user-named options. | Use the active Chat tuple; keep unknown facts and financial-advice boundaries explicit. |
 | Investment Plan Assessment | `/investment-plan-assessment-prompt-preset` | `/investment-research-agent` | Load a review-first plan assessment prompt. | Use the active Chat tuple; clarify material missing constraints before conclusions. |
+| Browser Extension MV3 Preflight | `/browser-extension-mv3-preflight-prompt-preset` | `/validation.run` | Load an offline MV3 manifest, CSP, locale, extension ID, and ZIP hygiene audit prompt. | Validate local extension artifacts without network calls, credentials, or store mutations. |
+| Chrome Web Store v2 Release | `/chrome-web-store-v2-release-prompt-preset` | `/tool.gateway.audit` | Load a Chrome Web Store listing, privacy disclosure, and API v2 release boundary audit prompt. | Verify v2 contracts offline and require an atomic $0 host reservation plus operator confirmation before any live call. |
 
 Missing invocation modes, duplicate ids, unknown runtime or MCP tokens, a mismatched MCP tool, absent source bindings, unavailable active Chat routing, or an unavailable centralized document fail closed with a visible error. Query-specific hardcoding, zero-model LLM fallback responses, and downstream prompt copies are forbidden.
