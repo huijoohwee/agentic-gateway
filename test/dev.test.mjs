@@ -60,11 +60,32 @@ test('dev serves the verified index, pin and browser view on loopback', { timeou
   const page = await document.text();
   const policy = document.headers.get('content-security-policy');
   assert.match(policy, /(?:^|; )script-src 'self'(?:;|$)/);
+  assert.match(policy, /(?:^|; )manifest-src 'self'(?:;|$)/);
+  assert.match(policy, /(?:^|; )worker-src 'self'(?:;|$)/);
+  assert.match(policy, /(?:^|; )img-src 'self'(?:;|$)/);
   assert.match(policy, /(?:^|; )style-src-elem 'self' 'unsafe-inline'(?:;|$)/);
   assert.equal(document.headers.get('content-security-policy-report-only'),
     policy.replace("; style-src-elem 'self' 'unsafe-inline'", ''));
+  assert.match(page, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+  assert.match(page, /<link rel="icon" href="\/icons\/icon-any\.svg" type="image\/svg\+xml">/);
   assert.match(page, /guideline\/prd-tad-adr-mvp-gtm/);
   assert.ok(page.includes(SELECTION_TARGET_ATTRIBUTE + '="gateway-reference-browser"'));
+
+  const manifestRes = await fetch(url + 'manifest.webmanifest');
+  assert.equal(manifestRes.status, 200);
+  assert.match(manifestRes.headers.get('content-type'), /^application\/manifest\+json/);
+  assert.equal(validateWebAppManifest(await manifestRes.text(), { baseUrl: url + 'manifest.webmanifest' }).installable, true);
+
+  const swRes = await fetch(url + 'sw.js');
+  assert.equal(swRes.status, 200);
+  assert.equal(swRes.headers.get('content-security-policy'), "default-src 'none'; connect-src 'self'; frame-ancestors 'none'");
+  assert.match(await swRes.text(), /gateway-references-pin-/);
+
+  for (const iconPath of ['icons/icon-any.svg', 'icons/icon-maskable.svg']) {
+    const iconRes = await fetch(url + iconPath);
+    assert.equal(iconRes.status, 200);
+    assert.match(iconRes.headers.get('content-type'), /^image\/svg\+xml/);
+  }
   const baseCss = new URL(import.meta.resolve('@agentic-base/views-react/browser.css'));
   for (const [path, ownerAsset] of [
     ['shared/base.css', baseCss],
