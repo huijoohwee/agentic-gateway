@@ -8,6 +8,27 @@ Import `createResolver` and `validateManifest` from `agentic-gateway`. Register 
 
 Run `npm test` in the source checkout for the portable contract fixtures. The native cross-product qualification runs in [Trading PR 8](https://github.com/huijoohwee/agentic-trading-platform/pull/8) against [Graph PR 2064](https://github.com/huijoohwee/agentic-graph/pull/2064).
 
+## Cloud Run server
+
+Run `node server.mjs` to start the stateless read-only HTTP server on `HOST` (default `0.0.0.0`, or `--host`) and `PORT` (default `8080`, or `--port`), or import `createGatewayServer` from `./server.mjs`. Set `AGENTIC_GATEWAY_REVISION` to publish an explicit commit revision on `/healthz` (otherwise `server.mjs` falls back to `K_REVISION` or a clean local Git `HEAD` when `.git` is present, and runs cleanly without `.git`). `server.mjs` and `npm run dev` share `tools/gateway-http.mjs` with zero runtime npm dependencies. Run `node --test test/server.test.mjs` to verify the server, graceful drain, and container/workflow contracts.
+
+`server.mjs` accepts `GET` and `HEAD` only (`405` with `Allow: GET, HEAD` otherwise) and sends enforced `Content-Security-Policy` plus strict response headers on every route:
+
+- `/` (with `/reference-view.css`, `/reference-view.mjs`, and `/shared/*`) serves the interactive Reference Browser UI without loopback-only links.
+- `/healthz` returns `{status: 'ok', service, version, revision, uptimeSeconds}`; `/readyz` returns `200` with verified reference, preset, and profile counts/digests, flipping to `503` while draining on `SIGTERM` or `SIGINT`.
+- `/references/index.json`, `/references/pin.json`, and `/references/browse.json` serve the verified reference catalog, pin, and browse projection.
+- `/presets` and `/presets/index.json` serve preset metadata without reading prompt bodies; `/presets/pin.json`, `/presets/<id>`, and `/presets/bodies/<sha256>.txt` serve the pin, verified preset selection, and SHA-256-verified text bodies.
+- `/profiles` runs offline provider and capability discovery with optional `?facts=a,b&route=r` filters.
+
+Build and run the multi-stage `node:22.22.3-alpine` non-root (`USER node`) container locally with `Dockerfile`:
+
+```sh
+docker build -t agentic-gateway .
+docker run --rm -p 8080:8080 -e AGENTIC_GATEWAY_REVISION="$(git rev-parse HEAD)" agentic-gateway
+```
+
+`.github/workflows/deploy-cloud-run.yml` is a manual `workflow_dispatch`-only workflow and never deploys automatically. Preflight fails closed unless dispatched from `refs/heads/main` with a 40-hex `revision` verified as an ancestor of `origin/main`, `confirm_zero_cost_cap=true`, Workload Identity Federation variables (`GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_ARTIFACT_REPOSITORY`), and non-empty `GCP_BILLING_ZERO_CAP_PROOF` secret confirming a hard `$0` billing cap. After `npm ci --ignore-scripts --no-audit --no-fund`, `npm test`, and `node --test test/server.test.mjs` pass on the exact revision, it deploys the exact-SHA image with `--min-instances=0`, `--max-instances=1`, `--no-allow-unauthenticated` by default, and `/healthz` + `/readyz` readback verification.
+
 ## Governing references
 
 Find owner files by ID or alias in the [pinned reference index](references/README.md). The optional `agentic-gateway/references` module lists metadata offline and verifies the bytes supplied by the host on selection.
