@@ -97,7 +97,12 @@ export async function verifyQuoteCommitment(claims, commitmentHex, hmacSecret) {
 }
 
 const sameAddress = (a, b, ns) => typeof a === 'string' && typeof b === 'string' && (ns === 'eip155' ? a.toLowerCase() === b.toLowerCase() : a === b);
-const resourceUrlOf = req => (typeof req?.resource === 'string' ? req.resource : req?.resource?.url);
+function resourceUrlOf(req) {
+  const direct = typeof req?.resource === 'string' ? req.resource : req?.resource?.url;
+  if (typeof direct === 'string' && direct) return direct;
+  const ext = req?.extra?.resource ?? req?.extra?.resourceUrl;
+  return typeof ext === 'string' ? ext : ext?.url;
+}
 
 async function defaultExtractSchemeDetails(matched, namespace, payload, nowMs) {
   if (namespace === 'eip155' || payload?.authorization) {
@@ -157,7 +162,11 @@ export async function qualifyPaymentSubmission({
     const submittedAmount = subReq.amount !== undefined
       ? atomicAmount(subReq.amount)
       : (submission.payload?.authorization?.value !== undefined ? atomicAmount(submission.payload.authorization.value) : null);
-    const subResource = resourceUrlOf(submission) ?? resourceUrlOf(subReq);
+    const topSubRes = resourceUrlOf(submission), accSubRes = resourceUrlOf(subReq);
+    if (topSubRes && accSubRes && topSubRes !== accSubRes) {
+      return Object.freeze({ ok: false, errorCode: 'INVALID_SIGNATURE', reason: 'conflicting_submission_resource' });
+    }
+    const subResource = topSubRes ?? accSubRes;
     const tupleCandidates = networkMatches.filter(item =>
       item.scheme === subReq.scheme &&
       (subReq.asset === undefined || sameAddress(item.asset, subReq.asset, subNet.namespace)) &&
@@ -169,15 +178,19 @@ export async function qualifyPaymentSubmission({
       : tupleCandidates.find(item => item.amount === submittedAmount) ?? null;
     if (!matched) return Object.freeze({ ok: false, errorCode: 'INVALID_AMOUNT', reason: 'submitted_amount_not_offered' });
     const extra = matched.extra ?? subReq.extra ?? {};
-    if (extra.expiresAt !== undefined && nowMs > Number(extra.expiresAt)) return Object.freeze({ ok: false, errorCode: 'EXPIRED_PAYMENT', reason: 'quote_expired' });
-    if (hmacSecret !== undefined || extra.quoteCommitment !== undefined) {
+    const quoteExtra = (hmacSecret !== undefined && subReq.extra?.quoteCommitment) ? subReq.extra : extra;
+    const quoteId = quoteExtra.quoteId ?? extra.quoteId;
+    const issuedAt = quoteExtra.issuedAt ?? extra.issuedAt;
+    const expiresAt = quoteExtra.expiresAt ?? extra.expiresAt;
+    if (expiresAt !== undefined && nowMs >= Number(expiresAt)) return Object.freeze({ ok: false, errorCode: 'EXPIRED_PAYMENT', reason: 'quote_expired' });
+    if (hmacSecret !== undefined || extra.quoteCommitment !== undefined || subReq.extra?.quoteCommitment !== undefined) {
       const commitment = subReq.extra?.quoteCommitment ?? extra.quoteCommitment;
-      const claims = extra.quoteClaims ?? (extra.quoteId ? {
-        amount: matched.amount, asset: matched.asset, expiresAt: extra.expiresAt,
-        inputDigest: expectedInputDigest ?? extra.inputDigest, issuedAt: extra.issuedAt,
-        network: matched.network, payTo: matched.payTo, quoteId: extra.quoteId,
-        resource: subResource ?? resourceUrlOf(matched), scheme: matched.scheme,
-        taskId: expectedTaskId ?? extra.taskId,
+      const claims = (hmacSecret === undefined ? extra.quoteClaims : null) ?? (quoteId ? {
+        amount: matched.amount, asset: matched.asset, expiresAt,
+        inputDigest: expectedInputDigest ?? extra.inputDigest ?? quoteExtra.inputDigest,
+        issuedAt, network: matched.network, payTo: matched.payTo, quoteId,
+        resource: resourceUrlOf(matched) ?? subResource, scheme: matched.scheme,
+        taskId: expectedTaskId ?? extra.taskId ?? quoteExtra.taskId,
       } : null);
       if (hmacSecret !== undefined) {
         if (!commitment || !claims || !(await verifyQuoteCommitment(claims, commitment, hmacSecret))) {

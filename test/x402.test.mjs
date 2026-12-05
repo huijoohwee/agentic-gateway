@@ -50,17 +50,10 @@ export const X402_VECTORS = Object.freeze({
     requestInput: { sku: 'sme-pack-v1', locale: 'en-SG' },
     expectedInputDigest: 'bf40745fc3c0d6031f7e98063d4d5783aec10a93fe25a2a141e2ac365b102703',
     claims: {
-      amount: '1000000',
-      asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-      expiresAt: 1765000600000,
-      inputDigest: 'bf40745fc3c0d6031f7e98063d4d5783aec10a93fe25a2a141e2ac365b102703',
-      issuedAt: 1765000000000,
-      network: 'eip155:8453',
-      payTo: '0x209693Bc6afc0C5328bA36FaF03C514EF312287C',
-      quoteId: 'qt_det_0001',
-      resource: 'https://commerce.example/services/sme-pack',
-      scheme: 'exact',
-      taskId: 'task-det-0001',
+      amount: '1000000', asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', expiresAt: 1765000600000,
+      inputDigest: 'bf40745fc3c0d6031f7e98063d4d5783aec10a93fe25a2a141e2ac365b102703', issuedAt: 1765000000000,
+      network: 'eip155:8453', payTo: '0x209693Bc6afc0C5328bA36FaF03C514EF312287C', quoteId: 'qt_det_0001',
+      resource: 'https://commerce.example/services/sme-pack', scheme: 'exact', taskId: 'task-det-0001',
     },
     expectedQuoteCommitmentHex: '6639ff03698f0f576f1efc72ec81edb55b3266988115a696c66efb143a789641',
   },
@@ -69,19 +62,13 @@ export const X402_VECTORS = Object.freeze({
     seedHex: '0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20',
     publicJwk: { kty: 'OKP', crv: 'Ed25519', x: 'ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ' },
     grant: {
-      schema: 'agentic-x402-spend-grant/v1',
-      grantId: 'spg_det_0001',
-      ownerSubjectId: 'usr_owner_01',
-      delegateKeyId: 'del_agent_01',
-      userCartConfirmationRequired: false,
+      schema: 'agentic-x402-spend-grant/v1', grantId: 'spg_det_0001', ownerSubjectId: 'usr_owner_01',
+      delegateKeyId: 'del_agent_01', userCartConfirmationRequired: false,
       allowedNetworks: ['eip155:8453', 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp'],
       allowedAssets: ['0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'],
       allowedPayees: ['0x209693Bc6afc0C5328bA36FaF03C514EF312287C', '2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4'],
-      maxPerCallAtomic: '2000000',
-      maxWindowAtomic: '10000000',
-      allowUpfrontFlow: false,
-      issuedAt: 1765000000000,
-      expiresAt: 1765086400000,
+      maxPerCallAtomic: '2000000', maxWindowAtomic: '10000000', allowUpfrontFlow: false,
+      issuedAt: 1765000000000, expiresAt: 1765086400000,
     },
     expectedSignatureHex: '7ad079ddbdb95ce989c7d6b4a0947874d1f05eb1b34cb2b2b5bd580a50b9fcac07ec8a2f524ea69f767a4a3be014b38574db0712bf9a8cad79d6b92c6024e409',
   },
@@ -106,84 +93,59 @@ export const X402_VECTORS = Object.freeze({
       },
       artifacts: [{
         artifactId: 'cart-mandate-0001', name: 'AP2 CartMandate',
-        extensions: [
-          'https://github.com/google-agentic-commerce/ap2/tree/v0.1',
-          'https://github.com/google-agentic-commerce/a2a-x402/blob/main/spec/v0.2',
-        ],
-        parts: [{
-          kind: 'data',
-          data: {
-            'ap2.mandates.CartMandate': {
-              contents: {
-                id: 'cart_sme_0001',
-                user_cart_confirmation_required: false,
-                payment_request: {
-                  method_data: [{
-                    supported_methods: 'https://www.x402.org/',
-                    data: {
-                      x402Version: 2,
-                      resource: { url: 'https://commerce.example/services/sme-pack', description: 'SME Launch Pack Export', mimeType: 'application/json' },
-                      accepts: [{
-                        scheme: 'exact',
-                        network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-                        amount: '1000000',
-                        asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-                        payTo: '2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4',
-                        maxTimeoutSeconds: 60,
-                        extra: { feePayer: 'EwWqGE4ZFKLofuestmU4LDdK7XM1N4ALgdZccwYugwGd', memo: 'inv_sme_0001', paymentFlow: 'authorization' },
-                      }],
-                    },
+        extensions: ['https://github.com/google-agentic-commerce/ap2/tree/v0.1', 'https://github.com/google-agentic-commerce/a2a-x402/blob/main/spec/v0.2'],
+        parts: [{ kind: 'data', data: {
+          'ap2.mandates.CartMandate': {
+            contents: {
+              id: 'cart_sme_0001', user_cart_confirmation_required: false,
+              payment_request: {
+                method_data: [{ supported_methods: 'https://www.x402.org/', data: {
+                  x402Version: 2,
+                  resource: { url: 'https://commerce.example/services/sme-pack', description: 'SME Launch Pack Export', mimeType: 'application/json' },
+                  accepts: [{
+                    scheme: 'exact', network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', amount: '1000000',
+                    asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', payTo: '2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4',
+                    maxTimeoutSeconds: 60, extra: { feePayer: 'EwWqGE4ZFKLofuestmU4LDdK7XM1N4ALgdZccwYugwGd', memo: 'inv_sme_0001', paymentFlow: 'authorization' },
                   }],
-                  details: {
-                    id: 'order_sme_0001',
-                    display_items: [{ label: 'SME Launch Pack Export', amount: { currency: 'USD', value: 1.0 }, refund_period: 30 }],
-                    total: { label: 'Total', amount: { currency: 'USD', value: 1.0 }, refund_period: 30 },
-                  },
+                } }],
+                details: {
+                  id: 'order_sme_0001',
+                  display_items: [{ label: 'SME Launch Pack Export', amount: { currency: 'USD', value: 1.0 }, refund_period: 30 }],
+                  total: { label: 'Total', amount: { currency: 'USD', value: 1.0 }, refund_period: 30 },
                 },
-                cart_expiry: '2026-12-05T14:00:00Z',
-                merchant_name: 'commerce.example',
               },
-              merchant_authorization: 'eyJhbGciOiJFZERTQSJ9.cart_hash_f1054aa5.sig',
+              cart_expiry: '2026-12-05T14:00:00Z', merchant_name: 'commerce.example',
             },
+            merchant_authorization: 'eyJhbGciOiJFZERTQSJ9.cart_hash_f1054aa5.sig',
           },
-        }],
+        } }],
       }],
     },
     paymentSubmissionMessage: {
       kind: 'message', messageId: 'msg-ap2-submit-1', taskId: 'task-ap2-sol-0001', role: 'user',
       metadata: { 'x402.payment.status': 'payment-submitted' },
-      parts: [{
-        kind: 'data',
-        data: {
-          'ap2.mandates.PaymentMandate': {
-            payment_mandate_contents: {
-              payment_mandate_id: 'pm_sol_0001',
-              payment_details_id: 'order_sme_0001',
-              payment_details_total: { label: 'Total', amount: { currency: 'USD', value: 1.0 }, refund_period: 30 },
-              payment_response: {
-                request_id: 'order_sme_0001',
-                method_name: 'https://www.x402.org/',
-                details: {
-                  x402Version: 2,
-                  accepted: {
-                    scheme: 'exact',
-                    network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-                    amount: '1000000',
-                    asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-                    payTo: '2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4',
-                    maxTimeoutSeconds: 60,
-                    extra: { feePayer: 'EwWqGE4ZFKLofuestmU4LDdK7XM1N4ALgdZccwYugwGd', memo: 'inv_sme_0001', paymentFlow: 'authorization' },
-                  },
-                  payload: { transaction: 'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAED' },
+      parts: [{ kind: 'data', data: {
+        'ap2.mandates.PaymentMandate': {
+          payment_mandate_contents: {
+            payment_mandate_id: 'pm_sol_0001', payment_details_id: 'order_sme_0001',
+            payment_details_total: { label: 'Total', amount: { currency: 'USD', value: 1.0 }, refund_period: 30 },
+            payment_response: {
+              request_id: 'order_sme_0001', method_name: 'https://www.x402.org/',
+              details: {
+                x402Version: 2,
+                accepted: {
+                  scheme: 'exact', network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', amount: '1000000',
+                  asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', payTo: '2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4',
+                  maxTimeoutSeconds: 60, extra: { feePayer: 'EwWqGE4ZFKLofuestmU4LDdK7XM1N4ALgdZccwYugwGd', memo: 'inv_sme_0001', paymentFlow: 'authorization' },
                 },
+                payload: { transaction: 'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAED' },
               },
-              merchant_agent: 'commerce.example',
-              timestamp: '2026-12-05T13:50:00Z',
             },
-            user_authorization: 'eyJhbGciOiJFZERTQSJ9.tx_hashes.sig',
+            merchant_agent: 'commerce.example', timestamp: '2026-12-05T13:50:00Z',
           },
+          user_authorization: 'eyJhbGciOiJFZERTQSJ9.tx_hashes.sig',
         },
-      }],
+      } }],
     },
   },
   upfrontSparkVector: {
@@ -365,11 +327,46 @@ test('HTTP 402 v1/v2 Base64 headers, AP2 v0.2 Embedded skews, float rejection, a
   const rejMsg = buildA2aPaymentRejectedMessage({ taskId: 'task-ap2-sol-0001', reason: 'budget_exceeded' });
   assert.equal(extractA2aPaymentSubmission(rejMsg).status, 'payment-rejected');
 
-  // 7-code error matrix + tier-confusion defense + append-only receipts
+  // 7-code error matrix + tier-confusion + unmutated v2 extra.resource + T2>T1 stateless rebuild + resource mismatch
   const offered = challenge.accepts.map(a => ({
-    ...a, resource: challenge.resource,
-    extra: { ...a.extra, issuedAt: 1765000000000, expiresAt: 1765000600000, taskId: 'task-det-0001', inputDigest: quoteBinding.expectedInputDigest },
+    ...a,
+    extra: { ...a.extra, resource: challenge.resource.url, issuedAt: 1765000000000, expiresAt: 1765000600000, taskId: 'task-det-0001', inputDigest: quoteBinding.expectedInputDigest },
   }));
+  // (a) Unmutated v2 accepts (no top-level resource on accepts[0]) + omitted submission.resource + T2 > T1 rebuilt offered
+  const subNoTopRes = structuredClone(sigV2.payload);
+  delete subNoTopRes.resource;
+  subNoTopRes.accepted.extra = { ...subNoTopRes.accepted.extra, issuedAt: 1765000000000, expiresAt: 1765000600000 };
+  const offeredAtT2 = challenge.accepts.map(a => ({
+    ...a,
+    extra: { ...a.extra, resource: challenge.resource.url, quoteId: 'qt_t2_rebuilt', issuedAt: 1765000120000, expiresAt: 1765000720000, quoteCommitment: 'ff'.repeat(32) },
+  }));
+  const t2Ok = await qualifyPaymentSubmission({
+    offered: offeredAtT2, submission: subNoTopRes, nowMs: 1765000120000,
+    hmacSecret: quoteBinding.hmacSecretHex, expectedTaskId: 'task-det-0001', expectedInputDigest: quoteBinding.expectedInputDigest,
+    reserveNonce: async () => true,
+  });
+  assert.equal(t2Ok.ok, true);
+  // T1 quote expired at T1 expiresAt even though T2 offered expires later; cross-SKU resource also rejected
+  const t1Exp = await qualifyPaymentSubmission({
+    offered: offeredAtT2, submission: subNoTopRes, nowMs: 1765000600000,
+    hmacSecret: quoteBinding.hmacSecretHex, expectedTaskId: 'task-det-0001', expectedInputDigest: quoteBinding.expectedInputDigest,
+    reserveNonce: async () => true,
+  });
+  assert.equal(t1Exp.errorCode, 'EXPIRED_PAYMENT');
+  const crossSku = await qualifyPaymentSubmission({
+    offered: [{ ...offeredAtT2[0], extra: { ...offeredAtT2[0].extra, resource: 'https://commerce.example/services/other-sku' } }],
+    submission: subNoTopRes, nowMs: 1765000120000, hmacSecret: quoteBinding.hmacSecretHex,
+    expectedTaskId: 'task-det-0001', expectedInputDigest: quoteBinding.expectedInputDigest, reserveNonce: async () => true,
+  });
+  assert.equal(crossSku.errorCode, 'INVALID_SIGNATURE');
+  // (b) Without hmacSecret, mismatched submission.resource.url is rejected against offered[0].extra.resource
+  const wrongResNoHmac = await qualifyPaymentSubmission({
+    offered: [{ ...challenge.accepts[0], extra: { resource: challenge.resource.url } }],
+    submission: { ...structuredClone(sigV2.payload), resource: { url: 'https://commerce.example/services/wrong' } },
+    nowMs: 1765000100000, reserveNonce: async () => true,
+  });
+  assert.equal(wrongResNoHmac.ok, false);
+  assert.equal(wrongResNoHmac.errorCode, 'INVALID_SIGNATURE');
   for (const vec of errorVectors) {
     if (vec.code === 'INSUFFICIENT_FUNDS') {
       assert.equal(projectFacilitatorVerifyResponse(JSON.stringify({ isValid: false, invalidReason: vec.trigger.facilitatorErrorReason })).errorCode, 'INSUFFICIENT_FUNDS');
