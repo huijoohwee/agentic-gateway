@@ -13,7 +13,8 @@ import yaml from 'js-yaml';
 import { sha256Text } from '../presets.mjs';
 import { discoverProviderProfiles } from '../provider-profiles.mjs';
 import { createGatewayServer, resolveGatewayRevision } from '../server.mjs';
-import { DOCUMENT_CSP, RESOURCE_CSP } from '../tools/gateway-http.mjs';
+import { validateWebAppManifest } from '../connectors/web-app-manifest.mjs';
+import { DOCUMENT_CSP, RESOURCE_CSP, WORKER_CSP } from '../tools/gateway-http.mjs';
 
 const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 const readRepoText = rel => readFile(new URL('../' + rel, import.meta.url), 'utf8');
@@ -104,10 +105,15 @@ test('createGatewayServer serves verified Cloud Run routes, strict CSP, profiles
   const docPolicy = docRes.headers.get('content-security-policy');
   assert.equal(docPolicy, DOCUMENT_CSP);
   assert.match(docPolicy, /(?:^|; )script-src 'self'(?:;|$)/);
+  assert.match(docPolicy, /(?:^|; )manifest-src 'self'(?:;|$)/);
+  assert.match(docPolicy, /(?:^|; )worker-src 'self'(?:;|$)/);
+  assert.match(docPolicy, /(?:^|; )img-src 'self'(?:;|$)/);
   assert.doesNotMatch(docPolicy, /style-src-elem 'self' 'unsafe-inline'/);
   assert.doesNotMatch(docPolicy, /style-src-elem/);
   assert.equal(docRes.headers.get('content-security-policy-report-only'), null);
   const html = await docRes.text();
+  assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+  assert.match(html, /<link rel="icon" href="\/icons\/icon-any\.svg" type="image\/svg\+xml">/);
   assert.match(html, /guideline\/prd-tad-adr-mvp-gtm/);
   assert.ok(html.includes(SELECTION_TARGET_ATTRIBUTE + '="gateway-reference-browser"'));
   assert.ok(!html.includes('127.0.0.1:4180'));
@@ -127,6 +133,24 @@ test('createGatewayServer serves verified Cloud Run routes, strict CSP, profiles
     assert.equal(assetRes.headers.get('content-security-policy'), "default-src 'none'; frame-ancestors 'none'");
     assert.equal(assetRes.headers.get('content-security-policy-report-only'), null);
     assert.deepEqual(Buffer.from(await assetRes.arrayBuffer()), await readFile(sourceUrl));
+  }
+
+  const manifestRes = await fetch(gateway.url + '/manifest.webmanifest');
+  assert.equal(manifestRes.status, 200);
+  assertBaseSecurityHeaders(manifestRes.headers);
+  assert.equal(manifestRes.headers.get('content-security-policy'), RESOURCE_CSP);
+  assert.equal(validateWebAppManifest(await manifestRes.text(), { baseUrl: gateway.url + '/manifest.webmanifest' }).installable, true);
+
+  const swRes = await fetch(gateway.url + '/sw.js');
+  assert.equal(swRes.status, 200);
+  assertBaseSecurityHeaders(swRes.headers);
+  assert.equal(swRes.headers.get('content-security-policy'), WORKER_CSP);
+
+  for (const iconPath of ['/icons/icon-any.svg', '/icons/icon-maskable.svg']) {
+    const iconRes = await fetch(gateway.url + iconPath);
+    assert.equal(iconRes.status, 200);
+    assertBaseSecurityHeaders(iconRes.headers);
+    assert.match(iconRes.headers.get('content-type'), /^image\/svg\+xml/);
   }
 
   for (const [routePath, expectedText] of [
@@ -528,6 +552,10 @@ test('Dockerfile runtime closure boots createGatewayServer cleanly without .git 
 
   for (const route of [
     '/',
+    '/manifest.webmanifest',
+    '/sw.js',
+    '/icons/icon-any.svg',
+    '/icons/icon-maskable.svg',
     '/readyz',
     '/healthz',
     '/reference-view.mjs',

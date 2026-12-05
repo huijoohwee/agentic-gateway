@@ -231,5 +231,91 @@
     },
     "schemaDigest": "285d94c518c3f6d24701b71959e038229f7226f696fb0db0688b4926d286aafd",
     "revision": "77ae6239e36bca097083cb185d2c2f9684b4cc8d"
+  },
+  {
+    "id": "web/app-manifest",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "preflight",
+    "input": "W3C Web App Manifest JSON or object and manifest origin URL",
+    "output": "installability report, canonical manifest JSON and capability route requirements",
+    "mode": "local",
+    "fidelity": "deterministic-w3c-manifest",
+    "locality": "device",
+    "features": [
+      "installability-audit",
+      "scope-containment",
+      "separate-any-maskable-icons",
+      "display-override",
+      "file-handlers",
+      "share-target",
+      "protocol-handlers"
+    ],
+    "losses": [
+      "static manifest audit does not verify live Service Worker fetch responses or image pixel buffers",
+      "OS file, protocol and share-sheet registration remain governed by browser installation state"
+    ],
+    "routes": [
+      "local"
+    ],
+    "requirements": {
+      "local": [
+        "web-standard-runtime"
+      ]
+    },
+    "schemaDigest": "10e36e80c2dc68de6e53a4b5cdc8644eb1aa3b18e4728adca8b7807927e928cf",
+    "revision": "92a46de2753fd326dd1149d6b2cb9076b675790a"
+  },
+  {
+    "id": "web/app-capabilities",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "bridge",
+    "input": "host browser primitives, launchQueue handles, share payloads, input events or managed-config keys",
+    "output": "verified host facts, bounded file/share items, active input mode or frozen managed config",
+    "mode": "local",
+    "fidelity": "standards-feature-detected",
+    "locality": "device",
+    "features": [
+      "host-fact-discovery",
+      "launch-queue-files",
+      "open-file-picker-fallback",
+      "web-share-target",
+      "input-mode-hysteresis",
+      "managed-configuration"
+    ],
+    "losses": [
+      "never sniffs User-Agent strings, probes hardware ports or prompts permissions during discovery",
+      "writable file handles do not retain edit permission across browser restarts without user re-grant"
+    ],
+    "routes": [
+      "host-facts",
+      "file-launch",
+      "share",
+      "input-mode",
+      "managed-config"
+    ],
+    "requirements": {
+      "host-facts": [
+        "web-standard-runtime"
+      ],
+      "file-launch": [
+        "browser-dom",
+        "file-handling-launch-queue"
+      ],
+      "share": [
+        "browser-dom",
+        "web-share"
+      ],
+      "input-mode": [
+        "web-standard-runtime"
+      ],
+      "managed-config": [
+        "browser-dom",
+        "managed-configuration"
+      ]
+    },
+    "schemaDigest": "ccd640e242e76d759e9481f69280c7504fa9e25f420368332b93dbac2349f7a4",
+    "revision": "b834de4f5fe6b1bcfe70243403828a4a4a8dc92c"
   }
 ]

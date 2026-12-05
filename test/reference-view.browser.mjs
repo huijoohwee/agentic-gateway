@@ -140,6 +140,33 @@ test('shared reference views support desktop and mobile annotation, deep links, 
         assert.equal(await page.locator('#reference-selection span').textContent(), 'skill/canvas');
         assert.ok((await source.getAttribute('href')).endsWith('/skills/canvas/SKILL.md'));
 
+        // Toolbar export popover, input-mode tracking, and Service Worker precache verification
+        const exportBtn = page.getByRole('button', { name: 'Export view' });
+        await exportBtn.waitFor();
+        if (profile.hasTouch) await exportBtn.tap();
+        else await exportBtn.click();
+        const exportGroup = page.getByRole('group', { name: 'Export format' });
+        await exportGroup.waitFor();
+        assert.equal(await exportGroup.getByRole('button').count(), 4);
+        await page.keyboard.press('Escape');
+        assert.equal(
+          await page.locator('#gateway-reference-browser').getAttribute('data-input-mode'),
+          profile.hasTouch ? 'touch' : 'keyboard',
+        );
+
+        const swState = await page.evaluate(async () => {
+          const manifestHref = document.querySelector('link[rel="manifest"]')?.getAttribute('href');
+          if (!navigator.serviceWorker) return { manifestHref, cachedCount: 0 };
+          const reg = await navigator.serviceWorker.ready;
+          const names = await caches.keys();
+          const gwCache = names.find(name => name.startsWith('gateway-references-'));
+          const keys = gwCache ? await (await caches.open(gwCache)).keys() : [];
+          return { manifestHref, scope: reg.scope, cachedCount: keys.length };
+        });
+        assert.equal(swState.manifestHref, '/manifest.webmanifest');
+        assert.ok(swState.scope.endsWith('/'));
+        assert.ok(swState.cachedCount >= 17, `Expected >= 17 precached PWA assets, got ${swState.cachedCount}`);
+
         assert.deepEqual(errors, []);
         assert.deepEqual(outside, []);
       } finally {

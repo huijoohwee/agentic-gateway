@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { SELECTION_TARGET_ATTRIBUTE } from 'agentic-design-system/annotation-targets';
 import { contentSecurityPolicyHeaderName, validateContentSecurityPolicy } from 'agentic-os/content-security-policy';
 import { previewRevisionHeaders } from 'agentic-os/dev-release';
+import { serializeWebAppManifest } from '../connectors/web-app-manifest.mjs';
 import { openPresetCatalog } from '../presets.mjs';
 import { discoverProviderProfiles } from '../provider-profiles.mjs';
 import { openReferenceIndex } from '../references.mjs';
@@ -21,8 +22,9 @@ const CSP_ENFORCE_HEADER = contentSecurityPolicyHeaderName('enforce');
 const CSP_REPORT_ONLY_HEADER = contentSecurityPolicyHeaderName('report-only');
 
 export const RESOURCE_CSP = validateContentSecurityPolicy("default-src 'none'; frame-ancestors 'none'");
+export const WORKER_CSP = validateContentSecurityPolicy("default-src 'none'; connect-src 'self'; frame-ancestors 'none'");
 export const DOCUMENT_CSP = validateContentSecurityPolicy(
-  RESOURCE_CSP + "; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self'",
+  RESOURCE_CSP + "; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; img-src 'self'",
 );
 export const DEV_DOCUMENT_CSP = validateContentSecurityPolicy(
   DOCUMENT_CSP + "; style-src-elem 'self' 'unsafe-inline'",
@@ -55,12 +57,12 @@ export function parseListenPort(value) {
   return Number(value);
 }
 
-export function buildSecurityHeaders(contentType, { html = false, dev = false, draining = false, extraHeaders } = {}) {
+export function buildSecurityHeaders(contentType, { html = false, worker = false, dev = false, draining = false, extraHeaders } = {}) {
   const cspHeaders = html
     ? dev
       ? { [CSP_ENFORCE_HEADER]: DEV_DOCUMENT_CSP, [CSP_REPORT_ONLY_HEADER]: DOCUMENT_CSP }
       : { [CSP_ENFORCE_HEADER]: DOCUMENT_CSP }
-    : { [CSP_ENFORCE_HEADER]: RESOURCE_CSP };
+    : { [CSP_ENFORCE_HEADER]: worker ? WORKER_CSP : RESOURCE_CSP };
   return {
     ...BASE_SECURITY_HEADERS,
     ...cspHeaders,
@@ -98,7 +100,10 @@ export function renderReferenceBrowserHtml(entries, {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f172a">
 <title>Gateway references</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-any.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/shared/base.css">
 <link rel="stylesheet" href="/reference-view.css">
 <script type="module" src="/reference-view.mjs"></script>
@@ -275,27 +280,42 @@ export async function createGatewayHandler({
   const presetEntries = presetCatalog.list();
   const parsedPresetIndex = JSON.parse(presetIndexText);
   const presetSummaryBytes = Buffer.from(
-    JSON.stringify({
-      schema: 'gateway/preset-index/v1',
-      source: parsedPresetIndex.source,
-      presets: presetEntries,
-    }),
+    JSON.stringify({ schema: 'gateway/preset-index/v1', source: parsedPresetIndex.source, presets: presetEntries }),
     'utf8',
   );
   const presetIdByDigest = new Map(presetEntries.map(entry => [entry.bodyDigest, entry.id]));
-
   const defaultProfiles = discoverProviderProfiles([]);
-
-  const html = renderReferenceBrowserHtml(referenceEntries, { designCatalogUrl, selectionTargetAttribute });
-  const htmlBytes = Buffer.from(html, 'utf8');
-  if (htmlBytes.byteLength >= MAX_ASSET_BYTES) {
-    throw new RangeError('Gateway asset exceeds the byte budget: /');
-  }
+  const htmlBytes = Buffer.from(renderReferenceBrowserHtml(referenceEntries, { designCatalogUrl, selectionTargetAttribute }), 'utf8');
+  if (htmlBytes.byteLength >= MAX_ASSET_BYTES) throw new RangeError('Gateway asset exceeds the byte budget: /');
 
   const baseCss = new URL(import.meta.resolve('@agentic-base/views-react/browser.css'));
+  let pwa = null;
+  try { pwa = await import('./pwa-surface.mjs'); } catch { /* Optional in minimal container stage */ }
+  const manifestText = pwa ? pwa.buildGatewayWebManifest() : serializeWebAppManifest({
+    id: '/', name: 'Gateway References', short_name: 'Gateway', start_url: '/', scope: '/',
+    display: 'standalone', display_override: ['window-controls-overlay', 'standalone'],
+    background_color: '#0f172a', theme_color: '#0f172a',
+    icons: [
+      { src: '/icons/icon-any.svg', sizes: '192x192 512x512', type: 'image/svg+xml', purpose: 'any' },
+      { src: '/icons/icon-maskable.svg', sizes: '192x192 512x512', type: 'image/svg+xml', purpose: 'maskable' },
+    ],
+  }, { baseUrl: 'http://127.0.0.1:4178/manifest.webmanifest' });
+  const { anySvg, maskableSvg } = pwa ? pwa.buildGatewayAppIcons() : {
+    anySvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><rect x="6" y="6" width="52" height="52" rx="14" fill="#0f172a"/><circle cx="32" cy="32" r="7" fill="#f8fafc"/></svg>\n',
+    maskableSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><rect width="64" height="64" fill="#0f172a"/><circle cx="32" cy="32" r="6" fill="#f8fafc"/></svg>\n',
+  };
+  const swText = pwa ? pwa.buildGatewayServiceWorker({ cacheVersion: 'pin-' + referencePin.indexDigest.slice(0, 16) })
+    : `self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));\n`;
+  const relUrl = rel => new URL(rel, import.meta.url);
   const assetSpecs = [
-    ['/reference-view.css', 'text/css', new URL('./reference-view.css', import.meta.url)],
-    ['/reference-view.mjs', 'text/javascript', new URL('./reference-view.mjs', import.meta.url)],
+    ['/reference-view.css', 'text/css', relUrl('./reference-view.css')],
+    ['/reference-view.mjs', 'text/javascript', relUrl('./reference-view.mjs')],
+    ['/resolver.mjs', 'text/javascript', relUrl('../resolver.mjs')],
+    ['/vendor/agentic-base/record-links.mjs', 'text/javascript', relUrl('../vendor/agentic-base/record-links.mjs')],
+    ['/transfer/browser-files.mjs', 'text/javascript', relUrl('../transfer/browser-files.mjs')],
+    ['/transfer/record-export.mjs', 'text/javascript', relUrl('../transfer/record-export.mjs')],
+    ['/connectors/web-app-manifest.mjs', 'text/javascript', relUrl('../connectors/web-app-manifest.mjs')],
+    ['/connectors/web-app-capabilities.mjs', 'text/javascript', relUrl('../connectors/web-app-capabilities.mjs')],
     ['/shared/base.css', 'text/css', baseCss],
     ['/shared/base.js', 'text/javascript', new URL('./browser-data-view.js', baseCss)],
     ['/shared/annotation-targets.js', 'text/javascript', new URL(import.meta.resolve('agentic-design-system/annotation-targets'))],
@@ -303,6 +323,10 @@ export async function createGatewayHandler({
 
   const staticRoutes = new Map([
     ['/', { contentType: 'text/html', body: htmlBytes, html: true, allowQuery: true }],
+    ['/manifest.webmanifest', { contentType: 'application/manifest+json', body: Buffer.from(manifestText, 'utf8'), html: false, allowQuery: false }],
+    ['/sw.js', { contentType: 'text/javascript', body: Buffer.from(swText, 'utf8'), html: false, worker: true, allowQuery: true }],
+    ['/icons/icon-any.svg', { contentType: 'image/svg+xml', body: Buffer.from(anySvg, 'utf8'), html: false, allowQuery: true }],
+    ['/icons/icon-maskable.svg', { contentType: 'image/svg+xml', body: Buffer.from(maskableSvg, 'utf8'), html: false, allowQuery: true }],
     ['/references/index.json', { contentType: 'application/json', body: refIndexBytes, html: false, allowQuery: false }],
     ['/references/pin.json', { contentType: 'application/json', body: refPinBytes, html: false, allowQuery: false }],
     ['/references/browse.json', { contentType: 'application/json', body: refBrowseBytes, html: false, allowQuery: false }],
@@ -330,10 +354,11 @@ export async function createGatewayHandler({
     profiles: Object.freeze({ ok: true, count: defaultProfiles.length }),
   });
 
-  function send(request, response, status, contentType, payload, { html = false, headers } = {}) {
+  function send(request, response, status, contentType, payload, { html = false, worker = false, headers } = {}) {
     const body = Buffer.isBuffer(payload) ? payload : Buffer.from(payload, 'utf8');
     const responseHeaders = buildSecurityHeaders(contentType, {
       html,
+      worker,
       dev,
       draining: Boolean(isDraining()),
       extraHeaders: { ...extraHeaders, ...headers, 'Content-Length': String(body.byteLength) },
@@ -364,7 +389,10 @@ export async function createGatewayHandler({
         if (!staticRoute.allowQuery && query.length > 0) {
           return sendError(request, response, 400, 'invalid_query');
         }
-        return send(request, response, 200, staticRoute.contentType, staticRoute.body, { html: staticRoute.html });
+        return send(request, response, 200, staticRoute.contentType, staticRoute.body, {
+          html: staticRoute.html,
+          worker: Boolean(staticRoute.worker),
+        });
       }
 
       if (pathname === '/healthz') {

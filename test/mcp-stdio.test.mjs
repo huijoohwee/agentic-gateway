@@ -186,7 +186,7 @@ test('CLI bin: executable permissions, --version, --help, stderr-only errors, an
   assert.equal(modernById.get(1).result.resultType, 'complete');
   assert.equal(modernById.get(2).result.tools.length, 16);
   assert.equal(modernById.get(3).result.isError, false);
-  assert.equal(modernById.get(3).result.structuredContent.count, 6);
+  assert.equal(modernById.get(3).result.structuredContent.count, 8);
   assert.equal(
     modernById.get(3).result.structuredContent.profiles.some(
       p => p.manifest.id === 'vcs/github-mcp' && p.mcpToolName === 'vcs.github-mcp',

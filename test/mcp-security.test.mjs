@@ -111,6 +111,8 @@ test('connectors/profiles.json preserves exact Git blob SHA-1 revisions and SHA-
     'commerce/stripe-payment-link': 'stripe-payment-link.mjs',
     'geo/google-maps-mcp': 'google-maps-mcp.mjs',
     'vcs/github-mcp': 'github-mcp.mjs',
+    'web/app-manifest': 'web-app-manifest.mjs',
+    'web/app-capabilities': 'web-app-capabilities.mjs',
   };
   assert.ok(Array.isArray(profiles) && profiles.length >= 6);
   for (const manifest of profiles) {
