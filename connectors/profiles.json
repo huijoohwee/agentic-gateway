@@ -148,5 +148,88 @@
     },
     "schemaDigest": "ae21ded2ff2d5e0d56372d8c3467183d2466ef615aeb95167169958981623ab5",
     "revision": "62a6119741ab2552de57c1bac6ae81251fae1a27"
+  },
+  {
+    "id": "geo/google-maps-mcp",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "places, routes, weather or resolution MCP tool arguments",
+    "output": "attributed Google Maps entities, routes, weather or place IDs",
+    "mode": "read",
+    "fidelity": "grounded JSON",
+    "locality": "device",
+    "features": [
+      "search-places",
+      "search-along-route",
+      "compute-routes",
+      "lookup-weather",
+      "resolve-names",
+      "resolve-maps-urls",
+      "google-maps-attribution"
+    ],
+    "losses": [
+      "connector does not send requests or hold credentials",
+      "Pro SKU tools and options stay blocked unless explicitly admitted under a zero-cost cap",
+      "grounded output cannot train models or overlay non-Google base maps",
+      "contentToken expires after 10 minutes and cannot be pooled or cached"
+    ],
+    "routes": [
+      "api-key",
+      "oauth"
+    ],
+    "requirements": {
+      "api-key": [
+        "google-maps-api-key",
+        "zero-cost-cap"
+      ],
+      "oauth": [
+        "google-maps-oauth",
+        "zero-cost-cap"
+      ]
+    },
+    "schemaDigest": "4547f6a751625391a9e73a685ea9f111770ca1d85ce731ccc55d8b9170b61a2b",
+    "revision": "20912153e4b49ab88f4be8c637d06878f0c8838f"
+  },
+  {
+    "id": "vcs/github-mcp",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "GitHub repository, issue, pull request or user MCP tool arguments",
+    "output": "read-only GitHub MCP JSON-RPC tool discovery or call results",
+    "mode": "read",
+    "fidelity": "provider JSON",
+    "locality": "device",
+    "features": [
+      "stdio-launcher",
+      "read-only-default",
+      "toolset-scoping",
+      "zero-cost-reservation",
+      "homebrew-binary"
+    ],
+    "losses": [
+      "connector does not hold credentials or forward arbitrary host environment",
+      "write operations stay blocked unless readOnly is disabled and host writeApproved is granted",
+      "Copilot toolsets stay blocked unless explicitly opted in under a zero-cost cap"
+    ],
+    "routes": [
+      "stdio",
+      "gh-token"
+    ],
+    "requirements": {
+      "stdio": [
+        "github-mcp-server-binary",
+        "github-pat-env",
+        "zero-cost-cap"
+      ],
+      "gh-token": [
+        "github-mcp-server-binary",
+        "gh-auth-session",
+        "zero-cost-cap"
+      ]
+    },
+    "schemaDigest": "285d94c518c3f6d24701b71959e038229f7226f696fb0db0688b4926d286aafd",
+    "revision": "77ae6239e36bca097083cb185d2c2f9684b4cc8d"
   }
 ]

@@ -49,12 +49,23 @@ test('each optional quote side preserves only a positive provider price', () => 
 });
 
 test('offline discovery checks pinned contract bytes and lists unmet route requirements without dispatch', () => {
-  const records = discoverProviderProfiles(['browser-dom','hyperframes-importer','snapshot-replay','opend-reader']);
-  assert.equal(records.length,4);
+  const records = discoverProviderProfiles([
+    'browser-dom', 'hyperframes-importer', 'snapshot-replay', 'opend-reader', 'google-maps-api-key',
+    'github-mcp-server-binary', 'github-pat-env', 'zero-cost-cap',
+  ]);
+  assert.equal(records.length, 6);
+  const connectorName = {
+    'media/hyperframes-import': 'hyperframes',
+    'trading/moomoo-snapshot': 'moomoo',
+    'commerce/hitpay': 'hitpay',
+    'commerce/stripe-payment-link': 'stripe-payment-link',
+    'geo/google-maps-mcp': 'google-maps-mcp',
+    'vcs/github-mcp': 'github-mcp',
+  };
   for (const {manifest} of records) {
     const {schemaDigest,revision,...schema} = manifest;
     assert.equal(createHash('sha256').update(JSON.stringify(schema)).digest('hex'),schemaDigest);
-    const name = manifest.id === 'media/hyperframes-import' ? 'hyperframes' : manifest.id === 'commerce/hitpay' ? 'hitpay' : manifest.id === 'commerce/stripe-payment-link' ? 'stripe-payment-link' : 'moomoo';
+    const name = connectorName[manifest.id];
     const source = readFileSync(new URL('../connectors/'+name+'.mjs',import.meta.url));
     assert.equal(createHash('sha1').update('blob '+source.length+'\0').update(source).digest('hex'),revision);
     assert.ok(Object.isFrozen(manifest.requirements[manifest.routes[0]]));
@@ -63,6 +74,16 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
   assert.equal(records[0].routes[0].available,true);
   assert.equal(records[1].routes[0].available,true);
   assert.deepEqual(records[1].routes[1].missing,['qualified-sdk','signed-in-loopback','symbol-entitled-at-zero-cost']);
+  const mapsRecord = records.find(record => record.manifest.id === 'geo/google-maps-mcp');
+  assert.deepEqual(mapsRecord.routes, [
+    {route: 'api-key', available: true, missing: []},
+    {route: 'oauth', available: false, missing: ['google-maps-oauth']},
+  ]);
+  const githubRecord = records.find(record => record.manifest.id === 'vcs/github-mcp');
+  assert.deepEqual(githubRecord.routes, [
+    {route: 'stdio', available: true, missing: []},
+    {route: 'gh-token', available: false, missing: ['gh-auth-session']},
+  ]);
   assert.ok(discoverProviderProfiles().every(record => record.routes.every(route => !route.available)));
 });
 
