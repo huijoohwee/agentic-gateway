@@ -18,19 +18,23 @@ const COMPACT_CATALOGS = new Set([
   'references/index.json',
   'catalog/index.json',
 ]);
-// Strictly non-increasing ratchet ONLY for the 3 files actively reserved by sibling lane mcp-server-publish.
-const LEGACY_LINE_RATCHET = Object.freeze({
-  'connectors/moomoo-financials.mjs': 601,
-  'connectors/moomoo-market-rest.mjs': 707,
-  'test/market-rest.test.mjs': 1664,
-});
 const INTERNAL_CONNECTOR_HELPERS = new Set([
   'hosted-mcp.mjs',
   'moomoo-rest-wire.mjs',
-  'moomoo-jp-performance.mjs',
+  'moomoo-analyst-consensus.mjs',
+  'moomoo-ark.mjs',
+  'moomoo-calendar.mjs',
+  'moomoo-capital-flow.mjs',
   'moomoo-company.mjs',
+  'moomoo-corporate-actions.mjs',
+  'moomoo-crypto-report.mjs',
   'moomoo-financials-helpers.mjs',
+  'moomoo-ipo.mjs',
+  'moomoo-jp-performance.mjs',
   'moomoo-market-rest-routes.mjs',
+  'moomoo-rank.mjs',
+  'moomoo-research.mjs',
+  'moomoo-valuation.mjs',
 ]);
 const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'media/hyperframes-import': 'hyperframes.mjs',
@@ -60,8 +64,7 @@ test('authored files obey <=600L ceiling and <500,000 B chunk ceiling', () => {
     if (COMPACT_CATALOGS.has(rel)) continue;
     const text = bytes.toString('utf8');
     const lines = text.length === 0 ? 0 : text.replace(/\n$/, '').split('\n').length;
-    const ceiling = LEGACY_LINE_RATCHET[rel] ?? 600;
-    assert.ok(lines <= ceiling, `${rel} has ${lines} lines (ceiling ${ceiling})`);
+    assert.ok(lines <= 600, `${rel} has ${lines} lines (ceiling 600)`);
   }
 });
 

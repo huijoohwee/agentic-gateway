@@ -22,6 +22,24 @@
       "types": "./connectors/x402-facilitator.d.mts",
       "default": "./connectors/x402-facilitator.mjs"
     },
+    "./connectors/blender-mcp": {
+      "types": "./connectors/blender-mcp.d.mts",
+      "default": "./connectors/blender-mcp.mjs"
+    },
+    "./connectors/browser-extension": {
+      "types": "./connectors/browser-extension.d.mts",
+      "default": "./connectors/browser-extension.mjs"
+    },
+    "./connectors/chrome-web-store": {
+      "types": "./connectors/chrome-web-store.d.mts",
+      "default": "./connectors/chrome-web-store.mjs"
+    },
+    "./connectors/moomoo-financials": {
+      "types": "./connectors/moomoo-financials.d.mts",
+      "default": "./connectors/moomoo-financials.mjs"
+    },
+    "./connectors/profiles/a2a-x402.json": "./connectors/profiles/a2a-x402.json",
+    "./connectors/profiles/github-mcp.json": "./connectors/profiles/github-mcp.json",
     "./connectors/hitpay": "./connectors/hitpay.mjs",
     "./connectors/github-mcp": "./connectors/github-mcp.mjs",
     "./connectors/google-maps-mcp": "./connectors/google-maps-mcp.mjs",
@@ -61,16 +79,6 @@
     "./transfer/record-export": {
       "types": "./transfer/record-export.d.mts",
       "default": "./transfer/record-export.mjs"
-    },
-    "./connectors/*": {
-      "types": "./connectors/*.d.mts",
-      "default": "./connectors/*.mjs"
-    },
-    "./connectors/*.json": "./connectors/*.json",
-    "./connectors/profiles/*.json": "./connectors/profiles/*.json",
-    "./transfer/*": {
-      "types": "./transfer/*.d.mts",
-      "default": "./transfer/*.mjs"
     },
     "./references": "./references.mjs",
     "./references/index.json": "./references/index.json",
