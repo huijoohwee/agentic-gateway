@@ -1,0 +1,274 @@
+// Server-side MCP tool profile subsetting and deterministic zero-LLM tool recommendation.
+import { deepFreeze, invalidParams } from './schemas.mjs';
+
+export const GATEWAY_TOOL_PROFILES = deepFreeze([
+  {
+    id: 'all',
+    title: 'All Registered Tools',
+    description: 'Full Gateway MCP tool inventory across offline Tier-1 and enabled Tier-2 surfaces.',
+  },
+  {
+    id: 'core',
+    title: 'Core Gateway & Discovery',
+    description: 'Capability profile discovery, pinned workspace references, presets, tabular serialization, and tool routing.',
+  },
+  {
+    id: 'open-data',
+    title: 'Public Open-Data Suite',
+    description: 'Open-data catalogs, request builders, wire projectors, series analytics, finance scenarios, rail lookup, and live public APIs.',
+  },
+  {
+    id: 'environment',
+    title: 'Weather, Air Quality & Civic Environment',
+    description: 'Real-time weather forecasts, rainfall, temperature, PSI, PM2.5, UV, civic open datasets, and series analytics.',
+  },
+  {
+    id: 'economy',
+    title: 'Macro, Statistics, Corporate & Commerce',
+    description: 'SingStat macroeconomic/demographic tables, public corporate UEN shards, MAS rates, finance scenarios, and market/payment specs.',
+  },
+  {
+    id: 'mobility',
+    title: 'Transit, Rail & Land Transport',
+    description: 'Offline MRT/LRT rail station index, LTA DataMall bus/traffic/carpark/taxi queries, COE datasets, OneMap routing, and Google Maps.',
+  },
+  {
+    id: 'spatial',
+    title: 'Geocoding, Addressing & Spatial Lookup',
+    description: 'OneMap search/reverse-geocode/themes, nearest rail stations, and Google Maps place/route contracts.',
+  },
+  {
+    id: 'presets',
+    title: 'Prompt Presets & Pinned References',
+    description: 'Prompt preset metadata, SHA-256-verified workspace guidelines, schemas, dictionaries, and portable skills.',
+  },
+]);
+
+export const GATEWAY_PROFILE_IDS = deepFreeze(GATEWAY_TOOL_PROFILES.map(item => item.id));
+const VALID_PROFILES = new Set(GATEWAY_PROFILE_IDS);
+
+const ALWAYS_INCLUDED = new Set([
+  'gateway.profiles.discover',
+  'gateway.profiles.list',
+  'gateway.tools.recommend',
+]);
+
+const PROFILE_RULES = Object.freeze({
+  core: new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.references.list',
+    'gateway.references.get',
+    'gateway.presets.list',
+    'gateway.transfer.serialize_records',
+    'gateway.github_mcp.describe',
+    'gateway.hosted_mcp.call_readonly',
+    'gateway.audio.transcribe_local',
+    'gateway.audio.speech_local',
+  ]),
+  'open-data': new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.transfer.serialize_records',
+  ]),
+  environment: new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.open_data.catalog',
+    'gateway.open_data.build_request',
+    'gateway.open_data.project_wire',
+    'gateway.open_data.series_analyze',
+    'gateway.open_data.portal_query',
+    'gateway.open_data.realtime_environment',
+    'gateway.google_maps_mcp.describe',
+  ]),
+  economy: new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.open_data.catalog',
+    'gateway.open_data.build_request',
+    'gateway.open_data.project_wire',
+    'gateway.open_data.series_analyze',
+    'gateway.open_data.finance_calculator',
+    'gateway.open_data.portal_query',
+    'gateway.open_data.corporate_lookup',
+    'gateway.open_data.singstat_query',
+    'gateway.moomoo.coverage',
+    'gateway.moomoo.describe_market_route',
+    'gateway.moomoo.build_market_request',
+    'gateway.moomoo.project_market_wire',
+    'gateway.moomoo.replay_frame',
+    'gateway.hitpay.build_sandbox_request',
+    'gateway.hitpay.verify_webhook',
+    'gateway.stripe.build_test_payment_link',
+  ]),
+  mobility: new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.open_data.catalog',
+    'gateway.open_data.build_request',
+    'gateway.open_data.project_wire',
+    'gateway.open_data.rail_stations',
+    'gateway.open_data.portal_query',
+    'gateway.open_data.lta_query',
+    'gateway.open_data.onemap_query',
+    'gateway.google_maps_mcp.describe',
+    'gateway.google_maps_mcp.build_request',
+  ]),
+  spatial: new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.open_data.catalog',
+    'gateway.open_data.build_request',
+    'gateway.open_data.project_wire',
+    'gateway.open_data.rail_stations',
+    'gateway.open_data.onemap_query',
+    'gateway.google_maps_mcp.describe',
+    'gateway.google_maps_mcp.build_request',
+  ]),
+  presets: new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.presets.list',
+    'gateway.references.list',
+    'gateway.references.get',
+  ]),
+});
+
+export function validateGatewayProfile(profile = 'all') {
+  const normalized = typeof profile === 'string' ? profile.trim().toLowerCase() : '';
+  if (!VALID_PROFILES.has(normalized)) {
+    throw invalidParams(`Invalid MCP tool profile "${String(profile)}"; expected one of ${GATEWAY_PROFILE_IDS.join(', ')}`, {
+      code: 'INVALID_PROFILE',
+      allowed: GATEWAY_PROFILE_IDS,
+    });
+  }
+  return normalized;
+}
+
+export function toolMatchesProfile(toolName, profile = 'all') {
+  const active = validateGatewayProfile(profile);
+  if (active === 'all') return true;
+  if (active === 'open-data') {
+    return PROFILE_RULES['open-data'].has(toolName) || toolName.startsWith('gateway.open_data.');
+  }
+  return PROFILE_RULES[active]?.has(toolName) === true;
+}
+
+const INTENT_RULES = Object.freeze([
+  {
+    keywords: ['weather', 'forecast', 'rain', 'rainfall', 'temperature', 'humidity', 'wind', 'psi', 'pm25', 'pm2.5', 'haze', 'uv', 'air quality'],
+    profile: 'environment',
+    tools: ['gateway.open_data.realtime_environment', 'gateway.open_data.catalog', 'gateway.open_data.series_analyze'],
+    rationale: 'Use NEA/MSS real-time environment feeds and local series statistics.',
+  },
+  {
+    keywords: ['mrt', 'lrt', 'station', 'train', 'interchange', 'rail', 'nearest station'],
+    profile: 'mobility',
+    tools: ['gateway.open_data.rail_stations', 'gateway.open_data.onemap_query'],
+    rationale: 'Use the offline bundled MRT/LRT station index first, pairing with OneMap only when address geocoding is needed.',
+  },
+  {
+    keywords: ['bus', 'arrival', 'traffic', 'carpark', 'parking', 'taxi', 'coe', 'datamall', 'lta'],
+    profile: 'mobility',
+    tools: ['gateway.open_data.lta_query', 'gateway.open_data.portal_query', 'gateway.open_data.build_request'],
+    rationale: 'Use LTA DataMall live transport endpoints (when LTA_ACCOUNT_KEY is set) or public COE/carpark datasets.',
+  },
+  {
+    keywords: ['address', 'postal', 'geocode', 'reverse geocode', 'onemap', 'planning area', 'school', 'childcare', 'preschool', 'hawker', 'nearby', 'route', 'walk', 'coordinates'],
+    profile: 'spatial',
+    tools: ['gateway.open_data.onemap_query', 'gateway.open_data.rail_stations', 'gateway.open_data.portal_query', 'gateway.google_maps_mcp.describe'],
+    rationale: 'Use OneMap elastic search/themes, static rail coordinates, or curated civic datasets.',
+  },
+  {
+    keywords: ['uen', 'acra', 'company', 'corporate', 'entity', 'business registration', 'incorporation', 'formation', 'cessation'],
+    profile: 'economy',
+    tools: ['gateway.open_data.corporate_lookup', 'gateway.open_data.singstat_query', 'gateway.open_data.catalog'],
+    rationale: 'Query public ACRA UEN shards (with non-solvency caveat) and SingStat formation/cessation tables.',
+  },
+  {
+    keywords: ['gdp', 'cpi', 'inflation', 'income', 'wage', 'salary', 'unemployment', 'labour', 'trade', 'retail', 'population', 'singstat', 'macro'],
+    profile: 'economy',
+    tools: ['gateway.open_data.singstat_query', 'gateway.open_data.portal_query', 'gateway.open_data.series_analyze'],
+    rationale: 'Fetch official SingStat/DOS series, align frequencies locally, and compute deterministic YoY/correlation metrics.',
+  },
+  {
+    keywords: ['mortgage', 'loan', 'amortisation', 'amortization', 'sora', 'interest rate', 'repayment', 'msr', 'tdsr', 'stress test', 'hdb', 'resale', 'property', 'flat'],
+    profile: 'economy',
+    tools: ['gateway.open_data.finance_calculator', 'gateway.open_data.portal_query', 'gateway.open_data.series_analyze'],
+    rationale: 'Combine public HDB/MAS rate datasets with local deterministic amortisation, stress-test, andMSR/TDSR headroom math.',
+  },
+  {
+    keywords: ['preset', 'prompt', 'skill', 'guideline', 'schema', 'dictionary', 'reference'],
+    profile: 'presets',
+    tools: ['gateway.references.list', 'gateway.references.get', 'gateway.presets.list'],
+    rationale: 'Inspect SHA-256-pinned workspace references, portable skills, and prompt presets.',
+  },
+  {
+    keywords: ['csv', 'markdown', 'export', 'table', 'serialize'],
+    profile: 'core',
+    tools: ['gateway.transfer.serialize_records'],
+    rationale: 'Serialize structured rows and columns deterministically as formula-safe CSV, JSON, or Markdown.',
+  },
+]);
+
+export function recommendGatewayTools(query, { availableTools = null, maxResults = 6 } = {}) {
+  if (typeof query !== 'string' || !query.trim() || query.length > 1024) {
+    throw invalidParams('query must be a non-empty string up to 1024 characters');
+  }
+  const limit = Number.isSafeInteger(maxResults) && maxResults >= 1 && maxResults <= 16 ? maxResults : 6;
+  const text = query.trim().toLowerCase();
+  const allowedSet = Array.isArray(availableTools) ? new Set(availableTools.map(t => (typeof t === 'string' ? t : t.name))) : null;
+
+  const scores = new Map();
+  const reasons = new Map();
+  let recommendedProfile = 'core';
+  let bestProfileScore = 0;
+
+  for (const rule of INTENT_RULES) {
+    let hits = 0;
+    for (const kw of rule.keywords) {
+      if (text.includes(kw)) hits += kw.includes(' ') ? 2 : 1;
+    }
+    if (hits > 0) {
+      if (hits > bestProfileScore) {
+        bestProfileScore = hits;
+        recommendedProfile = rule.profile;
+      }
+      for (let idx = 0; idx < rule.tools.length; idx += 1) {
+        const name = rule.tools[idx];
+        const weight = hits * 10 + (rule.tools.length - idx);
+        scores.set(name, (scores.get(name) ?? 0) + weight);
+        if (!reasons.has(name)) reasons.set(name, rule.rationale);
+      }
+    }
+  }
+
+  if (scores.size === 0) {
+    scores.set('gateway.open_data.catalog', 5);
+    reasons.set('gateway.open_data.catalog', 'Browse curated open-data portals, datasets, tables, and auth tiers first.');
+    scores.set('gateway.references.list', 4);
+    reasons.set('gateway.references.list', 'Inspect pinned workspace schemas, guidelines, and skills.');
+    scores.set('gateway.profiles.discover', 3);
+    reasons.set('gateway.profiles.discover', 'Check local capability manifests and route requirements.');
+  }
+
+  const ranked = [...scores.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([tool, score]) => ({
+      tool,
+      score,
+      availableInActiveProfile: allowedSet ? allowedSet.has(tool) : true,
+      rationale: reasons.get(tool) ?? '',
+    }))
+    .slice(0, limit);
+
+  return {
+    authority: false,
+    deterministic: true,
+    llmInvoked: false,
+    networkDispatched: false,
+    recommendedProfile,
+    workflowChecklist: [
+      '1. Inspect catalog/metadata & freshness before broad row queries.',
+      '2. Fetch minimal bounded pages (limit <= 100) with explicit filters.',
+      '3. Align calendar periods & units before comparing multi-agency series.',
+      '4. Run statistics, correlations, or repayment math locally.',
+      '5. Cite publisher, dataset/table ID, period, freshness, and caveats.',
+    ],
+    recommendations: ranked,
+  };
+}

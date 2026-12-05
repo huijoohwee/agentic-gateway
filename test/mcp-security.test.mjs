@@ -113,6 +113,7 @@ test('connectors/profiles.json preserves exact Git blob SHA-1 revisions and SHA-
     'vcs/github-mcp': 'github-mcp.mjs',
     'web/app-manifest': 'web-app-manifest.mjs',
     'web/app-capabilities': 'web-app-capabilities.mjs',
+    'open-data/public-catalog': 'open-data-catalog.mjs',
   };
   assert.ok(Array.isArray(profiles) && profiles.length >= 6);
   for (const manifest of profiles) {

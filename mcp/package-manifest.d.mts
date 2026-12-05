@@ -8,8 +8,11 @@ export const MCP_KEYWORDS: readonly string[];
 export const MCP_SUITE_FILES: readonly [
   'test/mcp-server.test.mjs',
   'test/mcp-stdio.test.mjs',
+  'test/mcp-http.test.mjs',
   'test/mcp-security.test.mjs',
   'test/mcp-pack.test.mjs',
+  'test/open-data-primitives.test.mjs',
+  'test/open-data-tools.test.mjs',
 ];
 export const MCP_SUBPATH_EXPORTS: Readonly<
   Record<string, string | Readonly<{ types: string; default: string }>>
