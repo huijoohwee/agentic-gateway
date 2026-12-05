@@ -4,6 +4,7 @@ const decimalKeys = new Set(['price', 'price_ex', 'volume', 'turnover', 'sequenc
   'open', 'high', 'low', 'close', 'last_close', 'pe_ratio', 'open_interest', 'settle_price', 'implied_volatility',
   'stock_id', 'strike_price']);
 const amountPattern = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i;
+const jsonNumberToken = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
 export function check(condition, code = 'INVALID_PARAMETER') {
   if (!condition) throw Object.assign(new Error(code), { code });
@@ -16,17 +17,66 @@ export function integer(value, min, max, code = 'INVALID_PARAMETER') {
 }
 export function string(value) { check(typeof value === 'string', 'INVALID_PAGE'); return value; }
 
+function randomSentinel(wire) {
+  for (;;) {
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const tag = '__wn_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    if (!wire.includes(tag)) return tag;
+  }
+}
+
+function rewriteNumberTokens(wire, tag) {
+  const parts = [];
+  let i = 0;
+  while (i < wire.length) {
+    const ch = wire[i];
+    if (ch === '"') {
+      let end = i + 1;
+      while (end < wire.length) {
+        if (wire[end] === '\\') { end += 2; continue; }
+        if (wire[end] === '"') { end += 1; break; }
+        end += 1;
+      }
+      parts.push(wire.slice(i, end));
+      i = end;
+      continue;
+    }
+    if (ch === '-' || (ch >= '0' && ch <= '9')) {
+      jsonNumberToken.lastIndex = i;
+      const match = jsonNumberToken.exec(wire);
+      if (match) {
+        parts.push(`{"${tag}":${JSON.stringify(match[0])}}`);
+        i += match[0].length;
+        continue;
+      }
+    }
+    parts.push(ch);
+    i += 1;
+  }
+  return parts.join('');
+}
+
 // Preserve the actual JSON number token. A quoted decimal and a JSON number have distinct origins.
 export class WireNumber { constructor(source) { this.source = source; } }
-export function readWire(wire, exactKeys = decimalKeys) {
-  check(typeof wire === 'string' && wire.length <= 480000 && new TextEncoder().encode(wire).length <= 480000, 'INVALID_WIRE');
+export function readWire(wire, exactKeys = decimalKeys, { maxBytes = 480_000, rawStrings = false } = {}) {
+  check(Number.isSafeInteger(maxBytes) && maxBytes > 0, 'INVALID_PARAMETER');
+  check(typeof wire === 'string' && wire.length <= maxBytes && new TextEncoder().encode(wire).length <= maxBytes, 'INVALID_WIRE');
   try {
-    return JSON.parse(wire, (key, value, context) => {
+    let needsFallback = false;
+    const parsed = JSON.parse(wire, (key, value, context) => {
       if (typeof value !== 'number' || !exactKeys.has(key)) return value;
-      check(typeof context?.source === 'string', 'PRECISION_UNKNOWN');
-      return new WireNumber(context.source);
+      if (typeof context?.source === 'string') return rawStrings ? context.source : new WireNumber(context.source);
+      needsFallback = true;
+      return value;
     });
-  } catch (error) { if (error.code) throw error; check(false, 'INVALID_WIRE'); }
+    if (!needsFallback) return parsed;
+    const tag = randomSentinel(wire);
+    return JSON.parse(rewriteNumberTokens(wire, tag), (key, value) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, tag)) return value;
+      const raw = value[tag];
+      return exactKeys.has(key) ? (rawStrings ? raw : new WireNumber(raw)) : Number(raw);
+    });
+  } catch (error) { if (error?.code) throw error; check(false, 'INVALID_WIRE'); }
 }
 export function decimal(value) {
   const text = value instanceof WireNumber ? value.source : value;

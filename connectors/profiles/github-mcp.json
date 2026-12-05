@@ -1,0 +1,41 @@
+{
+  "id": "vcs/github-mcp",
+  "major": 1,
+  "owner": "agentic-gateway",
+  "operation": "read",
+  "input": "GitHub repository, issue, pull request or user MCP tool arguments",
+  "output": "read-only GitHub MCP JSON-RPC tool discovery or call results",
+  "mode": "read",
+  "fidelity": "provider JSON",
+  "locality": "device",
+  "features": [
+    "stdio-launcher",
+    "read-only-default",
+    "toolset-scoping",
+    "zero-cost-reservation",
+    "homebrew-binary"
+  ],
+  "losses": [
+    "connector does not hold credentials or forward arbitrary host environment",
+    "write operations stay blocked unless readOnly is disabled and host writeApproved is granted",
+    "Copilot toolsets stay blocked unless explicitly opted in under a zero-cost cap"
+  ],
+  "routes": [
+    "stdio",
+    "gh-token"
+  ],
+  "requirements": {
+    "stdio": [
+      "github-mcp-server-binary",
+      "github-pat-env",
+      "zero-cost-cap"
+    ],
+    "gh-token": [
+      "github-mcp-server-binary",
+      "gh-auth-session",
+      "zero-cost-cap"
+    ]
+  },
+  "schemaDigest": "285d94c518c3f6d24701b71959e038229f7226f696fb0db0688b4926d286aafd",
+  "revision": "77ae6239e36bca097083cb185d2c2f9684b4cc8d"
+}
