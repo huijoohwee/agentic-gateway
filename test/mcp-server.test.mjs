@@ -167,8 +167,10 @@ test('resources: static catalog digests, authority: false, and --owners SHA-256 
     assert.ok(read.result.contents[0].text.length > 10);
     if (uri === 'gateway://profiles') {
       const profiles = JSON.parse(read.result.contents[0].text);
-      assert.equal(profiles.length, 6);
+      assert.equal(profiles.length, 8);
       assert.equal(profiles.some(item => item.id === 'vcs/github-mcp'), true);
+      assert.equal(profiles.some(item => item.id === 'web/app-manifest'), true);
+      assert.equal(profiles.some(item => item.id === 'web/app-capabilities'), true);
     }
   }
 
@@ -416,7 +418,7 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
   const disc = await registered.get('gateway.profiles.discover').execute({
     hostFacts: ['snapshot-replay', 'github-mcp-server-binary', 'gh-auth-session', 'zero-cost-cap'],
   });
-  assert.equal(disc.count, 6);
+  assert.equal(disc.count, 8);
   const ghProfile = disc.profiles.find(p => p.manifest.id === 'vcs/github-mcp');
   assert.ok(ghProfile);
   assert.equal(ghProfile.mcpToolName, 'vcs.github-mcp');
