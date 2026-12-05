@@ -10,6 +10,18 @@
       "types": "./connectors/openai-audio.d.mts",
       "default": "./connectors/openai-audio.mjs"
     },
+    "./connectors/x402-wire": {
+      "types": "./connectors/x402-wire.d.mts",
+      "default": "./connectors/x402-wire.mjs"
+    },
+    "./connectors/x402-qualification": {
+      "types": "./connectors/x402-qualification.d.mts",
+      "default": "./connectors/x402-qualification.mjs"
+    },
+    "./connectors/x402-facilitator": {
+      "types": "./connectors/x402-facilitator.d.mts",
+      "default": "./connectors/x402-facilitator.mjs"
+    },
     "./connectors/hitpay": "./connectors/hitpay.mjs",
     "./connectors/github-mcp": "./connectors/github-mcp.mjs",
     "./connectors/google-maps-mcp": "./connectors/google-maps-mcp.mjs",
@@ -50,6 +62,16 @@
       "types": "./transfer/record-export.d.mts",
       "default": "./transfer/record-export.mjs"
     },
+    "./connectors/*": {
+      "types": "./connectors/*.d.mts",
+      "default": "./connectors/*.mjs"
+    },
+    "./connectors/*.json": "./connectors/*.json",
+    "./connectors/profiles/*.json": "./connectors/profiles/*.json",
+    "./transfer/*": {
+      "types": "./transfer/*.d.mts",
+      "default": "./transfer/*.mjs"
+    },
     "./references": "./references.mjs",
     "./references/index.json": "./references/index.json",
     "./references/pin.json": "./references/pin.json"
@@ -61,22 +83,20 @@
     "presets.mjs",
     "catalog",
     "connectors",
-    "qualification/hyperframes/index.html",
     "provider-profiles.mjs",
-    "qualification/hyperframes/open-studio/index.html",
+    "qualification",
     "transfer",
     "references.mjs",
     "references/index.json",
     "references/pin.json",
     "references/README.md",
-    "docs/github-mcp.md",
-    "docs/google-maps-mcp.md",
+    "docs",
     "tools/github-mcp-run.mjs"
   ],
   "scripts": {
     "dev": "node tools/dev.mjs",
     "github-mcp": "node tools/github-mcp-run.mjs",
-    "test": "node --test test/openai-audio.test.mjs test/hitpay.test.mjs test/github-mcp.test.mjs test/github-mcp-run.test.mjs test/google-maps-mcp.test.mjs test/stripe-payment-link.test.mjs test/resolver.test.mjs test/presets.test.mjs test/provider-connectors.test.mjs test/stock-screen.test.mjs test/market-rest.test.mjs test/reference-data.test.mjs test/search-discovery.test.mjs test/indicators.test.mjs test/rt-data.test.mjs test/market-snapshot.test.mjs test/ark.test.mjs test/ipo.test.mjs test/trade-event.test.mjs test/securities-history.test.mjs test/quote-socket.test.mjs test/transfer.test.mjs test/references.test.mjs test/dev.test.mjs",
+    "test": "node --test 'test/*.test.mjs'",
     "setup": "agentic-os setup",
     "doctor": "agentic-os doctor",
     "lane": "agentic-os start",
