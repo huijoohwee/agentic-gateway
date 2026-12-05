@@ -7,6 +7,7 @@ import {
   googleMapsMcpTools, parseGoogleMapsPlaceResource, projectGoogleMapsAttribution, projectGoogleMapsMcpResponse,
   validateGoogleMapsLatLng,
 } from 'agentic-gateway/connectors/google-maps-mcp';
+import { createHostedMcpGateway } from 'agentic-gateway/provider-profiles';
 
 const SAMPLE_E5 = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
 const FIXED_NOW = Date.parse('2026-12-05T10:00:00Z');
@@ -246,4 +247,135 @@ test('response projections preserve Google Maps attribution, place IDs, pointLng
   assert.throws(() => projectGoogleMapsMcpResponse('search_places', {
     summary: 'x', places: [], contentToken: 'x'.repeat(2049),
   }), { code: 'INVALID_CONTENT_TOKEN' });
+});
+
+function encodeTestPolyline5(points) {
+  const chunk = delta => {
+    let v = delta < 0 ? ~(delta << 1) : (delta << 1), out = '';
+    while (v >= 0x20) { out += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>>= 5; }
+    return out + String.fromCharCode(v + 63);
+  };
+  let lat = 0, lng = 0, out = '';
+  for (const [lon, la] of points) {
+    const lat5 = Math.round(la * 1e5), lng5 = Math.round(lon * 1e5);
+    out += chunk(lat5 - lat) + chunk(lng5 - lng);
+    lat = lat5; lng = lng5;
+  }
+  return out;
+}
+
+test('cross-repo input and SKU parity: Base64 + Place IDs, antimeridian/7-chunk E5 polylines, regional maps.google.<tld> URLs, *_UNSPECIFIED enums and UTC+14 AIR_QUALITY horizon', async () => {
+  // 1. Base64 '+' in street-address Place IDs across input & response validation
+  const plusPlaceId = 'Ei1XZXN0IDQydGggU3QrN3RoIEF2ZSwgTmV3IFlvcmssIE5ZIDEwMDM2LCBVU0EiLiosChQKEgmB+123_abc==';
+  assert.deepEqual(parseGoogleMapsPlaceResource('places/' + plusPlaceId), {
+    id: plusPlaceId, place: 'places/' + plusPlaceId, resourceName: 'places/' + plusPlaceId,
+  });
+  assert.equal(classifyGoogleMapsMcpSku('compute_routes', {
+    origin: { place_id: plusPlaceId }, destination: { address: 'Times Square' },
+  }).skuTier, 'essentials');
+  assert.equal(projectGoogleMapsMcpResponse('lookup_weather', {
+    returnedLocation: { latLng: { latitude: 40.755, longitude: -73.987 }, placeId: plusPlaceId },
+  }).returnedLocation.placeId, plusPlaceId);
+  assert.equal(projectGoogleMapsMcpResponse('resolve_maps_urls', {
+    entities: [{ place: 'places/' + plusPlaceId }],
+  }, { urls: ['https://maps.google.co.jp/maps?q=NYC'] }).entities[0].id, plusPlaceId);
+
+  // 2. Unsigned shift & 7th-chunk guard in validatePolyline5
+  const antimeridianE5 = encodeTestPolyline5([[-180, -90], [180, 90], [-180, -90]]);
+  assert.equal(admitGoogleMapsMcpTool('search_along_route', {
+    text_query: 'fuel', encoded_polyline: antimeridianE5,
+  }, { allowProSku: true }).arguments.encoded_polyline, antimeridianE5);
+  const overflow7thChunk = '?' + '_'.repeat(6) + 'c??';
+  assert.throws(() => classifyGoogleMapsMcpSku('search_along_route', {
+    text_query: 'fuel', encoded_polyline: overflow7thChunk,
+  }), { code: 'MCP_INVALID_POLYLINE' });
+  const eightChunks = '?' + '_'.repeat(7) + '???';
+  assert.throws(() => classifyGoogleMapsMcpSku('search_along_route', {
+    text_query: 'fuel', encoded_polyline: eightChunks,
+  }), { code: 'MCP_INVALID_POLYLINE' });
+
+  // 3. Regional maps.google.<cctld> URLs
+  const regionalUrls = [
+    'https://maps.google.co.jp/maps?q=Tokyo+Tower',
+    'https://maps.google.com.sg/maps/place/Merlion',
+    'https://maps.google.de/maps/place/Brandenburg+Gate',
+    'https://maps.google.co.jp/?cid=123456',
+    'https://www.google.co.jp/maps?q=Shibuya',
+  ];
+  assert.deepEqual(classifyGoogleMapsMcpSku('resolve_maps_urls', { urls: regionalUrls }).arguments.urls, regionalUrls);
+  assert.equal(projectGoogleMapsMcpResponse('resolve_names', {
+    results: [{ entity: { place: 'places/ChIJ1' }, confidence: 'HIGH' }],
+    saveToMapsUrl: 'https://maps.google.co.jp/maps?cid=999',
+  }, { queries: [{ text: 'Tokyo' }] }).saveToMapsUrl, 'https://maps.google.co.jp/maps?cid=999');
+  for (const invalidRegional of ['https://maps.google.co.jp/', 'https://www.google.co.jp/maps', 'https://goo.gl/maps/']) {
+    assert.throws(() => classifyGoogleMapsMcpSku('resolve_maps_urls', { urls: [invalidRegional] }), { code: 'MCP_INVALID_MAPS_URL' });
+  }
+
+  // 4. Proto3 *_UNSPECIFIED enum parity
+  const alongUnspecified = admitGoogleMapsMcpTool('search_along_route', {
+    text_query: 'ev',
+    encoded_polyline: SAMPLE_E5,
+    travel_mode: 'ROUTE_TRAVEL_MODE_UNSPECIFIED',
+    routing_preference: 'ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL',
+  }, { allowProSku: true });
+  assert.equal(alongUnspecified.arguments.travel_mode, 'ROUTE_TRAVEL_MODE_UNSPECIFIED');
+  assert.equal(alongUnspecified.arguments.routing_preference, 'ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL');
+
+  const walkUnspecifiedPref = classifyGoogleMapsMcpSku('compute_routes', {
+    origin: { address: 'A' }, destination: { address: 'B' },
+    travel_mode: 'WALK', routing_preference: 'ROUTING_PREFERENCE_UNSPECIFIED',
+  });
+  assert.equal(walkUnspecifiedPref.skuTier, 'essentials');
+  assert.equal(walkUnspecifiedPref.arguments.routing_preference, 'ROUTING_PREFERENCE_UNSPECIFIED');
+
+  assert.equal(classifyGoogleMapsMcpSku('lookup_weather', {
+    location: { address: 'SG' }, capabilities: ['WEATHER'],
+    units_system: 'UNITS_SYSTEM_UNSPECIFIED', weather_options: { units_system: 'METRIC' },
+  }, { now: FIXED_NOW }).skuTier, 'essentials');
+  assert.equal(classifyGoogleMapsMcpSku('lookup_weather', {
+    location: { address: 'SG' }, capabilities: ['WEATHER'],
+    units_system: 'IMPERIAL', weather_options: { units_system: 'UNITS_SYSTEM_UNSPECIFIED' },
+  }, { now: FIXED_NOW }).skuTier, 'essentials');
+  assert.throws(() => classifyGoogleMapsMcpSku('lookup_weather', {
+    location: { address: 'SG' }, capabilities: ['WEATHER'],
+    units_system: 'METRIC', weather_options: { units_system: 'IMPERIAL' },
+  }, { now: FIXED_NOW }), { code: 'MCP_INVALID_UNITS_SYSTEM' });
+
+  // 5. Fail-closed UTC+14 horizon on lookup_weather AIR_QUALITY (including live hosted gateway gate)
+  const localPastAq = classifyGoogleMapsMcpSku('lookup_weather', {
+    location: { address: 'Singapore' }, capabilities: ['AIR_QUALITY'],
+    date: { year: 2026, month: 12, day: 5 }, hour: 12,
+  }, { now: FIXED_NOW });
+  assert.equal(localPastAq.skuTier, 'pro');
+  assert.deepEqual(localPastAq.proReasons, ['historical_air_quality']);
+  assert.throws(() => admitGoogleMapsMcpTool('lookup_weather', {
+    location: { address: 'Singapore' }, capabilities: ['AIR_QUALITY'],
+    date: { year: 2026, month: 12, day: 5 }, hour: 12,
+  }, { now: FIXED_NOW }), { code: 'MCP_PRO_SKU_UNAPPROVED' });
+
+  const now15z = Date.parse('2026-12-05T15:00:00Z');
+  assert.equal(classifyGoogleMapsMcpSku('lookup_weather', {
+    location: { address: 'Kiritimati' }, capabilities: ['AIR_QUALITY'],
+    date: { year: 2026, month: 12, day: 6 }, hour: 4,
+  }, { now: now15z }).skuTier, 'pro');
+  assert.equal(classifyGoogleMapsMcpSku('lookup_weather', {
+    location: { address: 'Kiritimati' }, capabilities: ['AIR_QUALITY'],
+    date: { year: 2026, month: 12, day: 6 }, hour: 5,
+  }, { now: now15z }).skuTier, 'essentials');
+
+  let reserved = 0;
+  const gateway = await createHostedMcpGateway([{
+    provider: 'google-maps',
+    reserve: async () => { reserved++; throw new Error('must not reserve'); },
+  }], { fetchImpl: async () => { throw new Error('must not fetch'); } });
+  const localPastInUtc14 = new Date(Date.now() + 2 * 3_600_000);
+  await assert.rejects(gateway.callTool({
+    provider: 'google-maps', tool: 'lookup_weather',
+    arguments: {
+      location: { address: 'Kiritimati' }, capabilities: ['AIR_QUALITY'],
+      date: { year: localPastInUtc14.getUTCFullYear(), month: localPastInUtc14.getUTCMonth() + 1, day: localPastInUtc14.getUTCDate() },
+      hour: localPastInUtc14.getUTCHours(),
+    },
+  }), { code: 'MCP_PRO_SKU_UNAPPROVED' });
+  assert.equal(reserved, 0);
 });
