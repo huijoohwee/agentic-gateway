@@ -88,10 +88,12 @@ export function createResolver(entries) {
         return entry;
       });
     },
-    async invoke(request, nativeRequest, grant) {
+    async invoke(request, nativeRequest, grant, options = {}) {
       const decision = resolve(request);
       if (!decision.ok) return decision;
-      const native = await decision.binding.invoke(nativeRequest, grant);
+      options?.signal?.throwIfAborted?.();
+      const native = await decision.binding.invoke(nativeRequest, grant, options);
+      options?.signal?.throwIfAborted?.();
       return { ok: true, capability: decision.m.id, revision: decision.m.revision, losses: decision.m.losses, native };
     },
   };

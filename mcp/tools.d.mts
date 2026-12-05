@@ -1,0 +1,40 @@
+import type { JsonSchema, ToolAnnotations, ToolCallEnvelope } from './schemas.mjs';
+import type { GatewayResourceStore } from './resources.mjs';
+import type { GatewayPromptStore } from './prompts.mjs';
+
+export interface McpToolDescriptor {
+  readonly name: string;
+  readonly title?: string;
+  readonly description: string;
+  readonly inputSchema: JsonSchema;
+  readonly outputSchema: JsonSchema;
+  readonly annotations: ToolAnnotations;
+}
+
+export interface GatewayToolRegistryOptions {
+  enableTier2?: boolean;
+  allowDevPresets?: boolean;
+  env?: Record<string, string | undefined>;
+  resourceStore?: GatewayResourceStore | null;
+  promptStore?: GatewayPromptStore | null;
+  hostedMcpBindings?: Array<Record<string, unknown>>;
+  hostedMcpGateway?: { callTool(request: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown> };
+  fetchImpl?: typeof fetch;
+  audioAdapter?: {
+    transcribeAudio?(input: { baseUrl: string; model: string; file: Blob; signal?: AbortSignal }): Promise<string>;
+    synthesizeSpeech?(input: { baseUrl: string; model: string; input: string; voice: string; signal?: AbortSignal }): Promise<Blob>;
+  };
+}
+
+export interface GatewayToolRegistry {
+  readonly enableTier2: boolean;
+  listTools(): readonly McpToolDescriptor[];
+  hasTool(name: string): boolean;
+  executeRaw(name: string, rawArgs?: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
+  callTool(
+    params: { name: string; arguments?: Record<string, unknown>; _meta?: Record<string, unknown> },
+    options?: { signal?: AbortSignal; modern?: boolean; serverMeta?: Record<string, unknown> },
+  ): Promise<ToolCallEnvelope>;
+}
+
+export function createGatewayToolRegistry(options?: GatewayToolRegistryOptions): GatewayToolRegistry;

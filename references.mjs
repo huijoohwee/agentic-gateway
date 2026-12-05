@@ -39,15 +39,21 @@ export async function openReferenceIndex(indexText, pin) {
   }
   return Object.freeze({
     list() { return structuredClone(index.entries); },
-    async select(key, readBody) {
+    async select(key, readBody, options = {}) {
       const entry = byKey.get(key);
       if (!entry) refuse('unknown_reference');
+      options?.signal?.throwIfAborted?.();
       let body;
-      try { body = await readBody(structuredClone(entry)); } catch (cause) { refuse('owner_unavailable', cause); }
+      try { body = await readBody(structuredClone(entry), options); } catch (cause) {
+        options?.signal?.throwIfAborted?.();
+        refuse('owner_unavailable', cause);
+      }
+      options?.signal?.throwIfAborted?.();
       const bytes = typeof body === 'string' ? new TextEncoder().encode(body) : body;
       if (!(bytes instanceof Uint8Array)) refuse('invalid_owner_bytes');
       const snapshot = new Uint8Array(bytes);
       const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', snapshot));
+      options?.signal?.throwIfAborted?.();
       if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') !== entry.digest) refuse('body_digest_mismatch');
       return {metadata: structuredClone(entry), bytes: snapshot};
     },

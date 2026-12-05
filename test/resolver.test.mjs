@@ -494,3 +494,44 @@ test('google-maps enforces $0 hard-cap grants, SSE streamable HTTP, byte cap, re
     provider: 'google-maps', tool: 'resolve_names', arguments: {queries: [{text: 'Merlion'}]},
   }));
 });
+
+test('resolver.invoke and presets.select honor AbortSignal before and during async dispatch', async () => {
+  const { openPresetCatalog, sha256Text } = await import('../presets.mjs');
+  const [m] = manifests;
+  let calls = 0;
+  const controller = new AbortController();
+  const resolver = createResolver([{ manifest: m, bindings: { browser: {
+    revision: m.revision, schemaDigest: m.schemaDigest, offline: true, costUsd: 0,
+    async invoke(_input, _grant, options) {
+      calls++;
+      assert.equal(options.signal, controller.signal);
+      controller.abort();
+      return { status: 'completed' };
+    },
+  } } }]);
+  const plan = { ...m, route: 'browser', required: ['seek'], acceptedLosses: ['editability'] };
+  await assert.rejects(resolver.invoke(plan, 'fixture', 'grant', { signal: controller.signal }), { name: 'AbortError' });
+  await assert.rejects(resolver.invoke(plan, 'fixture', 'grant', { signal: controller.signal }), { name: 'AbortError' });
+  assert.equal(calls, 1);
+
+  const body = 'preset prompt text';
+  const bodyDigest = await sha256Text(body);
+  const indexText = JSON.stringify({ schema: 'gateway/preset-index/v1',
+    source: { revision: 'a'.repeat(40), digest: 'b'.repeat(64) },
+    presets: [{ id: 'demo', slash_command: '/demo', bodyDigest }] });
+  const presets = await openPresetCatalog(indexText, {
+    revision: 'a'.repeat(40), indexDigest: await sha256Text(indexText), sourceDigest: 'b'.repeat(64) });
+  let reads = 0;
+  await assert.rejects(presets.select('demo', () => { reads++; return body; }, { signal: controller.signal }), { name: 'AbortError' });
+  assert.equal(reads, 0);
+  const mid = new AbortController();
+  await assert.rejects(presets.select('demo', async (_digest, opts) => {
+    reads++; assert.equal(opts.signal, mid.signal); mid.abort(); return body;
+  }, { signal: mid.signal }), { name: 'AbortError' });
+  assert.equal(reads, 1);
+});
+
+import './mcp-server.test.mjs';
+import './mcp-stdio.test.mjs';
+import './mcp-security.test.mjs';
+import './mcp-pack.test.mjs';
