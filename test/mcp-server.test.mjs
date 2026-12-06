@@ -139,7 +139,7 @@ test('server: legacy 2025-11-25 initialize handshake and modern-interleave rejec
   assert.equal(await server.handleRequest({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
 
   const listed = await server.handleRequest({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} });
-  assert.equal(listed.result.tools.length, 16);
+  assert.equal(listed.result.tools.length, 24);
   assert.equal(listed.result.resultType, undefined);
 
   const interleaved = await server.handleRequest(modernReq(5, 'tools/list'));
@@ -157,7 +157,7 @@ test('server: legacy 2025-11-25 initialize handshake and modern-interleave rejec
 test('resources: static catalog digests, authority: false, and --owners SHA-256 text/blob verification', async () => {
   const server = createGatewayMcpServer();
   const resList = await server.handleRequest(modernReq(1, 'resources/list'));
-  assert.equal(resList.result.resources.length, 10);
+  assert.equal(resList.result.resources.length, 12);
   const tmplList = await server.handleRequest(modernReq(2, 'resources/templates/list'));
   assert.equal(tmplList.result.resourceTemplates[0].uriTemplate, 'gateway://references/entry/{id}');
 
@@ -167,8 +167,9 @@ test('resources: static catalog digests, authority: false, and --owners SHA-256 
     assert.ok(read.result.contents[0].text.length > 10);
     if (uri === 'gateway://profiles') {
       const profiles = JSON.parse(read.result.contents[0].text);
-      assert.equal(profiles.length, 8);
+      assert.equal(profiles.length, 9);
       assert.equal(profiles.some(item => item.id === 'vcs/github-mcp'), true);
+      assert.equal(profiles.some(item => item.id === 'open-data/public-catalog'), true);
       assert.equal(profiles.some(item => item.id === 'web/app-manifest'), true);
       assert.equal(profiles.some(item => item.id === 'web/app-capabilities'), true);
     }
@@ -235,8 +236,9 @@ test('resources: static catalog digests, authority: false, and --owners SHA-256 
 
 test('prompts: dev-preset publish policy gate off by default and SHA-256 verified when enabled', async () => {
   const gatedServer = createGatewayMcpServer({ allowDevPresets: false });
-  const emptyList = await gatedServer.handleRequest(modernReq(1, 'prompts/list'));
-  assert.deepEqual(emptyList.result.prompts, []);
+  const defaultList = await gatedServer.handleRequest(modernReq(1, 'prompts/list'));
+  assert.equal(defaultList.result.prompts.length, 4);
+  assert.ok(defaultList.result.prompts.every(p => p.name.startsWith('open-data-')));
 
   const gatedGet = await gatedServer.handleRequest(modernReq(2, 'prompts/get', { name: 'canvas-sketch' }));
   assert.equal(gatedGet.error.code, RPC_CODES.INVALID_PARAMS);
@@ -245,7 +247,7 @@ test('prompts: dev-preset publish policy gate off by default and SHA-256 verifie
   const enabledServer = createGatewayMcpServer({ allowDevPresets: true });
   const fullList = await enabledServer.handleRequest(modernReq(3, 'prompts/list'));
   assert.ok(catalogIndexJson.presets.length >= 22);
-  assert.equal(fullList.result.prompts.length, catalogIndexJson.presets.length);
+  assert.equal(fullList.result.prompts.length, catalogIndexJson.presets.length + 4);
 
   const byId = await enabledServer.handleRequest(modernReq(4, 'prompts/get', { name: 'video-agent' }));
   const bySlash = await enabledServer.handleRequest(modernReq(5, 'prompts/get', { name: '/video-prompt-preset' }));
@@ -257,7 +259,7 @@ test('tools: Tier 1 read-only guarantees, secret-free schemas, sandbox/test lock
   const secretSalt = 'webhook_endpoint_salt_fixture_12345';
   const server = createGatewayMcpServer({ env: { HITPAY_WEBHOOK_SALT: secretSalt } });
   const tools = server.listTools();
-  assert.equal(tools.length, 16);
+  assert.equal(tools.length, 24);
 
   const forbiddenArgNames = ['apiKey', 'endpointSalt', 'apiKeySalt', 'bearerToken', 'secretKey', 'baseUrl', 'endpoint', 'port', 'filePath', 'webhook', 'redirect_url', 'acc_id'];
   for (const tool of tools) {
@@ -353,7 +355,7 @@ test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio 
     },
   });
 
-  assert.equal(server.listTools().length, 19);
+  assert.equal(server.listTools().length, 33);
 
   const blockedExec = await server.handleRequest(modernReq(1, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',
@@ -412,13 +414,13 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
 
   const handle = await registerGatewayWebMcp(fakeWindow, { env: { AGENTIC_GATEWAY_ENABLE_TIER2: '1' } });
   assert.equal(handle.supported, true);
-  assert.equal(handle.names.length, 16);
+  assert.equal(handle.names.length, 24);
   assert.equal(registered.has('gateway.hosted_mcp.call_readonly'), false);
 
   const disc = await registered.get('gateway.profiles.discover').execute({
     hostFacts: ['snapshot-replay', 'github-mcp-server-binary', 'gh-auth-session', 'zero-cost-cap'],
   });
-  assert.equal(disc.count, 8);
+  assert.equal(disc.count, 9);
   const ghProfile = disc.profiles.find(p => p.manifest.id === 'vcs/github-mcp');
   assert.ok(ghProfile);
   assert.equal(ghProfile.mcpToolName, 'vcs.github-mcp');
@@ -426,5 +428,5 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
 
   handle.dispose();
   assert.equal(capturedSignal.aborted, true);
-  assert.equal(unregistered.length, 16);
+  assert.equal(unregistered.length, 24);
 });

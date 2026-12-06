@@ -1,0 +1,13 @@
+{
+  "name": "agentic-gateway",
+  "displayName": "Agentic Gateway",
+  "version": "0.1.0",
+  "description": "Zero-dependency capability, reference, open-data, and connector MCP server with portable research skills.",
+  "repository": "https://github.com/huijoohwee/agentic-gateway",
+  "license": "MIT",
+  "skills": [
+    "skills/gateway-mcp",
+    "skills/open-data-research"
+  ],
+  "mcpServers": ".mcp.json"
+}

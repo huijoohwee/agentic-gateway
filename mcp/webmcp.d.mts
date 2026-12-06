@@ -1,21 +1,25 @@
 export interface WebMcpModelContext {
-  registerTool(tool: Record<string, unknown>, options?: { signal?: AbortSignal; exposedTo?: unknown }): unknown | Promise<unknown>;
+  registerTool(tool: Record<string, unknown>, options?: Record<string, unknown>): unknown | Promise<unknown>;
   unregisterTool?(name: string): void;
 }
 
-export interface GatewayWebMcpOptions {
+export interface WebMcpRegistrationOptions {
+  profile?: string;
   allowDevPresets?: boolean;
+  env?: Record<string, string | undefined>;
   signal?: AbortSignal;
   exposedTo?: unknown;
   rawEnvelope?: boolean;
-  env?: Record<string, string | undefined>;
 }
 
-export interface GatewayWebMcpRegistration {
+export interface WebMcpRegistrationHandle {
   readonly supported: boolean;
   readonly names: readonly string[];
   dispose(): void;
 }
 
 export function resolveWebMcpContext(target?: unknown): WebMcpModelContext | null;
-export function registerGatewayWebMcp(target?: unknown, options?: GatewayWebMcpOptions): Promise<GatewayWebMcpRegistration>;
+export function registerGatewayWebMcp(
+  target?: unknown,
+  options?: WebMcpRegistrationOptions,
+): Promise<WebMcpRegistrationHandle>;

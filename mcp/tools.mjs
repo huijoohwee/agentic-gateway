@@ -1,4 +1,4 @@
-// Tier 1 (offline read-only) and Tier 2 (opt-in env-bound $0) MCP tool registry.
+// Tier 1 (offline read-only) and Tier 2 (opt-in env-bound $0) MCP tool registry with profile subsetting.
 import { discoverProviderProfiles, createHostedMcpGateway } from '../provider-profiles.mjs';
 import { openPresetCatalog, sha256Text } from '../presets.mjs';
 import { openReferenceIndex } from '../references.mjs';
@@ -25,6 +25,13 @@ import refIndexJson from '../references/index.json' with { type: 'json' };
 import refPinJson from '../references/pin.json' with { type: 'json' };
 import moomooCatalogJson from '../connectors/moomoo-catalog.json' with { type: 'json' };
 import moomooFieldsJson from '../connectors/moomoo-fields.json' with { type: 'json' };
+import {
+  GATEWAY_TOOL_PROFILES,
+  recommendGatewayTools,
+  toolMatchesProfile,
+  validateGatewayProfile,
+} from './profiles.mjs';
+import { buildOpenDataTier1Specs, buildOpenDataTier2Specs } from './tools-open-data.mjs';
 import {
   MAX_WIRE_BYTES, STRUCTURED_OUTPUT_SCHEMA, TIER1_ANNOTATIONS, TIER2_READ_ANNOTATIONS,
   deepFreeze, formatToolError, formatToolResult, invalidParams, isPlainObject,
@@ -116,6 +123,31 @@ function buildTier1Specs(ctx) {
           .map(entry => ({ ...entry, mcpToolName: normalizeMcpToolName(entry.manifest.id) }));
         return { count: profiles.length, profiles };
       }),
+    spec('gateway.profiles.list', 'List Server MCP Tool Profiles',
+      'List focused Gateway MCP tool profiles (all, core, open-data, environment, economy, mobility, spatial, presets) and counts.',
+      obj({}), TIER1_ANNOTATIONS, async () => {
+        const allNames = ctx.getAllToolNames();
+        const profiles = GATEWAY_TOOL_PROFILES.map(p => ({
+          ...p,
+          active: p.id === ctx.profile,
+          toolCount: allNames.filter(name => toolMatchesProfile(name, p.id)).length,
+        }));
+        return {
+          authority: false,
+          activeProfile: ctx.profile,
+          enableOpenData: ctx.enableOpenData,
+          enableTier2: ctx.enableTier2,
+          count: profiles.length,
+          profiles,
+        };
+      }),
+    spec('gateway.tools.recommend', 'Recommend Gateway MCP Tools Deterministically',
+      'Deterministically rank Gateway MCP tools and domain profiles for a research or integration question (zero LLM, zero network).',
+      obj({ query: str(512), maxResults: int(1, 16) }, ['query']), TIER1_ANNOTATIONS, async args =>
+        recommendGatewayTools(args.query, {
+          availableTools: ctx.getProfileToolNames(),
+          maxResults: args.maxResults ?? 6,
+        })),
     spec('gateway.references.list', 'List Pinned Workspace References',
       'List SHA-256-pinned guidelines, schemas, route dictionaries, command catalogs, and skills.',
       obj({
@@ -343,14 +375,26 @@ function buildTier2Specs(ctx) {
 
 export function createGatewayToolRegistry(options = {}) {
   const env = options.env ?? globalThis.process?.env ?? {};
+  const profile = validateGatewayProfile(options.profile ?? env?.AGENTIC_GATEWAY_PROFILE ?? 'all');
   const enableTier2 = options.enableTier2 === true || env?.AGENTIC_GATEWAY_ENABLE_TIER2 === '1';
+  const enableOpenData = options.enableOpenData === true || env?.AGENTIC_GATEWAY_ENABLE_OPEN_DATA === '1' || enableTier2;
   const allowDevPresets = typeof options.allowDevPresets === 'boolean'
     ? options.allowDevPresets
     : env?.AGENTIC_GATEWAY_ALLOW_DEV_PRESETS === '1';
 
   let refPromise = null, presetPromise = null, hostedPromise = null;
+  let allNames = [], profileNames = [];
   const ctx = {
-    env, resourceStore: options.resourceStore ?? null, audioAdapter: options.audioAdapter ?? null,
+    env,
+    profile,
+    enableTier2,
+    enableOpenData,
+    fetchImpl: options.fetchImpl,
+    openDataHttpClient: options.openDataHttpClient ?? null,
+    resourceStore: options.resourceStore ?? null,
+    audioAdapter: options.audioAdapter ?? null,
+    getAllToolNames: () => allNames,
+    getProfileToolNames: () => profileNames,
     getReferences(signal) {
       signal?.throwIfAborted?.();
       refPromise ??= openReferenceIndex(JSON.stringify(refIndexJson), { indexDigest: refPinJson.indexDigest })
@@ -381,18 +425,31 @@ export function createGatewayToolRegistry(options = {}) {
     },
   };
 
+  const rawSpecs = [
+    ...buildTier1Specs(ctx),
+    ...buildOpenDataTier1Specs(),
+    ...(enableTier2 ? buildTier2Specs(ctx) : []),
+    ...(enableOpenData ? buildOpenDataTier2Specs(ctx) : []),
+  ];
+  allNames = Object.freeze(rawSpecs.map(item => normalizeMcpToolName(item.name)));
+
   const byName = new Map();
-  const frozenList = deepFreeze([...buildTier1Specs(ctx), ...(enableTier2 ? buildTier2Specs(ctx) : [])].map(item => {
-    const descriptor = deepFreeze({
-      name: normalizeMcpToolName(item.name), title: item.title, description: item.description,
-      inputSchema: item.inputSchema, outputSchema: STRUCTURED_OUTPUT_SCHEMA, annotations: item.annotations,
-    });
-    byName.set(descriptor.name, { descriptor, handler: item.handler });
-    return descriptor;
-  }));
+  const frozenList = deepFreeze(rawSpecs
+    .filter(item => toolMatchesProfile(normalizeMcpToolName(item.name), profile))
+    .map(item => {
+      const descriptor = deepFreeze({
+        name: normalizeMcpToolName(item.name), title: item.title, description: item.description,
+        inputSchema: item.inputSchema, outputSchema: STRUCTURED_OUTPUT_SCHEMA, annotations: item.annotations,
+      });
+      byName.set(descriptor.name, { descriptor, handler: item.handler });
+      return descriptor;
+    }));
+  profileNames = Object.freeze(frozenList.map(item => item.name));
 
   return Object.freeze({
+    profile,
     enableTier2,
+    enableOpenData,
     listTools: () => frozenList,
     hasTool: name => byName.has(name),
     async executeRaw(name, rawArgs = {}, { signal } = {}) {

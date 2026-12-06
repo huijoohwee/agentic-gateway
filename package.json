@@ -1,11 +1,13 @@
 {
   "name": "agentic-gateway",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Local capability discovery and invocation with native adapters",
   "exports": {
-    ".": "./resolver.mjs",
+    ".": {
+      "types": "./resolver.d.mts",
+      "default": "./resolver.mjs"
+    },
     "./connectors/openai-audio": {
       "types": "./connectors/openai-audio.d.mts",
       "default": "./connectors/openai-audio.mjs"
@@ -48,32 +50,92 @@
     },
     "./connectors/profiles/a2a-x402.json": "./connectors/profiles/a2a-x402.json",
     "./connectors/profiles/github-mcp.json": "./connectors/profiles/github-mcp.json",
-    "./connectors/hitpay": "./connectors/hitpay.mjs",
-    "./connectors/github-mcp": "./connectors/github-mcp.mjs",
-    "./connectors/google-maps-mcp": "./connectors/google-maps-mcp.mjs",
-    "./connectors/stripe-payment-link": "./connectors/stripe-payment-link.mjs",
-    "./presets": "./presets.mjs",
+    "./connectors/hitpay": {
+      "types": "./connectors/hitpay.d.mts",
+      "default": "./connectors/hitpay.mjs"
+    },
+    "./connectors/github-mcp": {
+      "types": "./connectors/github-mcp.d.mts",
+      "default": "./connectors/github-mcp.mjs"
+    },
+    "./connectors/google-maps-mcp": {
+      "types": "./connectors/google-maps-mcp.d.mts",
+      "default": "./connectors/google-maps-mcp.mjs"
+    },
+    "./connectors/stripe-payment-link": {
+      "types": "./connectors/stripe-payment-link.d.mts",
+      "default": "./connectors/stripe-payment-link.mjs"
+    },
+    "./presets": {
+      "types": "./presets.d.mts",
+      "default": "./presets.mjs"
+    },
     "./catalog/index.json": "./catalog/index.json",
     "./catalog/pin.json": "./catalog/pin.json",
     "./catalog/bodies/*.txt": "./catalog/bodies/*.txt",
-    "./connectors/moomoo-quote-socket": "./connectors/moomoo-quote-socket.mjs",
-    "./connectors/moomoo-trade-event": "./connectors/moomoo-trade-event.mjs",
-    "./connectors/moomoo-securities-history": "./connectors/moomoo-securities-history.mjs",
-    "./connectors/moomoo-watchlist": "./connectors/moomoo-watchlist.mjs",
-    "./connectors/moomoo-market-rest": "./connectors/moomoo-market-rest.mjs",
-    "./connectors/moomoo-reference-data": "./connectors/moomoo-reference-data.mjs",
-    "./connectors/moomoo-search-discovery": "./connectors/moomoo-search-discovery.mjs",
-    "./connectors/moomoo-indicators": "./connectors/moomoo-indicators.mjs",
-    "./connectors/moomoo-rt-data": "./connectors/moomoo-rt-data.mjs",
-    "./connectors/moomoo-market-snapshot": "./connectors/moomoo-market-snapshot.mjs",
-    "./connectors/moomoo-stock-screen": "./connectors/moomoo-stock-screen.mjs",
-    "./connectors/moomoo": "./connectors/moomoo.mjs",
-    "./connectors/hyperframes": "./connectors/hyperframes.mjs",
+    "./connectors/moomoo-quote-socket": {
+      "types": "./connectors/moomoo-quote-socket.d.mts",
+      "default": "./connectors/moomoo-quote-socket.mjs"
+    },
+    "./connectors/moomoo-trade-event": {
+      "types": "./connectors/moomoo-trade-event.d.mts",
+      "default": "./connectors/moomoo-trade-event.mjs"
+    },
+    "./connectors/moomoo-securities-history": {
+      "types": "./connectors/moomoo-securities-history.d.mts",
+      "default": "./connectors/moomoo-securities-history.mjs"
+    },
+    "./connectors/moomoo-watchlist": {
+      "types": "./connectors/moomoo-watchlist.d.mts",
+      "default": "./connectors/moomoo-watchlist.mjs"
+    },
+    "./connectors/moomoo-market-rest": {
+      "types": "./connectors/moomoo-market-rest.d.mts",
+      "default": "./connectors/moomoo-market-rest.mjs"
+    },
+    "./connectors/moomoo-reference-data": {
+      "types": "./connectors/moomoo-reference-data.d.mts",
+      "default": "./connectors/moomoo-reference-data.mjs"
+    },
+    "./connectors/moomoo-search-discovery": {
+      "types": "./connectors/moomoo-search-discovery.d.mts",
+      "default": "./connectors/moomoo-search-discovery.mjs"
+    },
+    "./connectors/moomoo-indicators": {
+      "types": "./connectors/moomoo-indicators.d.mts",
+      "default": "./connectors/moomoo-indicators.mjs"
+    },
+    "./connectors/moomoo-rt-data": {
+      "types": "./connectors/moomoo-rt-data.d.mts",
+      "default": "./connectors/moomoo-rt-data.mjs"
+    },
+    "./connectors/moomoo-market-snapshot": {
+      "types": "./connectors/moomoo-market-snapshot.d.mts",
+      "default": "./connectors/moomoo-market-snapshot.mjs"
+    },
+    "./connectors/moomoo-stock-screen": {
+      "types": "./connectors/moomoo-stock-screen.d.mts",
+      "default": "./connectors/moomoo-stock-screen.mjs"
+    },
+    "./connectors/moomoo": {
+      "types": "./connectors/moomoo.d.mts",
+      "default": "./connectors/moomoo.mjs"
+    },
+    "./connectors/hyperframes": {
+      "types": "./connectors/hyperframes.d.mts",
+      "default": "./connectors/hyperframes.mjs"
+    },
     "./connectors/moomoo-opend.py": "./connectors/moomoo-opend.py",
     "./examples/hyperframes/cards.html": "./qualification/hyperframes/index.html",
-    "./provider-profiles": "./provider-profiles.mjs",
+    "./provider-profiles": {
+      "types": "./provider-profiles.d.mts",
+      "default": "./provider-profiles.mjs"
+    },
     "./examples/hyperframes/open-studio.html": "./qualification/hyperframes/open-studio/index.html",
-    "./connectors/moomoo-coverage": "./connectors/moomoo-coverage.mjs",
+    "./connectors/moomoo-coverage": {
+      "types": "./connectors/moomoo-coverage.d.mts",
+      "default": "./connectors/moomoo-coverage.mjs"
+    },
     "./connectors/moomoo-catalog.json": "./connectors/moomoo-catalog.json",
     "./connectors/moomoo-fields.json": "./connectors/moomoo-fields.json",
     "./transfer/browser-files": {
@@ -88,31 +150,118 @@
       "types": "./transfer/record-export.d.mts",
       "default": "./transfer/record-export.mjs"
     },
-    "./references": "./references.mjs",
+    "./references": {
+      "types": "./references.d.mts",
+      "default": "./references.mjs"
+    },
     "./references/index.json": "./references/index.json",
-    "./references/pin.json": "./references/pin.json"
+    "./references/pin.json": "./references/pin.json",
+    "./mcp/server": {
+      "types": "./mcp/server.d.mts",
+      "default": "./mcp/server.mjs"
+    },
+    "./mcp/stdio": {
+      "types": "./mcp/stdio.d.mts",
+      "default": "./mcp/stdio.mjs"
+    },
+    "./mcp/http": {
+      "types": "./mcp/http.d.mts",
+      "default": "./mcp/http.mjs"
+    },
+    "./mcp/profiles": {
+      "types": "./mcp/profiles.d.mts",
+      "default": "./mcp/profiles.mjs"
+    },
+    "./mcp/webmcp": {
+      "types": "./mcp/webmcp.d.mts",
+      "default": "./mcp/webmcp.mjs"
+    },
+    "./mcp/schemas": {
+      "types": "./mcp/schemas.d.mts",
+      "default": "./mcp/schemas.mjs"
+    },
+    "./mcp/tools": {
+      "types": "./mcp/tools.d.mts",
+      "default": "./mcp/tools.mjs"
+    },
+    "./mcp/tools-open-data": {
+      "types": "./mcp/tools-open-data.d.mts",
+      "default": "./mcp/tools-open-data.mjs"
+    },
+    "./mcp/resources": {
+      "types": "./mcp/resources.d.mts",
+      "default": "./mcp/resources.mjs"
+    },
+    "./mcp/prompts": {
+      "types": "./mcp/prompts.d.mts",
+      "default": "./mcp/prompts.mjs"
+    },
+    "./mcp/package-manifest": {
+      "types": "./mcp/package-manifest.d.mts",
+      "default": "./mcp/package-manifest.mjs"
+    },
+    "./connectors/open-data-http": {
+      "types": "./connectors/open-data-http.d.mts",
+      "default": "./connectors/open-data-http.mjs"
+    },
+    "./connectors/open-data-analytics": {
+      "types": "./connectors/open-data-analytics.d.mts",
+      "default": "./connectors/open-data-analytics.mjs"
+    },
+    "./connectors/open-data-catalog": {
+      "types": "./connectors/open-data-catalog.d.mts",
+      "default": "./connectors/open-data-catalog.mjs"
+    },
+    "./connectors/open-data-sg-rail": {
+      "types": "./connectors/open-data-sg-rail.d.mts",
+      "default": "./connectors/open-data-sg-rail.mjs"
+    },
+    "./skills/gateway-mcp": "./skills/gateway-mcp/SKILL.md",
+    "./skills/open-data-research": "./skills/open-data-research/SKILL.md",
+    "./server.json": "./server.json"
   },
   "files": [
+    "bin/agentic-gateway-mcp.mjs",
+    "mcp",
+    "skills",
+    "plugins",
+    ".claude-plugin",
+    ".cursor-plugin",
+    ".mcp.json",
+    "server.json",
+    "docs/MCP.md",
+    "docs/open-data.md",
     "resolver.mjs",
-    "vendor/agentic-base",
-    "README.md",
+    "resolver.d.mts",
     "presets.mjs",
-    "catalog",
-    "connectors",
+    "presets.d.mts",
     "provider-profiles.mjs",
-    "qualification",
-    "transfer",
+    "provider-profiles.d.mts",
     "references.mjs",
+    "references.d.mts",
     "references/index.json",
     "references/pin.json",
+    "references/browse.json",
+    "references/owners.json",
     "references/README.md",
+    "catalog/index.json",
+    "catalog/pin.json",
+    "catalog/bodies",
+    "connectors",
+    "transfer",
+    "vendor/agentic-base",
+    "qualification/provider-handoff.md",
+    "qualification/hyperframes/index.html",
+    "qualification/hyperframes/open-studio/index.html",
+    "README.md",
+    "qualification",
     "docs",
     "tools/github-mcp-run.mjs"
   ],
   "scripts": {
     "dev": "node tools/dev.mjs",
     "github-mcp": "node tools/github-mcp-run.mjs",
-    "test": "node --test 'test/*.test.mjs'",
+    "test": "node --test 'test/*.test.mjs' test/mcp-server.test.mjs test/mcp-stdio.test.mjs test/mcp-http.test.mjs test/mcp-security.test.mjs test/mcp-pack.test.mjs test/open-data-primitives.test.mjs test/open-data-tools.test.mjs",
     "setup": "agentic-os setup",
     "doctor": "agentic-os doctor",
     "lane": "agentic-os start",
@@ -133,7 +282,7 @@
     "url": "https://github.com/huijoohwee/agentic-gateway.git"
   },
   "engines": {
-    "node": ">=22.22.0"
+    "node": ">=22.4.0"
   },
   "devDependencies": {
     "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/821e6cdb3174000846f3392bf8e6286be78bd0d2",
@@ -143,5 +292,23 @@
     "playwright": "1.62.1",
     "react": "18.3.1",
     "react-dom": "18.3.1"
+  },
+  "mcpName": "io.github.huijoohwee/agentic-gateway",
+  "bin": {
+    "agentic-gateway-mcp": "./bin/agentic-gateway-mcp.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "streamable-http",
+    "webmcp",
+    "open-data",
+    "agentic-gateway",
+    "capabilities"
+  ],
+  "homepage": "https://github.com/huijoohwee/agentic-gateway#readme",
+  "bugs": {
+    "url": "https://github.com/huijoohwee/agentic-gateway/issues"
   }
 }
