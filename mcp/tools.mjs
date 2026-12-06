@@ -124,7 +124,7 @@ function buildTier1Specs(ctx) {
         return { count: profiles.length, profiles };
       }),
     spec('gateway.profiles.list', 'List Server MCP Tool Profiles',
-      'List focused Gateway MCP tool profiles (all, core, open-data, environment, economy, mobility, spatial, presets) and counts.',
+      'List focused Gateway MCP tool profiles (all, core, open-data, environment, economy, commerce, mobility, spatial, presets) and counts.',
       obj({}), TIER1_ANNOTATIONS, async () => {
         const allNames = ctx.getAllToolNames();
         const profiles = GATEWAY_TOOL_PROFILES.map(p => ({
@@ -319,6 +319,43 @@ function buildTier1Specs(ctx) {
         credential: { type: 'string', enum: ['api-key', 'oauth-bearer'] } }, ['tool']), TIER1_ANNOTATIONS, async args => ({
         networkDispatched: false, request: buildGoogleMapsMcpRequest({
           tool: args.tool, arguments: args.arguments ?? {}, credential: args.credential ?? 'api-key', allowProSku: false }) })),
+    spec('gateway.commerce.protocol.inspect', 'Inspect a Commerce Protocol Contract',
+      'Inspect bounded UCP profile JSON or an explicitly configured ACP endpoint offline; no discovery request is sent.',
+      obj({ protocol: { type: 'string', enum: ['ucp', 'acp'] }, profileJson: str(128_000), merchantServiceUrl: str(2048), apiVersion: str(32) }, ['protocol']),
+      TIER1_ANNOTATIONS, async args => {
+        if (args.protocol === 'ucp') {
+          const adapter = await import('../connectors/ucp-commerce.mjs');
+          return adapter.inspectUcpProfile(args.profileJson);
+        }
+        const adapter = await import('../connectors/acp-commerce.mjs');
+        return adapter.inspectAcpEndpoint({ endpoint: args.merchantServiceUrl, apiVersion: args.apiVersion });
+      }),
+    spec('gateway.commerce.checkout.build_request', 'Build Offline Commerce Checkout Request',
+      'Build a version-pinned UCP or ACP create, read, or update descriptor without credentials or network dispatch.',
+      obj({
+        protocol: { type: 'string', enum: ['ucp', 'acp'] }, operation: { type: 'string', enum: ['create', 'get', 'update'] },
+        profileJson: str(128_000), merchantServiceUrl: str(2048), apiVersion: str(32), sessionId: str(256),
+        agentProfileUrl: str(2048), idempotencyKey: str(255), body: dynamicBag,
+      }, ['protocol', 'operation']), TIER1_ANNOTATIONS, async args => {
+        const input = { ...args, endpoint: args.merchantServiceUrl };
+        delete input.merchantServiceUrl;
+        if (args.protocol === 'ucp') {
+          const adapter = await import('../connectors/ucp-commerce.mjs');
+          return adapter.buildUcpCheckoutRequest({ ...input, profile: args.profileJson });
+        }
+        const adapter = await import('../connectors/acp-commerce.mjs');
+        return adapter.buildAcpCheckoutRequest(input);
+      }),
+    spec('gateway.commerce.checkout.project_handoff', 'Project a Commerce Checkout Handoff',
+      'Project only native status, a response digest, and an allowlisted HTTPS continue URL; the host must require a human click.',
+      obj({
+        protocol: { type: 'string', enum: ['ucp', 'acp'] }, responseJson: str(240_000),
+        allowedOrigins: { type: 'array', maxItems: 8, uniqueItems: true, items: str(512) },
+      }, ['protocol', 'responseJson']), TIER1_ANNOTATIONS, async args => {
+        const adapter = await import(`../connectors/${args.protocol}-commerce.mjs`);
+        const project = args.protocol === 'ucp' ? adapter.projectUcpCheckoutResponse : adapter.projectAcpCheckoutResponse;
+        return project({ response: args.responseJson, allowedOrigins: args.allowedOrigins ?? [] });
+      }),
   ];
 }
 
