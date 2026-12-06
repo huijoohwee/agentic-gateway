@@ -28,6 +28,11 @@ export const GATEWAY_TOOL_PROFILES = deepFreeze([
     description: 'SingStat macroeconomic/demographic tables, public corporate UEN shards, MAS rates, finance scenarios, and market/payment specs.',
   },
   {
+    id: 'commerce',
+    title: 'Commerce Protocol Interoperability',
+    description: 'Offline, version-pinned UCP and ACP checkout descriptors with bounded response projection and human handoff.',
+  },
+  {
     id: 'mobility',
     title: 'Transit, Rail & Land Transport',
     description: 'Offline MRT/LRT rail station index, LTA DataMall bus/traffic/carpark/taxi queries, COE datasets, OneMap routing, and Google Maps.',
@@ -98,6 +103,12 @@ const PROFILE_RULES = Object.freeze({
     'gateway.hitpay.verify_webhook',
     'gateway.stripe.build_test_payment_link',
   ]),
+  commerce: new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.commerce.protocol.inspect',
+    'gateway.commerce.checkout.build_request',
+    'gateway.commerce.checkout.project_handoff',
+  ]),
   mobility: new Set([
     ...ALWAYS_INCLUDED,
     'gateway.open_data.catalog',
@@ -149,6 +160,12 @@ export function toolMatchesProfile(toolName, profile = 'all') {
 }
 
 const INTENT_RULES = Object.freeze([
+  {
+    keywords: ['ucp', 'acp', 'commerce protocol', 'checkout protocol', 'protocol interoperability', 'universal commerce'],
+    profile: 'commerce',
+    tools: ['gateway.commerce.protocol.inspect', 'gateway.commerce.checkout.build_request', 'gateway.commerce.checkout.project_handoff'],
+    rationale: 'Inspect a pinned UCP profile or configured ACP endpoint, build an offline native request descriptor, and project a human-gated handoff.',
+  },
   {
     keywords: ['weather', 'forecast', 'rain', 'rainfall', 'temperature', 'humidity', 'wind', 'psi', 'pm25', 'pm2.5', 'haze', 'uv', 'air quality'],
     profile: 'environment',

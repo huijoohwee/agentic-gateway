@@ -30,7 +30,7 @@ test('Tier-1 offline open-data tools, MRT/LRT lookup, profiles, resources, and a
   }
 
   const profileList = await server.callTool('gateway.profiles.list', {});
-  assert.equal(profileList.count, 8);
+  assert.equal(profileList.count, 9);
   assert.equal(profileList.activeProfile, 'all');
 
   const rec = await server.callTool('gateway.tools.recommend', {

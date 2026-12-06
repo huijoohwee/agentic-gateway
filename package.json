@@ -66,6 +66,18 @@
       "types": "./connectors/stripe-payment-link.d.mts",
       "default": "./connectors/stripe-payment-link.mjs"
     },
+    "./connectors/commerce-interoperability": {
+      "types": "./connectors/commerce-interoperability.d.mts",
+      "default": "./connectors/commerce-interoperability.mjs"
+    },
+    "./connectors/ucp-commerce": {
+      "types": "./connectors/ucp-commerce.d.mts",
+      "default": "./connectors/ucp-commerce.mjs"
+    },
+    "./connectors/acp-commerce": {
+      "types": "./connectors/acp-commerce.d.mts",
+      "default": "./connectors/acp-commerce.mjs"
+    },
     "./presets": {
       "types": "./presets.d.mts",
       "default": "./presets.mjs"
@@ -304,6 +316,10 @@
     "streamable-http",
     "webmcp",
     "open-data",
+    "commerce",
+    "ucp",
+    "acp",
+    "interoperability",
     "agentic-gateway",
     "capabilities"
   ],

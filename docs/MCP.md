@@ -33,8 +33,8 @@ CLI flags supported by `bin/agentic-gateway-mcp.mjs`:
 
 - `--stdio` (default): run NDJSON JSON-RPC 2.0 on `process.stdin` / `process.stdout`
 - `--http`, `--host=<host>`, `--port=<port>`: run stateless Streamable HTTP MCP on `/mcp` and `/healthz`
-- `--profile=<id>`: subset tools (`all`, `core`, `open-data`, `environment`, `economy`, `mobility`, `spatial`,
-  `presets`)
+- `--profile=<id>`: subset tools (`all`, `core`, `open-data`, `environment`, `economy`, `commerce`, `mobility`,
+  `spatial`, `presets`)
 - `--enable-open-data`: enable `$0` read-only live public open-data tools (`data.gov.sg`, SingStat, LTA, OneMap)
 - `--enable-tier2`: enable `$0`-reserved read-only live Tier 2 tools (includes `--enable-open-data`)
 - `--owners=<dir>`: resolve verified reference document bodies from `<dir>/<owner>/<path>`
@@ -78,8 +78,9 @@ const webRegistration = await registerGatewayWebMcp(document.modelContext ?? nav
 ## Security tiers & ADLC `$0.00` hard-cap policy
 
 Every surface enforces ADLC `$0.00` cost rules, FOSS boundaries, and strict secret isolation (`additionalProperties:
-false` on all schemas; zero API keys, tokens, salts, brokerage `acc_id`s, caller `baseUrl`s, or TCP `port`s in tool
-arguments):
+false` on all schemas; zero API keys, tokens, salts, brokerage `acc_id`s, or TCP `port`s in tool arguments). Commerce
+tools accept only bounded protocol-native profile/endpoint input for offline descriptor construction; they never fetch
+or dispatch to those targets, and consumers must bind them to a merchant before use:
 
 - **Tier 0 (Default-On Read-Only Resources)**: `gateway://profiles`, `gateway://presets/{index,pin}`,
   `gateway://references/{index,pin,browse}`, template `gateway://references/entry/{id}`,
@@ -89,7 +90,8 @@ arguments):
   openWorldHint: false`)**: capability/profile discovery (`gateway.profiles.discover`, `gateway.profiles.list`,
   `gateway.tools.recommend`), references/presets/CSV-JSON-Markdown serialization, offline open-data catalog/request
   builders/wire projectors, bundled Singapore MRT/LRT rail lookup, local series stats/alignment/correlation, local
-  amortisation/stress-test/headroom math, offline Moomoo builders/projectors, sandbox/test HitPay & Stripe builders,
+  amortisation/stress-test/headroom math, offline Moomoo request builders and response projectors, UCP/ACP
+  checkout descriptors and handoff projections, sandbox/test HitPay & Stripe builders,
   server-env `gateway.hitpay.verify_webhook`, and token-free GitHub / Google Maps MCP descriptors.
 - **Tier 2 (Explicit Opt-In via `--enable-open-data` / `--enable-tier2` — `readOnlyHint: true, destructiveHint: false,
   idempotentHint: true, openWorldHint: true`)**: `$0` public open-data readers (`portal_query`, `corporate_lookup` with

@@ -14,7 +14,7 @@ Options:
   --http                 Run stateless Streamable HTTP MCP server on /mcp + /healthz
   --host=<host>          Bind host for --http mode (default: 127.0.0.1)
   --port=<port>          Bind port for --http mode (default: 3000, or 0 for ephemeral)
-  --profile=<id>         Filter tools: all|core|open-data|environment|economy|mobility|spatial|presets
+  --profile=<id>         Filter tools: all|core|open-data|environment|economy|commerce|mobility|spatial|presets
   --enable-open-data     Enable $0 read-only live open-data tools (data.gov.sg, SingStat, LTA, OneMap)
   --enable-tier2         Enable env-bound $0 Tier 2 read-only tools (includes --enable-open-data)
   --allow-dev-presets    Enable dev-only prompt presets (catalog/PROMPT-PRESETS.md policy gate)

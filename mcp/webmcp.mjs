@@ -49,6 +49,8 @@ export async function registerGatewayWebMcp(target = globalThis, options = {}) {
 
   for (const tool of registry.listTools()) {
     if (controller.signal.aborted) break;
+    // Preserve the established browser surface; commerce is available by explicit profile selection.
+    if (options.profile === undefined && tool.name.startsWith('gateway.commerce.')) continue;
     if (tool.annotations.readOnlyHint !== true || tool.annotations.openWorldHint !== false) continue;
 
     const handle = await modelContext.registerTool(
