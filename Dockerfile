@@ -9,13 +9,15 @@ WORKDIR /app
 COPY --from=deps /app/node_modules/@agentic-base ./node_modules/@agentic-base
 COPY --from=deps /app/node_modules/agentic-design-system ./node_modules/agentic-design-system
 COPY --from=deps /app/node_modules/agentic-os ./node_modules/agentic-os
-COPY package.json server.mjs resolver.mjs presets.mjs references.mjs provider-profiles.mjs ./
+COPY package.json server.json server.mjs resolver.mjs presets.mjs references.mjs provider-profiles.mjs ./
 COPY catalog ./catalog
 COPY connectors ./connectors
+COPY mcp ./mcp
 COPY references ./references
+COPY skills ./skills
 COPY transfer ./transfer
 COPY vendor ./vendor
-COPY tools/gateway-http.mjs tools/reference-catalog.mjs tools/reference-view.css tools/reference-view.mjs ./tools/
+COPY tools/gateway-http.mjs tools/gateway-reference-page.mjs tools/reference-catalog.mjs tools/reference-view.css tools/reference-view.mjs ./tools/
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \

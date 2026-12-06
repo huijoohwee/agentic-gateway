@@ -1,4 +1,4 @@
-// Shared read-only HTTP router, verified surface loader, HTML renderer, and CSP helpers.
+// Shared read-only HTTP router, stateless /mcp endpoint, verified surface loader, and CSP helpers.
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -9,14 +9,22 @@ import { SELECTION_TARGET_ATTRIBUTE } from 'agentic-design-system/annotation-tar
 import { contentSecurityPolicyHeaderName, validateContentSecurityPolicy } from 'agentic-os/content-security-policy';
 import { previewRevisionHeaders } from 'agentic-os/dev-release';
 import { serializeWebAppManifest } from '../connectors/web-app-manifest.mjs';
+import { createGatewayMcpHttpHandler, MCP_HTTP_PATH } from '../mcp/http.mjs';
+import { createGatewayMcpServer } from '../mcp/server.mjs';
 import { openPresetCatalog } from '../presets.mjs';
 import { discoverProviderProfiles } from '../provider-profiles.mjs';
 import { openReferenceIndex } from '../references.mjs';
+import {
+  MAX_PROFILE_FACTS,
+  MAX_URL_LENGTH,
+  parseGatewayRequestUrl,
+  parseProfilesQuery,
+  renderReferenceBrowserHtml,
+} from './gateway-reference-page.mjs';
 import { readBrowseProjection } from './reference-catalog.mjs';
 
+export { MAX_PROFILE_FACTS, MAX_URL_LENGTH, parseGatewayRequestUrl, renderReferenceBrowserHtml };
 export const MAX_ASSET_BYTES = 500_000;
-export const MAX_URL_LENGTH = 2048;
-export const MAX_PROFILE_FACTS = 32;
 
 const CSP_ENFORCE_HEADER = contentSecurityPolicyHeaderName('enforce');
 const CSP_REPORT_ONLY_HEADER = contentSecurityPolicyHeaderName('report-only');
@@ -41,8 +49,6 @@ export const BASE_SECURITY_HEADERS = Object.freeze({
 const PRESET_ID_PATTERN = /^[a-z0-9-]+$/;
 const PRESET_BODY_ROUTE = /^\/presets\/bodies\/([a-f0-9]{64})\.txt$/;
 const PRESET_ITEM_ROUTE = /^\/presets\/([a-z0-9-]+)$/;
-const FACT_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const ROUTE_PATTERN = /^[a-z0-9-]+$/;
 
 export function parseListenPort(value) {
   if (typeof value === 'number') {
@@ -80,165 +86,6 @@ async function readBoundedBytes(fileUrl, label) {
   return content;
 }
 
-export function renderReferenceBrowserHtml(entries, {
-  designCatalogUrl,
-  selectionTargetAttribute = SELECTION_TARGET_ATTRIBUTE,
-} = {}) {
-  if (designCatalogUrl !== undefined && designCatalogUrl !== null) {
-    if (typeof designCatalogUrl !== 'string' || !designCatalogUrl || /["<>\\\s\x00-\x1f\x7f]/.test(designCatalogUrl)) {
-      throw new TypeError('Invalid designCatalogUrl');
-    }
-  }
-  // The package validator restricts IDs, owners, revisions and paths to URL-safe characters.
-  const rows = entries.map(({ id, owner, revision, path }) =>
-    '<li><a href="https://github.com/huijoohwee/' + owner + '/blob/' + revision + '/' + path + '">' + id + '</a> · ' + owner + '</li>');
-  const designLink = designCatalogUrl
-    ? '\n<a href="' + designCatalogUrl + '">Design token catalog</a>'
-    : '';
-  return `<!doctype html>
-<html lang="en" data-agentic-typography>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0f172a">
-<title>Gateway references</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/icon-any.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/shared/base.css">
-<link rel="stylesheet" href="/reference-view.css">
-<script type="module" src="/reference-view.mjs"></script>
-</head>
-<body>
-<main>
-<h1>Gateway references</h1>
-<nav aria-label="Reference resources">
-<a href="/references/index.json">Reference index</a>
-<a href="/references/browse.json">Catalog data</a>
-<a href="/references/pin.json">Index pin</a>${designLink}
-</nav>
-<section id="gateway-reference-browser" aria-labelledby="reference-heading"
-  ${selectionTargetAttribute}="gateway-reference-browser">
-<h2 id="reference-heading">Browse references</h2>
-<div id="reference-interactive" hidden>
-<div id="reference-filters" class="agentic-form-controls">
-<label>Category
-<select id="reference-category">
-<option value="all">All entries</option>
-<option value="schema">Schemas</option>
-<option value="route-dictionary">Dictionaries</option>
-<option value="parameter">Parameters</option>
-<option value="skill">Skills</option>
-<option value="command">/ Commands</option>
-<option value="binding">@ Bindings</option>
-<option value="semantic"># Tags</option>
-</select>
-</label>
-<label>Search references
-<input id="reference-search" type="search" maxlength="128" placeholder="Name, token, or description">
-</label>
-</div>
-<section id="reference-toolbar" aria-label="Reference view controls"
-  ${selectionTargetAttribute}="gateway-reference-views"></section>
-<p id="reference-selection"><span aria-live="polite">Select a reference to see its pinned source.</span>
-<a hidden>Open pinned source</a></p>
-<details id="reference-details" hidden><summary>Owner declaration</summary><pre></pre></details>
-<section id="reference-view" aria-label="Reference data viewport" tabindex="0"
-  ${selectionTargetAttribute}="gateway-reference-data"></section>
-</div>
-<ul id="reference-fallback">${rows.join('')}</ul>
-</section>
-</main>
-</body>
-</html>`;
-}
-
-function hasForbiddenChars(value) {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code <= 0x1f || code === 0x7f || code === 0x5c) return true;
-  }
-  return false;
-}
-
-export function parseGatewayRequestUrl(rawUrl) {
-  if (typeof rawUrl !== 'string' || rawUrl.length === 0 || rawUrl.length > MAX_URL_LENGTH) {
-    return { ok: false, status: 400, error: 'invalid_request' };
-  }
-  if (!rawUrl.startsWith('/') || rawUrl.startsWith('//') || rawUrl.includes('#') || hasForbiddenChars(rawUrl)) {
-    return { ok: false, status: 400, error: 'invalid_request' };
-  }
-
-  const qIndex = rawUrl.indexOf('?');
-  const rawPathname = qIndex === -1 ? rawUrl : rawUrl.slice(0, qIndex);
-  const rawQuery = qIndex === -1 ? '' : rawUrl.slice(qIndex + 1);
-
-  let pathname = '/';
-  if (rawPathname !== '/') {
-    const segments = [];
-    for (const rawSegment of rawPathname.slice(1).split('/')) {
-      if (rawSegment === '.' || rawSegment === '..') {
-        return { ok: false, status: 400, error: 'invalid_request' };
-      }
-      let decoded;
-      try {
-        decoded = decodeURIComponent(rawSegment);
-      } catch {
-        return { ok: false, status: 400, error: 'invalid_request' };
-      }
-      if (decoded === '.' || decoded === '..' || decoded.includes('/') || hasForbiddenChars(decoded)) {
-        return { ok: false, status: 400, error: 'invalid_request' };
-      }
-      segments.push(decoded);
-    }
-    pathname = '/' + segments.join('/');
-  }
-
-  const query = [];
-  if (rawQuery.length > 0) {
-    for (const part of rawQuery.split('&')) {
-      if (!part) return { ok: false, status: 400, error: 'invalid_query' };
-      const eq = part.indexOf('=');
-      if (eq === -1) return { ok: false, status: 400, error: 'invalid_query' };
-      let key;
-      let value;
-      try {
-        key = decodeURIComponent(part.slice(0, eq).replaceAll('+', ' '));
-        value = decodeURIComponent(part.slice(eq + 1).replaceAll('+', ' '));
-      } catch {
-        return { ok: false, status: 400, error: 'invalid_query' };
-      }
-      if (hasForbiddenChars(key) || hasForbiddenChars(value)) {
-        return { ok: false, status: 400, error: 'invalid_query' };
-      }
-      query.push([key, value]);
-    }
-  }
-
-  return { ok: true, pathname, query };
-}
-
-function parseProfilesQuery(query) {
-  const facts = [];
-  let seenFacts = false;
-  let route;
-  for (const [key, value] of query) {
-    if (key === 'facts') {
-      if (seenFacts || !value) return { ok: false };
-      seenFacts = true;
-      for (const item of value.split(',')) {
-        if (!FACT_PATTERN.test(item) || facts.length >= MAX_PROFILE_FACTS) return { ok: false };
-        facts.push(item);
-      }
-    } else if (key === 'route') {
-      if (route !== undefined || !ROUTE_PATTERN.test(value)) return { ok: false };
-      route = value;
-    } else {
-      return { ok: false };
-    }
-  }
-  return { ok: true, facts, route };
-}
-
 export async function createGatewayHandler({
   dev = false,
   designCatalogUrl,
@@ -247,6 +94,7 @@ export async function createGatewayHandler({
   revision = null,
   isDraining = () => false,
   startedAt = Date.now(),
+  mcpOptions = {},
 } = {}) {
   const readRef = name => readBoundedBytes(new URL('../references/' + name, import.meta.url), '/references/' + name);
   const [
@@ -287,6 +135,12 @@ export async function createGatewayHandler({
   const defaultProfiles = discoverProviderProfiles([]);
   const htmlBytes = Buffer.from(renderReferenceBrowserHtml(referenceEntries, { designCatalogUrl, selectionTargetAttribute }), 'utf8');
   if (htmlBytes.byteLength >= MAX_ASSET_BYTES) throw new RangeError('Gateway asset exceeds the byte budget: /');
+
+  const mcpServer = createGatewayMcpServer(mcpOptions);
+  const mcpHandler = createGatewayMcpHttpHandler(mcpServer, {
+    ...mcpOptions,
+    extraHeaders,
+  });
 
   const baseCss = new URL(import.meta.resolve('@agentic-base/views-react/browser.css'));
   let pwa = null;
@@ -373,16 +227,22 @@ export async function createGatewayHandler({
 
   async function handler(request, response) {
     try {
-      if (request.method !== 'GET' && request.method !== 'HEAD') {
-        return sendError(request, response, 405, 'method_not_allowed', { Allow: 'GET, HEAD' });
-      }
-
       const parsed = parseGatewayRequestUrl(request.url);
       if (!parsed.ok) {
         return sendError(request, response, parsed.status, parsed.error);
       }
 
       const { pathname, query } = parsed;
+
+      if (pathname === MCP_HTTP_PATH) {
+        if (query.length > 0) return sendError(request, response, 400, 'invalid_query');
+        await mcpHandler(request, response);
+        return;
+      }
+
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return sendError(request, response, 405, 'method_not_allowed', { Allow: 'GET, HEAD' });
+      }
 
       const staticRoute = staticRoutes.get(pathname);
       if (staticRoute) {
@@ -503,6 +363,7 @@ export async function createGatewayServer(options = {}) {
     designCatalogUrl: options.designCatalogUrl,
     revision,
     isDraining,
+    mcpOptions: { env, ...options.mcpOptions },
   });
 
   const server = createServer(handler);

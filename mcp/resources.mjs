@@ -1,8 +1,18 @@
 // Tier 0 read-only MCP resources and SHA-256-verified reference entry resolution.
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
+import {
+  CORPORATE_ENTITY_CAVEAT,
+  listOpenDataDatasets,
+  listOpenDataSources,
+  SG_ACRA_SHARDS,
+  SG_REALTIME_FEEDS,
+  SG_SINGSTAT_TABLES,
+} from '../connectors/open-data-catalog.mjs';
+import { SG_RAIL_SNAPSHOT_META } from '../connectors/open-data-sg-rail.mjs';
 import { openPresetCatalog, sha256Text } from '../presets.mjs';
 import { openReferenceIndex } from '../references.mjs';
+import { GATEWAY_TOOL_PROFILES } from './profiles.mjs';
 import {
   MAX_WIRE_BYTES,
   RpcError,
@@ -44,7 +54,7 @@ export const GATEWAY_RESOURCES = deepFreeze([
     uri: 'gateway://references/index',
     name: 'gateway-references-index',
     title: 'Pinned Reference Index',
-    description: 'Verified metadata and SHA-256 digests for all 49 workspace guidelines, schemas, dictionaries, and skills.',
+    description: 'Verified metadata and SHA-256 digests for all workspace guidelines, schemas, dictionaries, and skills.',
     mimeType: 'application/json',
   },
   {
@@ -59,6 +69,20 @@ export const GATEWAY_RESOURCES = deepFreeze([
     name: 'gateway-references-browse',
     title: 'Reference Browse Projection',
     description: 'Digest-verified browse projection of /, @, # dictionary entries, invocation catalog, and schemas.',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'gateway://open-data/sources',
+    name: 'gateway-open-data-sources',
+    title: 'Public Open-Data Portals, Datasets & Licences',
+    description: 'Inventory of curated $0 public open-data portals, datasets, SingStat tables, real-time feeds, and optional env keys.',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'gateway://open-data/profiles',
+    name: 'gateway-open-data-profiles',
+    title: 'MCP Server Tool Subsetting Profiles',
+    description: 'Server-side --profile descriptors capping context bloat across core, open-data, environment, economy, mobility, and spatial.',
     mimeType: 'application/json',
   },
   {
@@ -205,7 +229,41 @@ export function createGatewayResourceStore(options = {}) {
     return cachedRefState;
   }
 
+  async function readComputedResource(uri, signal) {
+    signal?.throwIfAborted?.();
+    if (uri === 'gateway://open-data/sources') {
+      const payload = {
+        authority: false,
+        costUsd: 0,
+        ...listOpenDataSources(),
+        datasets: listOpenDataDatasets().datasets,
+        singstatTables: SG_SINGSTAT_TABLES,
+        realtimeFeeds: SG_REALTIME_FEEDS,
+        acraShardCount: SG_ACRA_SHARDS.length,
+        corporateCaveat: CORPORATE_ENTITY_CAVEAT,
+        railSnapshot: SG_RAIL_SNAPSHOT_META,
+      };
+      const text = enforceWireCap(JSON.stringify(payload), uri);
+      return { contents: [{ uri, mimeType: 'application/json', text }] };
+    }
+    if (uri === 'gateway://open-data/profiles') {
+      const payload = {
+        authority: false,
+        costUsd: 0,
+        defaultProfile: 'all',
+        cliFlag: '--profile=<id>',
+        envVar: 'AGENTIC_GATEWAY_PROFILE',
+        profiles: GATEWAY_TOOL_PROFILES,
+      };
+      const text = enforceWireCap(JSON.stringify(payload), uri);
+      return { contents: [{ uri, mimeType: 'application/json', text }] };
+    }
+    return null;
+  }
+
   async function readStaticResource(uri, signal) {
+    const computed = await readComputedResource(uri, signal);
+    if (computed) return computed;
     const target = STATIC_FILE_MAP[uri];
     if (!target) return null;
     const [relPath, mimeType] = target;

@@ -1,0 +1,166 @@
+// Extracted Reference Browser HTML renderer and URL/query parsers for tools/gateway-http.mjs.
+import { SELECTION_TARGET_ATTRIBUTE } from 'agentic-design-system/annotation-targets';
+
+export const MAX_URL_LENGTH = 2048;
+export const MAX_PROFILE_FACTS = 32;
+
+const FACT_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ROUTE_PATTERN = /^[a-z0-9-]+$/;
+
+export function renderReferenceBrowserHtml(entries, {
+  designCatalogUrl,
+  selectionTargetAttribute = SELECTION_TARGET_ATTRIBUTE,
+} = {}) {
+  if (designCatalogUrl !== undefined && designCatalogUrl !== null) {
+    if (typeof designCatalogUrl !== 'string' || !designCatalogUrl || /["<>\\\s\x00-\x1f\x7f]/.test(designCatalogUrl)) {
+      throw new TypeError('Invalid designCatalogUrl');
+    }
+  }
+  const rows = entries.map(({ id, owner, revision, path }) =>
+    '<li><a href="https://github.com/huijoohwee/' + owner + '/blob/' + revision + '/' + path + '">' + id + '</a> · ' + owner + '</li>');
+  const designLink = designCatalogUrl
+    ? '\n<a href="' + designCatalogUrl + '">Design token catalog</a>'
+    : '';
+  return `<!doctype html>
+<html lang="en" data-agentic-typography>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>Gateway references</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-any.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/reference-view.css">
+<script type="module" src="/reference-view.mjs"></script>
+</head>
+<body>
+<main>
+<h1>Gateway references</h1>
+<nav aria-label="Reference resources">
+<a href="/references/index.json">Reference index</a>
+<a href="/references/browse.json">Catalog data</a>
+<a href="/references/pin.json">Index pin</a>${designLink}
+</nav>
+<section id="gateway-reference-browser" aria-labelledby="reference-heading"
+  ${selectionTargetAttribute}="gateway-reference-browser">
+<h2 id="reference-heading">Browse references</h2>
+<div id="reference-interactive" hidden>
+<div id="reference-filters" class="agentic-form-controls">
+<label>Category
+<select id="reference-category">
+<option value="all">All entries</option>
+<option value="schema">Schemas</option>
+<option value="route-dictionary">Dictionaries</option>
+<option value="parameter">Parameters</option>
+<option value="skill">Skills</option>
+<option value="command">/ Commands</option>
+<option value="binding">@ Bindings</option>
+<option value="semantic"># Tags</option>
+</select>
+</label>
+<label>Search references
+<input id="reference-search" type="search" maxlength="128" placeholder="Name, token, or description">
+</label>
+</div>
+<section id="reference-toolbar" aria-label="Reference view controls"
+  ${selectionTargetAttribute}="gateway-reference-views"></section>
+<p id="reference-selection"><span aria-live="polite">Select a reference to see its pinned source.</span>
+<a hidden>Open pinned source</a></p>
+<details id="reference-details" hidden><summary>Owner declaration</summary><pre></pre></details>
+<section id="reference-view" aria-label="Reference data viewport" tabindex="0"
+  ${selectionTargetAttribute}="gateway-reference-data"></section>
+</div>
+<ul id="reference-fallback">${rows.join('')}</ul>
+</section>
+</main>
+</body>
+</html>`;
+}
+
+function hasForbiddenChars(value) {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f || code === 0x5c) return true;
+  }
+  return false;
+}
+
+export function parseGatewayRequestUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || rawUrl.length === 0 || rawUrl.length > MAX_URL_LENGTH) {
+    return { ok: false, status: 400, error: 'invalid_request' };
+  }
+  if (!rawUrl.startsWith('/') || rawUrl.startsWith('//') || rawUrl.includes('#') || hasForbiddenChars(rawUrl)) {
+    return { ok: false, status: 400, error: 'invalid_request' };
+  }
+
+  const qIndex = rawUrl.indexOf('?');
+  const rawPathname = qIndex === -1 ? rawUrl : rawUrl.slice(0, qIndex);
+  const rawQuery = qIndex === -1 ? '' : rawUrl.slice(qIndex + 1);
+
+  let pathname = '/';
+  if (rawPathname !== '/') {
+    const segments = [];
+    for (const rawSegment of rawPathname.slice(1).split('/')) {
+      if (rawSegment === '.' || rawSegment === '..') {
+        return { ok: false, status: 400, error: 'invalid_request' };
+      }
+      let decoded;
+      try {
+        decoded = decodeURIComponent(rawSegment);
+      } catch {
+        return { ok: false, status: 400, error: 'invalid_request' };
+      }
+      if (decoded === '.' || decoded === '..' || decoded.includes('/') || hasForbiddenChars(decoded)) {
+        return { ok: false, status: 400, error: 'invalid_request' };
+      }
+      segments.push(decoded);
+    }
+    pathname = '/' + segments.join('/');
+  }
+
+  const query = [];
+  if (rawQuery.length > 0) {
+    for (const part of rawQuery.split('&')) {
+      if (!part) return { ok: false, status: 400, error: 'invalid_query' };
+      const eq = part.indexOf('=');
+      if (eq === -1) return { ok: false, status: 400, error: 'invalid_query' };
+      let key;
+      let value;
+      try {
+        key = decodeURIComponent(part.slice(0, eq).replaceAll('+', ' '));
+        value = decodeURIComponent(part.slice(eq + 1).replaceAll('+', ' '));
+      } catch {
+        return { ok: false, status: 400, error: 'invalid_query' };
+      }
+      if (hasForbiddenChars(key) || hasForbiddenChars(value)) {
+        return { ok: false, status: 400, error: 'invalid_query' };
+      }
+      query.push([key, value]);
+    }
+  }
+
+  return { ok: true, pathname, query };
+}
+
+export function parseProfilesQuery(query) {
+  const facts = [];
+  let seenFacts = false;
+  let route;
+  for (const [key, value] of query) {
+    if (key === 'facts') {
+      if (seenFacts || !value) return { ok: false };
+      seenFacts = true;
+      for (const item of value.split(',')) {
+        if (!FACT_PATTERN.test(item) || facts.length >= MAX_PROFILE_FACTS) return { ok: false };
+        facts.push(item);
+      }
+    } else if (key === 'route') {
+      if (route !== undefined || !ROUTE_PATTERN.test(value)) return { ok: false };
+      route = value;
+    } else {
+      return { ok: false };
+    }
+  }
+  return { ok: true, facts, route };
+}

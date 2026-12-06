@@ -1,0 +1,21 @@
+# Universal Open-Data Connectors & `$0` Public-API Suite
+
+`agentic-gateway` ships a modular, zero-dependency, pure Web-standard (`fetch`, `URL`, `AbortSignal`, `crypto.subtle`, zero `node:*` imports) open-data connector stack designed to run identically in browsers, edge workers, and Node.js `>=22.4.0` under a strict `$0.00` cost ceiling.
+
+## Module Architecture
+
+1. **`agentic-gateway/connectors/open-data-http`** (`connectors/open-data-http.mjs`):
+   - Allowlisted fixed-origin `GET` client (`redirect: 'error'`, `credentials: 'omit'`, `cache: 'no-store'`, `referrerPolicy: 'no-referrer'`).
+   - Streaming response byte ceiling (`<= 262,144` B default; `<= 480,000` B hard cap), per-origin request spacing gate (`50ms` default), bounded exponential backoff on HTTP `429`/`503` (`maxRetries = 2`), and HTTP-200 application error-envelope detection (`success: false`, non-zero `code`, `statusCode >= 400`, or `error`/`errorMsg`).
+   - Credential-isolated TTL + byte-bounded LRU cache (`hashCacheScope` hashes auth header identities via SHA-256 so cached entries never leak across credentials or retain raw keys).
+   - Structured `$0` provenance envelope (`buildProvenanceEnvelope` + `classifyOpenDataFreshness`: `fresh <= 60d`, `stale <= 365d`, `frozen > 365d`).
+2. **`agentic-gateway/connectors/open-data-analytics`** (`connectors/open-data-analytics.mjs`):
+   - Deterministic descriptive statistics (`min`, `max`, `mean`, `median`, `p25`, `p75`, `stdDev`), Unicode sparklines (`renderSparkline`), calendar frequency normalization (`monthly`, `quarterly`, `annual`), multi-series period alignment (`alignNumericSeries`), period/YoY/net/share derivations, and Pearson correlation (`pearsonCorrelation` with mandatory non-causation caveat).
+   - Pure local loan amortisation (`calculateAmortisation`), multi-rate stress testing (`stressTestRates`), and MSR/TDSR debt-service headroom math (`calculateRepaymentHeadroom` with mandatory non-financial-advice caveat).
+3. **`agentic-gateway/connectors/open-data-catalog`** (`connectors/open-data-catalog.mjs`):
+   - Jurisdiction-neutral source/dataset schema with the curated `sg-public` profile (`Singapore Open Data Licence v1.0`):
+     - Zero-auth portals: `data.gov.sg` v2 (`datasets`, `metadata`, `list_rows`), `data.gov.sg` CKAN (`datastore_search`), NEA/MSS real-time environment feeds (`two-hr-forecast`, `twenty-four-hr-forecast`, `four-day-outlook`, `air-temperature`, `rainfall`, `relative-humidity`, `wind-speed`, `wind-direction`, `psi`, `pm25`, `uv`), SingStat TableBuilder (`tabledata`), and OneMap elastic address search.
+     - Curated public ACRA 27 entity shards (`A`..`Z` + `OTHERS`) carrying mandatory `CORPORATE_ENTITY_CAVEAT` (never establishes solvency, active licensing, beneficial ownership, creditworthiness, or endorsement).
+     - Free key-authenticated portals (`LTA_ACCOUNT_KEY` for LTA DataMall; `ONEMAP_API_TOKEN` for OneMap reverse geocoding, multimodal routing, and civic themes) with offline Tier-1 request builders/wire projectors and structured `missing_credential` errors in Tier-2 when unset.
+4. **`agentic-gateway/connectors/open-data-sg-rail`** (`connectors/open-data-sg-rail.mjs`):
+   - Bundled offline Singapore MRT/LRT station & interchange index (`NS`, `EW`, `CG`, `NE`, `CC`, `CE`, `DT`, `TE`, `BP`, `SK`, `PG`) with bilingual English/Chinese names and haversine coordinate proximity search.

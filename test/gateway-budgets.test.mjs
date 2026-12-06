@@ -46,6 +46,7 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'commerce/a2a-x402': 'x402-facilitator.mjs',
   'web/app-manifest': 'web-app-manifest.mjs',
   'web/app-capabilities': 'web-app-capabilities.mjs',
+  'open-data/public-catalog': 'open-data-catalog.mjs',
 });
 
 function trackedAndAuthoredFiles() {

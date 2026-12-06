@@ -11,7 +11,9 @@ export const MCP_KEYWORDS = Object.freeze([
   'mcp',
   'mcp-server',
   'model-context-protocol',
+  'streamable-http',
   'webmcp',
+  'open-data',
   'agentic-gateway',
   'capabilities',
 ]);
@@ -19,30 +21,63 @@ export const MCP_KEYWORDS = Object.freeze([
 export const MCP_SUITE_FILES = Object.freeze([
   'test/mcp-server.test.mjs',
   'test/mcp-stdio.test.mjs',
+  'test/mcp-http.test.mjs',
   'test/mcp-security.test.mjs',
   'test/mcp-pack.test.mjs',
+  'test/open-data-primitives.test.mjs',
+  'test/open-data-tools.test.mjs',
 ]);
 
 export const MCP_SUBPATH_EXPORTS = Object.freeze({
   './mcp/server': Object.freeze({ types: './mcp/server.d.mts', default: './mcp/server.mjs' }),
   './mcp/stdio': Object.freeze({ types: './mcp/stdio.d.mts', default: './mcp/stdio.mjs' }),
+  './mcp/http': Object.freeze({ types: './mcp/http.d.mts', default: './mcp/http.mjs' }),
+  './mcp/profiles': Object.freeze({ types: './mcp/profiles.d.mts', default: './mcp/profiles.mjs' }),
   './mcp/webmcp': Object.freeze({ types: './mcp/webmcp.d.mts', default: './mcp/webmcp.mjs' }),
   './mcp/schemas': Object.freeze({ types: './mcp/schemas.d.mts', default: './mcp/schemas.mjs' }),
   './mcp/tools': Object.freeze({ types: './mcp/tools.d.mts', default: './mcp/tools.mjs' }),
+  './mcp/tools-open-data': Object.freeze({
+    types: './mcp/tools-open-data.d.mts',
+    default: './mcp/tools-open-data.mjs',
+  }),
   './mcp/resources': Object.freeze({ types: './mcp/resources.d.mts', default: './mcp/resources.mjs' }),
   './mcp/prompts': Object.freeze({ types: './mcp/prompts.d.mts', default: './mcp/prompts.mjs' }),
   './mcp/package-manifest': Object.freeze({
     types: './mcp/package-manifest.d.mts',
     default: './mcp/package-manifest.mjs',
   }),
+  './connectors/open-data-http': Object.freeze({
+    types: './connectors/open-data-http.d.mts',
+    default: './connectors/open-data-http.mjs',
+  }),
+  './connectors/open-data-analytics': Object.freeze({
+    types: './connectors/open-data-analytics.d.mts',
+    default: './connectors/open-data-analytics.mjs',
+  }),
+  './connectors/open-data-catalog': Object.freeze({
+    types: './connectors/open-data-catalog.d.mts',
+    default: './connectors/open-data-catalog.mjs',
+  }),
+  './connectors/open-data-sg-rail': Object.freeze({
+    types: './connectors/open-data-sg-rail.d.mts',
+    default: './connectors/open-data-sg-rail.mjs',
+  }),
+  './skills/gateway-mcp': './skills/gateway-mcp/SKILL.md',
+  './skills/open-data-research': './skills/open-data-research/SKILL.md',
   './server.json': './server.json',
 });
 
 export const MCP_PACKAGE_FILES = Object.freeze([
   'bin/agentic-gateway-mcp.mjs',
   'mcp',
+  'skills',
+  'plugins',
+  '.claude-plugin',
+  '.cursor-plugin',
+  '.mcp.json',
   'server.json',
   'docs/MCP.md',
+  'docs/open-data.md',
   'resolver.mjs',
   'resolver.d.mts',
   'presets.mjs',
