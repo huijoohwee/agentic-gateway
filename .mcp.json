@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "agentic_gateway": {
+      "command": "node",
+      "args": [
+        "bin/agentic-gateway-mcp.mjs",
+        "--stdio",
+        "--profile=all"
+      ]
+    }
+  }
+}

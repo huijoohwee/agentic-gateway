@@ -1,0 +1,32 @@
+export interface GatewayToolProfileDescriptor {
+  readonly id: 'all' | 'core' | 'open-data' | 'environment' | 'economy' | 'mobility' | 'spatial' | 'presets';
+  readonly title: string;
+  readonly description: string;
+}
+
+export interface ToolRecommendationItem {
+  tool: string;
+  score: number;
+  availableInActiveProfile: boolean;
+  rationale: string;
+}
+
+export interface ToolRecommendationResult {
+  authority: false;
+  deterministic: true;
+  llmInvoked: false;
+  networkDispatched: false;
+  recommendedProfile: string;
+  workflowChecklist: string[];
+  recommendations: ToolRecommendationItem[];
+}
+
+export const GATEWAY_TOOL_PROFILES: readonly GatewayToolProfileDescriptor[];
+export const GATEWAY_PROFILE_IDS: readonly string[];
+
+export function validateGatewayProfile(profile?: string): string;
+export function toolMatchesProfile(toolName: string, profile?: string): boolean;
+export function recommendGatewayTools(
+  query: string,
+  options?: { availableTools?: ReadonlyArray<string | { name: string }> | null; maxResults?: number },
+): ToolRecommendationResult;

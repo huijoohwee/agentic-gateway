@@ -486,6 +486,7 @@ test('Dockerfile runtime closure boots createGatewayServer cleanly without .git 
 
   const allowedTopLevel = new Set([
     'package.json',
+    'server.json',
     'server.mjs',
     'resolver.mjs',
     'presets.mjs',
@@ -493,7 +494,9 @@ test('Dockerfile runtime closure boots createGatewayServer cleanly without .git 
     'provider-profiles.mjs',
     'catalog',
     'connectors',
+    'mcp',
     'references',
+    'skills',
     'transfer',
     'tools',
     'vendor',

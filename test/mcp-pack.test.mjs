@@ -326,14 +326,14 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   assert.equal(modernReplies.length, 2);
   assert.equal(modernReplies[0].result.resultType, 'complete');
   assert.equal(modernReplies[1].result.isError, false);
-  assert.equal(modernReplies[1].result.structuredContent.count, 8);
+  assert.equal(modernReplies[1].result.structuredContent.count, 9);
   assert.ok(
     modernReplies[1].result.structuredContent.profiles.some(
       p => p.manifest?.id === 'vcs/github-mcp' && p.mcpToolName === 'vcs.github-mcp',
     ),
   );
 
-  // Live clean-room stdio E2E: Legacy 2025-11-25 initialize -> tools/list (16) + resources/list (10).
+  // Live clean-room stdio E2E: Legacy 2025-11-25 initialize -> tools/list (24) + resources/list (12).
   const legacy = await runStdioSession(extractedBin, pkgRoot, [
     {
       jsonrpc: '2.0',
@@ -351,6 +351,6 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   assert.equal(legacyReplies.length, 3);
   const legacyById = new Map(legacyReplies.map(msg => [msg.id, msg]));
   assert.equal(legacyById.get('init-1').result.protocolVersion, '2025-11-25');
-  assert.equal(legacyById.get('t-1').result.tools.length, 16);
-  assert.equal(legacyById.get('r-1').result.resources.length, 10);
+  assert.equal(legacyById.get('t-1').result.tools.length, 24);
+  assert.equal(legacyById.get('r-1').result.resources.length, 12);
 });

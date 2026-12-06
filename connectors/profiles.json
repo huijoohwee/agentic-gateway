@@ -317,5 +317,49 @@
     },
     "schemaDigest": "ccd640e242e76d759e9481f69280c7504fa9e25f420368332b93dbac2349f7a4",
     "revision": "b834de4f5fe6b1bcfe70243403828a4a4a8dc92c"
+  },
+  {
+    "id": "open-data/public-catalog",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "jurisdiction-neutral open-data source, dataset, SingStat table, NEA feed, LTA or OneMap parameters",
+    "output": "provenance-attributed open-data records, freshness status, and explicit domain caveats",
+    "mode": "read",
+    "fidelity": "provenance-json",
+    "locality": "device",
+    "features": [
+      "sg-public-catalog",
+      "zero-auth-portals",
+      "freshness-classification",
+      "credential-isolated-cache",
+      "corporate-non-solvency-caveat"
+    ],
+    "losses": [
+      "connector holds no API keys and never accepts caller-supplied URLs or credentials",
+      "live LTA DataMall and OneMap non-search routes require host environment credentials",
+      "corporate registry records never establish solvency, active licensing, or endorsement"
+    ],
+    "routes": [
+      "offline",
+      "zero-auth",
+      "env-credential"
+    ],
+    "requirements": {
+      "offline": [
+        "web-standard-runtime"
+      ],
+      "zero-auth": [
+        "web-standard-runtime",
+        "zero-cost-cap"
+      ],
+      "env-credential": [
+        "web-standard-runtime",
+        "open-data-env-key",
+        "zero-cost-cap"
+      ]
+    },
+    "schemaDigest": "5e2b7d28c298d629aeb5b5d0876160912613d50192ec77d89823533ec45503f9",
+    "revision": "c0961c88b4d174c955a06b38c5b04cf965cc681d"
   }
 ]

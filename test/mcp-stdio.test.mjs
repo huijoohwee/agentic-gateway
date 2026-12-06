@@ -184,9 +184,9 @@ test('CLI bin: executable permissions, --version, --help, stderr-only errors, an
   assert.equal(modernMessages.length, 5);
   const modernById = new Map(modernMessages.map(m => [m.id, m]));
   assert.equal(modernById.get(1).result.resultType, 'complete');
-  assert.equal(modernById.get(2).result.tools.length, 16);
+  assert.equal(modernById.get(2).result.tools.length, 24);
   assert.equal(modernById.get(3).result.isError, false);
-  assert.equal(modernById.get(3).result.structuredContent.count, 8);
+  assert.equal(modernById.get(3).result.structuredContent.count, 9);
   assert.equal(
     modernById.get(3).result.structuredContent.profiles.some(
       p => p.manifest.id === 'vcs/github-mcp' && p.mcpToolName === 'vcs.github-mcp',
@@ -194,7 +194,7 @@ test('CLI bin: executable permissions, --version, --help, stderr-only errors, an
     true,
   );
   assert.ok(modernById.get(4).result.contents[0].text.includes('indexDigest'));
-  assert.deepEqual(modernById.get(5).result.prompts, []);
+  assert.equal(modernById.get(5).result.prompts.length, 4);
 
   // Legacy 2025-11-25 E2E session with --allow-dev-presets
   const tempDir = await mkdtemp(join(tmpdir(), 'mcp-cli-e2e-'));
@@ -221,7 +221,7 @@ test('CLI bin: executable permissions, --version, --help, stderr-only errors, an
     const legacyById = new Map(legacyMsgs.map(m => [m.id, m]));
     assert.equal(legacyById.get('init').result.protocolVersion, LEGACY_PROTOCOL_VERSION);
     assert.ok(catalogIndexJson.presets.length >= 22);
-    assert.equal(legacyById.get('p-list').result.prompts.length, catalogIndexJson.presets.length);
+    assert.equal(legacyById.get('p-list').result.prompts.length, catalogIndexJson.presets.length + 4);
     assert.match(legacyById.get('p-get').result.messages[0].content.text, /\/canvas\.project/);
     assert.equal(legacyById.get('r-tampered').error.data.code, 'body_digest_mismatch');
     assert.notEqual(createHash('sha256').update(fakeBytes).digest('hex'), firstEntry.digest);

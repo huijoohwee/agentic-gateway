@@ -23,8 +23,10 @@ export async function registerGatewayWebMcp(target = globalThis, options = {}) {
 
   // Strictly enforce Tier 1 offline read-only surface in browser WebMCP.
   const registry = createGatewayToolRegistry({
+    profile: options.profile ?? 'all',
     allowDevPresets: options.allowDevPresets === true,
     enableTier2: false,
+    enableOpenData: false,
     env: options.env ?? {},
   });
 
