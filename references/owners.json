@@ -1,6 +1,6 @@
 {
   "huijoohwee.github.io": {
-    "revision": "1325c9635b841be8f63d628ad9fffc1d731cf6cb",
+    "revision": "c8ad212975cb5076cf09a57df977af00c602046f",
     "entries": [
       {
         "id": "guideline/prd-tad-adr-mvp-gtm",
@@ -198,7 +198,7 @@
     ]
   },
   "agentic-os": {
-    "revision": "57d21332c7b7b5189b60ec27fef144363e413b59",
+    "revision": "6ffb6a357a2036ddc3f6d3a0ce453f5300f31971",
     "entries": [
       {
         "id": "route-dictionary/command",
