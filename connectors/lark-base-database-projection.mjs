@@ -1,3 +1,6 @@
+import { identifier, freeze as deepFreeze } from './lark-base-database-wire.mjs';
+import { projectScalarRows } from './record-snapshot-internal.mjs';
+
 export const LARK_DATABASE_PROJECTION_LIMITS = Object.freeze({
   maxColumns: 64,
   maxRows: 2_000,
@@ -75,10 +78,6 @@ function scalar(value, kind, label) {
   requireValue(typeof value === kind && (kind !== 'number' || Number.isFinite(value)), `${label} must be ${kind} or null; no type coercion`);
   return value;
 }
-function sheetCell(value) {
-  // Sheets parseOfficeCell uses null for empty and explicit text to bypass formula/type inference.
-  return value === null ? null : freeze({ type: typeof value === 'string' ? 'text' : typeof value, value });
-}
 function checkedMapping(input) {
   const mapping = record(input, MAPPING_FIELDS, 'mapping');
   text(mapping.id, 'mapping.id', true);
@@ -109,41 +108,95 @@ export function projectLarkDatabaseResult(result, mapping) {
   const rows = array(input.rows, 0, LARK_DATABASE_PROJECTION_LIMITS.maxRows, 'rows');
   requireValue(Number.isSafeInteger(input.rowCount) && input.rowCount === rows.length, 'rowCount must match rows.length');
   const provenance = freeze({ sourceId, functionId, fetchedAt, completeness: 'query-window' });
-  const columns = freeze(selected.columns.map(({ id, name, kind }) => freeze({ id, name, kind })));
-  const tableRows = [], cells = [freeze(columns.map(column => sheetCell(column.name)))], viewRows = [];
-  const projection = {
-    table: { id: selected.id, name: selected.name, primaryKey: 'id', columns, rows: tableRows },
-    cells,
-    view: { name: selected.name, columns: freeze(columns.map(({ name }) => freeze({ name }))), rows: viewRows },
-    provenance,
-  };
-  let inputBytes = serializedBytes({ result: { ...input, rows: [] }, mapping: selected });
-  let outputBytes = serializedBytes(projection);
-  withinBudget(inputBytes, 'input');
-  withinBudget(outputBytes, 'output');
-  const fields = new Set([selected.key, ...selected.columns.map(column => column.source)]), ids = new Set();
-  for (let index = 0; index < rows.length; index += 1) {
-    const row = record(rows[index], fields, `row ${index}`);
-    const id = text(row[selected.key], `row ${index} key`, true);
-    requireValue(!ids.has(id), 'duplicate row id');
-    ids.add(id);
-    const tableRow = { id }, values = [];
-    for (const column of selected.columns) {
-      const value = scalar(row[column.source], column.kind, `row ${index} column ${column.id}`);
-      tableRow[column.id] = value;
-      values.push(value);
-    }
-    inputBytes += serializedBytes(row) + (index ? 1 : 0);
-    withinBudget(inputBytes, 'input');
-    const cellRow = freeze(values.map(sheetCell)), viewRow = freeze({ cells: freeze(values) });
-    // Account for three independent row arrays; the Sheets array already has its header.
-    outputBytes += serializedBytes(tableRow) + serializedBytes(cellRow) + serializedBytes(viewRow) + 1 + (index ? 2 : 0);
-    withinBudget(outputBytes, 'output');
-    tableRows.push(freeze(tableRow));
-    cells.push(cellRow);
-    viewRows.push(viewRow);
+  return projectRows(rows, selected, provenance, serializedBytes({ result: { ...input, rows: [] }, mapping: selected }));
+}
+
+function snapshotJson(value, depth = 0, budget = { nodes: 0, bytes: 0 }) {
+  requireValue(depth <= 12, 'snapshot nesting exceeds limit');
+  requireValue(++budget.nodes <= LARK_DATABASE_PROJECTION_LIMITS.maxBytes, 'snapshot traversal exceeds limit');
+  if (typeof value === 'string') {
+    budget.bytes += encoder.encode(value).length;
+    withinBudget(budget.bytes, 'input');
+    return value;
   }
-  freeze(tableRows); freeze(cells); freeze(viewRows);
-  freeze(projection.table); freeze(projection.view);
-  return freeze(projection);
+  if (value === null || typeof value === 'boolean') return value;
+  if (typeof value === 'number') { requireValue(Number.isFinite(value), 'invalid snapshot number'); return value; }
+  if (Array.isArray(value)) return array(value, 0, LARK_DATABASE_PROJECTION_LIMITS.maxBytes, 'snapshot array').map(item => snapshotJson(item, depth + 1, budget));
+  requireValue(value !== undefined && typeof value === 'object', 'invalid snapshot value');
+  const fields = record(value, new Set(Object.keys(value)), 'snapshot record');
+  return Object.fromEntries(Object.entries(fields).map(([key, item]) => {
+    budget.bytes += encoder.encode(key).length;
+    withinBudget(budget.bytes, 'input');
+    return [key, snapshotJson(item, depth + 1, budget)];
+  }));
+}
+
+export function projectLarkBaseSnapshot(snapshot, mapping) {
+  const input = record(snapshot, new Set(['contract', 'source', 'fetchedAt', 'completeness', 'transactionallyConsistent', 'columns', 'rows', 'rawRecords', 'losses']), 'snapshot');
+  requireValue(input.contract === 'record-snapshot/v1' && input.completeness === 'query-window'
+    && input.transactionallyConsistent === false, 'invalid snapshot contract');
+  const source = record(input.source, new Set(['provider', 'sourceId', 'tableId', 'viewId', 'identity', 'principalId']), 'source');
+  requireValue(source.provider === 'lark-base' && source.identity === 'user'
+    && identifier(source.sourceId) && identifier(source.tableId)
+    && (source.viewId === null || identifier(source.viewId)), 'invalid source');
+  for (const key of ['sourceId', 'tableId', 'principalId']) text(source[key], key, true);
+  if (source.viewId !== null) text(source.viewId, 'viewId', true);
+  const fetchedAt = timestamp(input.fetchedAt);
+  const target = record(mapping, new Set(['id', 'name']), 'mapping');
+  const columns = array(input.columns, 1, LARK_DATABASE_PROJECTION_LIMITS.maxColumns, 'columns').map(raw => {
+    const column = record(raw, new Set(['id', 'name', 'kind']), 'column');
+    return { ...column, source: column.id };
+  });
+  const selected = checkedMapping({ ...target, key: 'id', columns });
+  const rows = array(input.rows, 0, LARK_DATABASE_PROJECTION_LIMITS.maxRows, 'rows');
+  const rawRecords = array(input.rawRecords, rows.length, rows.length, 'rawRecords');
+  const losses = array(input.losses, 0, columns.length, 'losses');
+  const selectedIds = new Set(columns.map(column => column.id)), lossIds = new Set();
+  for (const raw of losses) {
+    const loss = record(raw, new Set(['fieldId', 'kind']), 'loss');
+    requireValue(selectedIds.has(loss.fieldId) && !lossIds.has(loss.fieldId) && loss.kind === 'rich-text-display', 'invalid loss');
+    lossIds.add(loss.fieldId);
+  }
+  const safe = snapshotJson(input), observedLosses = new Set();
+  withinBudget(serializedBytes({ snapshot: safe, mapping: target }), 'input');
+  for (let index = 0; index < rawRecords.length; index++) {
+    const raw = record(safe.rawRecords[index], new Set(['id', 'fields']), 'raw record');
+    const fields = record(raw.fields, selectedIds, 'raw fields');
+    const row = record(rows[index], new Set(['id', ...selectedIds]), 'row');
+    const prefix = `${source.sourceId}:${source.tableId}:`;
+    requireValue(raw.id === row.id && typeof row.id === 'string'
+      && row.id.startsWith(prefix) && identifier(row.id.slice(prefix.length)), 'invalid namespaced record id');
+    for (const column of columns) {
+      let value = fields[column.id];
+      if (column.kind === 'text' && Array.isArray(value)) {
+        requireValue(value.every(part => part !== null && typeof part === 'object' && !Array.isArray(part)
+          && ['text', 'url'].includes(part.type) && typeof part.text === 'string'), 'invalid raw text');
+        observedLosses.add(column.id);
+        value = value.map(part => part.text).join('');
+      }
+      requireValue(value === scalar(row[column.id], column.kind, 'snapshot cell'), 'raw and scalar values disagree');
+    }
+  }
+  requireValue(observedLosses.size === lossIds.size && [...observedLosses].every(id => lossIds.has(id)), 'losses disagree with raw records');
+  const provenance = deepFreeze({ ...source, fetchedAt, completeness: 'query-window', transactionallyConsistent: false, losses: safe.losses });
+  return projectRows(rows, selected, provenance, 0);
+}
+
+function projectRows(rows, selected, provenance, inputBytes) {
+  try { return projectScalarRows(rows, selected, provenance, inputBytes); }
+  catch (error) {
+    const messages = {
+      RECORD_OBJECT: 'row must be a plain record',
+      RECORD_FIELDS: 'row has missing or unexpected fields',
+      RECORD_KEY: 'row has unsafe fields',
+      RECORD_ACCESSOR: 'row must contain enumerable data fields',
+      RECORD_TEXT: 'row key or scalar string exceeds string UTF-8 byte limit or contains an unpaired surrogate',
+      RECORD_IDENTITY: 'row key is empty or unsafe',
+      RECORD_SCALAR: 'invalid scalar type; no type coercion',
+      RECORD_DUPLICATE_ID: 'duplicate row id',
+      RECORD_INPUT_BYTE_LIMIT: 'input exceeds serialized UTF-8 byte limit',
+      RECORD_OUTPUT_BYTE_LIMIT: 'output exceeds serialized UTF-8 byte limit',
+    };
+    requireValue(false, messages[error.message] ?? 'invalid scalar projection');
+  }
 }

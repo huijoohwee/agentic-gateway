@@ -8,6 +8,22 @@
       "types": "./resolver.d.mts",
       "default": "./resolver.mjs"
     },
+    "./connectors/notion": {
+      "types": "./connectors/notion.d.mts",
+      "default": "./connectors/notion.mjs"
+    },
+    "./connectors/airtable": {
+      "types": "./connectors/airtable.d.mts",
+      "default": "./connectors/airtable.mjs"
+    },
+    "./connectors/record-snapshot": {
+      "types": "./connectors/record-snapshot.d.mts",
+      "default": "./connectors/record-snapshot.mjs"
+    },
+    "./connectors/lark-base": {
+      "types": "./connectors/lark-base.d.mts",
+      "default": "./connectors/lark-base.mjs"
+    },
     "./connectors/lark-base-database": {
       "types": "./connectors/lark-base-database.d.mts",
       "default": "./connectors/lark-base-database.mjs"

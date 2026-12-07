@@ -1,4 +1,5 @@
 import type { LarkDatabaseResult } from './lark-base-database.mjs';
+export { projectLarkBaseSnapshot } from './lark-base.mjs';
 
 export const LARK_DATABASE_PROJECTION_LIMITS: Readonly<{
   maxColumns: 64;

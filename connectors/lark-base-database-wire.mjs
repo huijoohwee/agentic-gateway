@@ -104,11 +104,17 @@ export function createLarkDatabaseWire(binding, fetchImpl) {
     const effect = Object.freeze({ provider: 'lark', sourceId: binding.sourceId, siteToken: binding.siteToken,
       environment: binding.environment, identity: binding.identity, principalId: binding.principalId,
       functionId, operation, contractDigest, endpoint: url.href, method, bodyJson });
+    return requestLarkRead(effect, nextEffect => binding.reserve(nextEffect), fetchImpl, budget, signal);
+  };
+}
+
+export async function requestLarkRead(effect, reserve, fetchImpl, budget, signal) {
+    const { endpoint, method, bodyJson } = effect;
     try {
       requireLark(!signal.aborted, 'ABORTED');
       const grant = await bounded(Promise.resolve().then(() => {
         requireLark(!signal.aborted, 'ABORTED');
-        return binding.reserve(effect);
+        return reserve(effect);
       }), signal);
       requireLark(grant?.effect === effect && grant.freeTier === true && grant.providerHardCapUsd === 0
         && grant.reservedCalls === 1, 'ZERO_COST_RESERVATION_REQUIRED');
@@ -119,7 +125,7 @@ export function createLarkDatabaseWire(binding, fetchImpl) {
       requireLark(!requestSignal.aborted, 'ABORTED');
       const fetchPromise = Promise.resolve().then(() => {
         requireLark(!requestSignal.aborted, 'ABORTED');
-        return fetchImpl(url.href, {
+        return fetchImpl(endpoint, {
           method, redirect: 'error', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: requestSignal,
           headers: { Authorization: `Bearer ${grant.bearerToken}`, Accept: 'application/json', ...(bodyJson ? { 'Content-Type': 'application/json' } : {}) },
           ...(bodyJson ? { body: bodyJson } : {}),
@@ -133,5 +139,4 @@ export function createLarkDatabaseWire(binding, fetchImpl) {
     } catch (error) {
       requireLark(false, LarkDatabaseError.code(error) ?? (signal.aborted ? 'ABORTED' : 'REQUEST_FAILED'));
     }
-  };
 }
