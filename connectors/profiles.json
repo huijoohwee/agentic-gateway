@@ -361,5 +361,43 @@
     },
     "schemaDigest": "5e2b7d28c298d629aeb5b5d0876160912613d50192ec77d89823533ec45503f9",
     "revision": "c0961c88b4d174c955a06b38c5b04cf965cc681d"
+  },
+  {
+    "id": "data/lark-base-database",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "host-allowlisted Lark Base Database SQL function and declared business parameters",
+    "output": "bounded query-window rows with source, function and fetch-time provenance",
+    "mode": "read",
+    "fidelity": "provider-json-query-window",
+    "locality": "device",
+    "features": [
+      "reviewed-read-contract",
+      "fixed-site-identity",
+      "per-call-zero-cost-reservation",
+      "bounded-query-window",
+      "typed-scalar-projection"
+    ],
+    "losses": [
+      "host controls credentials, caller visibility and deployment stability",
+      "detail and invocation are not atomic; query windows are not complete Base snapshots",
+      "no writes, AI functions, automatic authentication, persistence or retries",
+      "offline discovery facts never authorize live calls"
+    ],
+    "routes": [
+      "https"
+    ],
+    "requirements": {
+      "https": [
+        "web-standard-runtime",
+        "lark-database-site",
+        "lark-authenticated-principal",
+        "lark-reviewed-read-contract",
+        "zero-cost-cap"
+      ]
+    },
+    "schemaDigest": "5a48196e0cb21225693f88b2a1181e902442af8d2985832e739bd46b44b9bb33",
+    "revision": "81aab1c48ad5a4a3848901e17a3bce8e241f77f2"
   }
 ]

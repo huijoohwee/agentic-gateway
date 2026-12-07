@@ -53,7 +53,7 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     'browser-dom', 'hyperframes-importer', 'snapshot-replay', 'opend-reader', 'google-maps-api-key',
     'github-mcp-server-binary', 'github-pat-env', 'zero-cost-cap', 'web-standard-runtime', 'web-share',
   ]);
-  assert.equal(records.length, 9);
+  assert.equal(records.length, 10);
   const connectorName = {
     'media/hyperframes-import': 'hyperframes',
     'trading/moomoo-snapshot': 'moomoo',
@@ -64,6 +64,7 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     'web/app-manifest': 'web-app-manifest',
     'web/app-capabilities': 'web-app-capabilities',
     'open-data/public-catalog': 'open-data-catalog',
+    'data/lark-base-database': 'lark-base-database',
   };
   for (const {manifest} of records) {
     const {schemaDigest,revision,...schema} = manifest;
@@ -97,6 +98,13 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     {route: 'input-mode', available: true, missing: []},
     {route: 'managed-config', available: false, missing: ['managed-configuration']},
   ]);
+  const larkRecord = records.find(record => record.manifest.id === 'data/lark-base-database');
+  assert.deepEqual(larkRecord.routes, [{route: 'https', available: false,
+    missing: ['lark-database-site', 'lark-authenticated-principal', 'lark-reviewed-read-contract']}]);
+  const larkProfile = JSON.parse(readFileSync(new URL('../connectors/profiles/lark-base-database.json', import.meta.url), 'utf8'));
+  assert.deepEqual(larkRecord.manifest, larkProfile);
+  const larkAvailable = discoverProviderProfiles(larkProfile.requirements.https).find(record => record.manifest.id === larkProfile.id);
+  assert.deepEqual(larkAvailable.routes, [{route: 'https', available: true, missing: []}]);
   assert.ok(discoverProviderProfiles().every(record => record.routes.every(route => !route.available)));
 });
 
