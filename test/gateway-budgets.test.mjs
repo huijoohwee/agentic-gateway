@@ -21,6 +21,8 @@ const COMPACT_CATALOGS = new Set([
 const INTERNAL_CONNECTOR_HELPERS = new Set([
   'hosted-mcp.mjs',
   'lark-base-database-wire.mjs',
+  'readonly-mcp.mjs',
+  'record-snapshot-internal.mjs',
   'moomoo-rest-wire.mjs',
   'moomoo-analyst-consensus.mjs',
   'moomoo-ark.mjs',
