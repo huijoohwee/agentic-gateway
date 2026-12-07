@@ -8,6 +8,15 @@
       "types": "./resolver.d.mts",
       "default": "./resolver.mjs"
     },
+    "./connectors/lark-base-database": {
+      "types": "./connectors/lark-base-database.d.mts",
+      "default": "./connectors/lark-base-database.mjs"
+    },
+    "./connectors/lark-base-database-projection": {
+      "types": "./connectors/lark-base-database-projection.d.mts",
+      "default": "./connectors/lark-base-database-projection.mjs"
+    },
+    "./connectors/profiles/lark-base-database.json": "./connectors/profiles/lark-base-database.json",
     "./connectors/openai-audio": {
       "types": "./connectors/openai-audio.d.mts",
       "default": "./connectors/openai-audio.mjs"

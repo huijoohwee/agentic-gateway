@@ -114,6 +114,7 @@ test('connectors/profiles.json preserves exact Git blob SHA-1 revisions and SHA-
     'web/app-manifest': 'web-app-manifest.mjs',
     'web/app-capabilities': 'web-app-capabilities.mjs',
     'open-data/public-catalog': 'open-data-catalog.mjs',
+    'data/lark-base-database': 'lark-base-database.mjs',
   };
   assert.ok(Array.isArray(profiles) && profiles.length >= 6);
   for (const manifest of profiles) {

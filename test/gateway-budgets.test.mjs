@@ -20,6 +20,7 @@ const COMPACT_CATALOGS = new Set([
 ]);
 const INTERNAL_CONNECTOR_HELPERS = new Set([
   'hosted-mcp.mjs',
+  'lark-base-database-wire.mjs',
   'moomoo-rest-wire.mjs',
   'moomoo-analyst-consensus.mjs',
   'moomoo-ark.mjs',
@@ -47,6 +48,7 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'web/app-manifest': 'web-app-manifest.mjs',
   'web/app-capabilities': 'web-app-capabilities.mjs',
   'open-data/public-catalog': 'open-data-catalog.mjs',
+  'data/lark-base-database': 'lark-base-database.mjs',
 });
 
 function trackedAndAuthoredFiles() {

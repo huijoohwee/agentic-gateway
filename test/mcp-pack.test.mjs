@@ -310,7 +310,6 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   const packedDts = collectDeclarationFiles(pkgRoot);
   assert.equal(packedDts.length, collectDeclarationFiles(root).length, `expected all .d.mts files in tarball, found ${packedDts.length}`);
 
-  // Live clean-room stdio E2E: Modern 2026-07-28 server/discover + tools/call (6 profiles including vcs/github-mcp).
   const modernMeta = {
     'io.modelcontextprotocol/protocolVersion': '2026-07-28',
     'io.modelcontextprotocol/clientCapabilities': {},
@@ -326,7 +325,7 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   assert.equal(modernReplies.length, 2);
   assert.equal(modernReplies[0].result.resultType, 'complete');
   assert.equal(modernReplies[1].result.isError, false);
-  assert.equal(modernReplies[1].result.structuredContent.count, 9);
+  assert.equal(modernReplies[1].result.structuredContent.count, 10);
   assert.ok(
     modernReplies[1].result.structuredContent.profiles.some(
       p => p.manifest?.id === 'vcs/github-mcp' && p.mcpToolName === 'vcs.github-mcp',
