@@ -16,6 +16,28 @@ export const MCP_HTTP_SECURITY_HEADERS = Object.freeze({
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const BEARER_RE = /^Bearer\s+([A-Za-z0-9._~+/=-]+)$/i;
+
+function authenticateCaller(headers, callerAuth) {
+  if (!callerAuth) return { ok: true };
+  if (typeof callerAuth === 'function') {
+    const result = callerAuth(headers);
+    if (result && typeof result.then === 'function') {
+      return result.then(ok => ok ? { ok: true } : { ok: false });
+    }
+    return result ? { ok: true } : { ok: false };
+  }
+  const auth = headers?.authorization;
+  if (typeof auth !== 'string') return { ok: false };
+  const match = BEARER_RE.exec(auth.trim());
+  if (!match) return { ok: false };
+  const expected = callerAuth.token;
+  const provided = match[1];
+  if (typeof expected !== 'string' || expected.length < 16 || provided.length !== expected.length) return { ok: false };
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
+  return diff === 0 ? { ok: true } : { ok: false };
+}
 
 function extractHostName(hostHeader) {
   if (typeof hostHeader !== 'string' || !hostHeader.trim() || hostHeader.length > 320) return null;
@@ -103,6 +125,7 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
   const loopbackOnly = Boolean(options.loopbackOnly);
   const allowedOrigins = Array.isArray(options.allowedOrigins) ? [...options.allowedOrigins] : null;
   const extraHeaders = options.extraHeaders ?? {};
+  const callerAuth = options.callerAuth ?? null;
 
   return async function handleMcpHttpRequest(request, response) {
     const guard = validateMcpHttpOriginAndHost(request.headers, { loopbackOnly, allowedOrigins });
@@ -117,6 +140,13 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
     if (request.method !== 'POST') {
       sendJson(response, 405, { error: 'method_not_allowed' }, { ...headersBase, Allow: 'POST, OPTIONS' });
       return;
+    }
+    if (callerAuth) {
+      const authResult = await authenticateCaller(request.headers, callerAuth);
+      if (!authResult.ok) {
+        sendJson(response, 401, { error: 'unauthorized' }, { ...headersBase, 'WWW-Authenticate': 'Bearer' });
+        return;
+      }
     }
     const mode = resolveResponseMode(request.headers.accept);
     if (!mode) { sendJson(response, 406, { error: 'not_acceptable' }, headersBase); return; }

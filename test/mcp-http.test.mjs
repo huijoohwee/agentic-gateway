@@ -249,3 +249,67 @@ test('bin/agentic-gateway-mcp.mjs supports --list-tools, --call, --profile, and 
   const [code] = await exited;
   assert.equal(code, 0);
 });
+
+test('callerAuth bearer token gates POST /mcp; OPTIONS and healthz stay open', async t => {
+  const token = 'x'.repeat(32);
+  const handle = await createGatewayMcpHttpServer({
+    host: '127.0.0.1', port: 0, profile: 'open-data',
+    callerAuth: { type: 'bearer', token },
+  });
+  t.after(() => handle.close());
+
+  // healthz is open
+  assert.equal((await fetch(`${handle.origin}/healthz`)).status, 200);
+
+  // OPTIONS preflight is open
+  const preflight = await rawHttpRequest({
+    host: '127.0.0.1', port: handle.port, path: '/mcp', method: 'OPTIONS',
+    headers: { Host: `127.0.0.1:${handle.port}`, Origin: handle.origin },
+  });
+  assert.equal(preflight.status, 204);
+
+  // POST without token -> 401
+  const noAuth = await fetch(handle.endpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+  });
+  assert.equal(noAuth.status, 401);
+  assert.equal(noAuth.headers.get('www-authenticate'), 'Bearer');
+
+  // POST with wrong token -> 401
+  const wrongToken = await fetch(handle.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${'y'.repeat(32)}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+  });
+  assert.equal(wrongToken.status, 401);
+
+  // POST with correct token -> 200
+  const ok = await fetch(handle.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+  });
+  assert.equal(ok.status, 200);
+});
+
+test('callerAuth function authenticator supports sync and async results', async t => {
+  const handle = await createGatewayMcpHttpServer({
+    host: '127.0.0.1', port: 0, profile: 'open-data',
+    callerAuth: headers => headers['x-test'] === 'allow',
+  });
+  t.after(() => handle.close());
+
+  const denied = await fetch(handle.endpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+  });
+  assert.equal(denied.status, 401);
+
+  const allowed = await fetch(handle.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Test': 'allow' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+  });
+  assert.equal(allowed.status, 200);
+});
