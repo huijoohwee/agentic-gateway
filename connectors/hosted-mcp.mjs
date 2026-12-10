@@ -7,6 +7,10 @@ const VERSION = '2026-07-28';
 const MAX_BYTES = 480_000;
 const CLOUDFLARE_TOOLS = Object.freeze(['whoami', 'docs', 'search', 'execute']);
 const SUPABASE_TOOLS = Object.freeze(['list_tables', 'list_extensions', 'list_migrations']);
+const BYTEPLUS_SUPABASE_TOOLS = Object.freeze(['list_tables', 'list_extensions', 'list_migrations']);
+const BYTEPLUS_SUPABASE_ENDPOINT = 'https://mcp.supabase.bytepluses.com/mcp';
+const BYTEPLUS_REGION_PATTERN = /^[a-z]{2}-[a-z]+-\d+$/;
+const BYTEPLUS_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9._~+/-]+=*$/;
 const API_KEY_PATTERN = /^[A-Za-z0-9._-]{8,256}$/;
 
@@ -40,6 +44,30 @@ function bindProvider(binding) {
     url.search = new URLSearchParams({project_ref: binding.projectRef, read_only: 'true', features: 'database'});
     return {provider, scope: binding.projectRef, endpoint: url.href, tools: SUPABASE_TOOLS, reserve};
   }
+  if (provider === 'byteplus-supabase') {
+    fields(binding, ['provider', 'region', 'workspace_id', 'branch_id', 'reserve']);
+    requireValue(scopeId(binding.region, BYTEPLUS_REGION_PATTERN), 'MCP_REGION_REQUIRED');
+    requireValue(scopeId(binding.workspace_id, BYTEPLUS_ID_PATTERN), 'MCP_WORKSPACE_REQUIRED');
+    requireValue(scopeId(binding.branch_id, BYTEPLUS_ID_PATTERN), 'MCP_BRANCH_REQUIRED');
+    const url = new URL(BYTEPLUS_SUPABASE_ENDPOINT);
+    url.search = new URLSearchParams({
+      region: binding.region,
+      workspace_id: binding.workspace_id,
+      branch_id: binding.branch_id,
+      read_only: 'true',
+      features: 'database',
+    });
+    return {
+      provider,
+      scope: `${binding.region}/${binding.workspace_id}/${binding.branch_id}`,
+      region: binding.region,
+      workspace_id: binding.workspace_id,
+      branch_id: binding.branch_id,
+      endpoint: url.href,
+      tools: BYTEPLUS_SUPABASE_TOOLS,
+      reserve,
+    };
+  }
   requireValue(provider === GOOGLE_MAPS_MCP_PROVIDER, 'MCP_UNKNOWN_PROVIDER');
   fields(binding, ['provider', 'projectId', 'userProject', 'allowProSku', 'authMode', 'reserve']);
   const projectId = Object.hasOwn(binding, 'projectId')
@@ -66,6 +94,31 @@ function bindProvider(binding) {
 function toolArguments(binding, tool, args) {
   if (binding.provider === GOOGLE_MAPS_MCP_PROVIDER) {
     return admitGoogleMapsMcpTool(tool, args, {allowProSku: binding.allowProSku});
+  }
+  if (binding.provider === 'byteplus-supabase') {
+    const scopeFields = {region: binding.region, workspace_id: binding.workspace_id, branch_id: binding.branch_id};
+    switch (tool) {
+      case 'list_extensions':
+      case 'list_migrations':
+        fields(args, []);
+        return {arguments: {...scopeFields}};
+      case 'list_tables': {
+        fields(args, ['schemas', 'verbose']);
+        const result = {...scopeFields};
+        if (Object.hasOwn(args, 'schemas')) {
+          requireValue(Array.isArray(args.schemas) && args.schemas.length <= 64, 'MCP_INVALID_SCHEMAS');
+          result.schemas = Array.from(args.schemas);
+          requireValue(result.schemas.every(name => typeof name === 'string' && name.length > 0 && name.length <= 63),
+            'MCP_INVALID_SCHEMAS');
+        }
+        if (Object.hasOwn(args, 'verbose')) {
+          requireValue(typeof args.verbose === 'boolean', 'MCP_INVALID_VERBOSE');
+          result.verbose = args.verbose;
+        }
+        return {arguments: result};
+      }
+      default: throw new Error('MCP_UNSUPPORTED_TOOL');
+    }
   }
   switch (tool) {
     case 'whoami':
@@ -229,6 +282,8 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
     if (provider === 'supabase') {
       requireValue(!Object.hasOwn(request, 'projectId'), 'MCP_SCOPE_CONFLICT');
       requireValue(Object.hasOwn(request, 'projectRef') && request.projectRef === binding.scope, 'MCP_PROJECT_MISMATCH');
+    } else if (provider === 'byteplus-supabase') {
+      requireValue(!Object.hasOwn(request, 'projectRef') && !Object.hasOwn(request, 'projectId'), 'MCP_SCOPE_CONFLICT');
     } else if (provider === GOOGLE_MAPS_MCP_PROVIDER) {
       requireValue(!Object.hasOwn(request, 'projectRef'), 'MCP_SCOPE_CONFLICT');
       if (Object.hasOwn(request, 'projectId')) {

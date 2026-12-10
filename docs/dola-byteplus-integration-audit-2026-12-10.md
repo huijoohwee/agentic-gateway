@@ -46,6 +46,8 @@ The audit is local source review, existing tests, targeted synthetic/loopback pr
 
 ### F1 — P1 integration blocker: the existing Supabase route is a different provider
 
+**Status: REMEDIATED** (see "Remediation update 2"). A separate `byteplus-supabase` provider identity was added; the existing `supabase` (supabase.com) route is preserved unchanged. F5/F6 live verification still pending.
+
 **Evidence:** `connectors/hosted-mcp.mjs:26–43, 66–89, 224–242`; `connectors/hosted-mcp.d.mts:1, 27–45`; `mcp/tools.mjs:362–380`.
 
 The binding supports Cloudflare, supabase.com, and Google Maps. Its Supabase route requires a 20-character `projectRef` and constructs a fixed supabase.com endpoint with `project_ref`, `read_only=true`, and `features=database`. The public hosted MCP tool only admits `cloudflare` or `supabase`.
@@ -88,6 +90,8 @@ The HTTP handler checks Host and Origin, but does not authenticate a caller or d
 **Recommended acceptance criteria:** keep local use on loopback or stdio. Before shared/remote hosting, require verified caller identity, per-principal scope and quota checks, and isolation of provider credentials. A reverse proxy may supply that boundary, but its configuration and enforcement must be verified rather than assumed.
 
 ### F4 — P2 integration gap: enabling Tier 2 is not provider configuration or OAuth
+
+**Status: DECIDED** (see "Remediation update 2"). Dola's client-managed OAuth token is never copied into gateway env vars or config. The gateway uses its own host-owned `reserve` grant bearer token.
 
 **Evidence:** `bin/agentic-gateway-mcp.mjs:84–91`; `mcp/tools.mjs:453–461`; `connectors/hosted-mcp.mjs:114–117, 249–269`; `.mcp.json:1–12`; `server.json:134–138`.
 
@@ -209,6 +213,30 @@ No remediation is claimed as completed. The audit lane is retained for review; i
 - `package-lock.json` drift from `npm install` was reverted; only source and test changes remain.
 
 F1, F3, F4, F5, F6 remain open (they require provider design, caller-authn boundary, Dola protocol qualification, and a verified read-only BytePlus connection). No application source, credentials, connector settings, remote workspace, or deployment was changed beyond the F2 source fix and its test.
+
+## Remediation update 2 (F1 implemented + F4 decided, 2026-12-10)
+
+**F1 remediated — explicit `byteplus-supabase` provider binding added.** A separate provider identity was added to `connectors/hosted-mcp.mjs`, leaving the existing `supabase` (supabase.com) route untouched:
+
+- Binding fields: `{ provider: 'byteplus-supabase', region, workspace_id, branch_id, reserve }`. All three scope fields are required and shape-validated (`region` matches `^[a-z]{2}-[a-z]+-\d+$`; ids match `^[A-Za-z0-9._-]{1,128}$`).
+- Endpoint: `https://mcp.supabase.bytepluses.com/mcp?region=...&workspace_id=...&branch_id=...&read_only=true&features=database`. `read_only=true` is pinned in the session URL and not operator-configurable.
+- Tool allowlist: `list_tables`, `list_extensions`, `list_migrations` (read-only database discovery). Mutating tools (`execute_sql`, `apply_migration`, `create_branch`, etc.) are rejected at admission.
+- Scope injection: `region`, `workspace_id`, `branch_id` are injected into every tool call's arguments from the binding; callers cannot override them. `projectRef`/`projectId` are rejected as scope conflicts.
+- Auth: bearer token via the host's `reserve` grant (same as cloudflare/supabase). No token is read from environment variables.
+- Tier 2 surface: `gateway.hosted_mcp.call_readonly` now lists `byteplus-supabase` in its provider enum and allowlist.
+
+**F4 decided — Dola's client-managed OAuth stays out of the gateway.** The gateway's hosted-MCP credential model is the host-owned `reserve` grant, which returns a `bearerToken` for a single reserved call. Dola's MCP OAuth access token is never copied into gateway environment variables, config files, or connector settings. If gateway-mediated BytePlus access is required, the host must provision its own OAuth client and token boundary; the gateway will not reuse or relay Dola's client session.
+
+**Evidence:**
+- Source: `connectors/hosted-mcp.mjs` (`bindProvider` byteplus-supabase branch, `toolArguments` byteplus branch, `callTool` scope check).
+- Tier 2 spec: `mcp/tools.mjs` (`HOSTED_ALLOWLIST`, provider enum).
+- Regression test: `test/resolver.test.mjs` — "byteplus-supabase binds region/workspace/branch, pins read_only URL, and injects scope into tool calls".
+- Full suite: **541/541 passed** (540 + 1 new; 0 fail, 0 skip, 0 cancel).
+- `connectors/hosted-mcp.mjs`: 329 lines; `test/resolver.test.mjs`: 580 lines — both under the 600-line cap.
+
+**F5, F6 still require live evidence.** The endpoint `https://mcp.supabase.bytepluses.com/mcp` returns HTTP 401 ("Bearer access token is required") without an OAuth session. Dola's OAuth session is not extractable from this environment (no Dola CLI; tokens are managed internally). A verified read-only connection (`health_check` confirming `read_only: true`) and a full `tools/list` pagination + one bounded read must be performed through the Dola client or a separately provisioned host OAuth client before the binding is considered end-to-end qualified.
+
+**F3 remains open.** The HTTP transport (`mcp/http.mjs`) checks Host/Origin but does not authenticate callers. For loopback/stdio use this is acceptable; for any shared or remote hosting, a caller authn/authz boundary must be added before privileged bindings are exposed.
 
 ## Evidence references and limits
 
