@@ -180,6 +180,36 @@ test('byteplus-supabase binds region/workspace/branch, pins read_only URL, and i
   }
 });
 
+test('self-hosted-mcp binds arbitrary HTTPS endpoint, host-pinned allowlist, and passes arguments through', async () => {
+  const endpoint = 'https://mcp.example.com/functions/v1/mcp';
+  const sent = [];
+  const binding = {provider: 'self-hosted-mcp', endpoint, tools: ['whoami', 'list_records'], reserve: freeGrant};
+  const gateway = await createHostedMcpGateway([binding], {
+    fetchImpl(url, options) {
+      const wire = JSON.parse(options.body);
+      const headers = new Headers(options.headers);
+      sent.push([url, wire.params.name, wire.params.arguments, headers.get('authorization')]);
+      return jsonReply(wire.id, {content: [{type: 'text', text: wire.params.name}]});
+    }});
+  await gateway.callTool({provider: 'self-hosted-mcp', tool: 'whoami'});
+  await gateway.callTool({provider: 'self-hosted-mcp', tool: 'list_records', arguments: {limit: 10, cursor: 'abc'}});
+  assert.equal(sent[0][0], endpoint);
+  assert.equal(sent[0][1], 'whoami');
+  assert.deepEqual(sent[0][2], {});
+  assert.equal(sent[0][3], 'Bearer fixture-self-hosted-mcp');
+  assert.deepEqual(sent[1][2], {limit: 10, cursor: 'abc'});
+  for (const invalid of [
+    {...binding, endpoint: 'http://mcp.example.com/mcp'}, {...binding, endpoint: 'not-a-url'},
+    {...binding, tools: []}, {...binding, tools: ['bad name']}, {...binding, tools: ['1bad']},
+    {...binding, tools: new Array(65).fill('t')}, {...binding, projectRef: 'x'},
+  ]) await assert.rejects(createHostedMcpGateway([invalid], {fetchImpl() {}}), /MCP_/);
+  for (const request of [
+    {provider: 'self-hosted-mcp', tool: 'execute_sql'},
+    {provider: 'self-hosted-mcp', tool: 'whoami', projectRef: 'x'},
+    {provider: 'self-hosted-mcp', tool: 'whoami', projectId: 'y'},
+  ]) await assert.rejects(gateway.callTool(request), /MCP_/);
+});
+
 test('only a current, exact, free-plan, provider-capped one-call reservation can dispatch', async () => {
   for (const changes of [{effect: {}}, {freeTier: undefined}, {freeTier: false}, {providerHardCapUsd: undefined},
     {providerHardCapUsd: '0'}, {providerHardCapUsd: 0.01}, {reservedCalls: 0}, {reservedCalls: 2},
@@ -429,9 +459,7 @@ test('google-maps refuses unapproved Pro SKUs, dual/missing credentials, wrong O
   ]) {
     const gw = await createHostedMcpGateway([{
       provider: 'google-maps', ...(authMode ? {authMode} : {}),
-      reserve(effect) {
-        return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, ...badGrant};
-      },
+      reserve: effect => ({effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, ...badGrant}),
     }], {fetchImpl});
     await assert.rejects(gw.callTool({
       provider: 'google-maps', tool: 'resolve_maps_urls', arguments: {urls: ['https://maps.app.goo.gl/abc123']},
@@ -442,10 +470,7 @@ test('google-maps refuses unapproved Pro SKUs, dual/missing credentials, wrong O
   let proSent = 0;
   const proGateway = await createHostedMcpGateway([{
     provider: 'google-maps', allowProSku: true,
-    reserve(effect) {
-      assert.equal(effect.skuTier, 'pro');
-      return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'};
-    },
+    reserve: effect => { assert.equal(effect.skuTier, 'pro'); return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'}; },
   }], {fetchImpl(url, {body}) {
     proSent++;
     assert.equal(url, mapsEndpoint);
@@ -481,9 +506,7 @@ test('google-maps enforces $0 hard-cap grants, SSE streamable HTTP, byte cap, re
 
   const sseGateway = await createHostedMcpGateway([{
     provider: 'google-maps',
-    reserve(effect) {
-      return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 5_000, apiKey: 'AIzaSyDemoKeyCap0'};
-    },
+    reserve: effect => ({effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 5_000, apiKey: 'AIzaSyDemoKeyCap0'}),
   }], {fetchImpl(_url, {body, signal}) {
     assert.ok(signal instanceof AbortSignal);
     const {id} = JSON.parse(body);
@@ -498,9 +521,7 @@ test('google-maps enforces $0 hard-cap grants, SSE streamable HTTP, byte cap, re
 
   const oversizedGateway = await createHostedMcpGateway([{
     provider: 'google-maps',
-    reserve(effect) {
-      return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'};
-    },
+    reserve: effect => ({effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'}),
   }], {fetchImpl() {
     return new Response('x'.repeat(480_001), {headers: {'content-type': 'application/json'}});
   }});
@@ -527,9 +548,7 @@ test('google-maps enforces $0 hard-cap grants, SSE streamable HTTP, byte cap, re
   t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
   const redirectGateway = await createHostedMcpGateway([{
     provider: 'google-maps',
-    reserve(effect) {
-      return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'};
-    },
+    reserve: effect => ({effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'}),
   }], {fetchImpl(_url, options) {
     return fetch('http://127.0.0.1:' + server.address().port + '/mcp', options);
   }});

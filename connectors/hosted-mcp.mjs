@@ -2,6 +2,9 @@ import {
   admitGoogleMapsMcpTool, GOOGLE_MAPS_MCP_ENDPOINT, GOOGLE_MAPS_MCP_OAUTH_SCOPE,
   GOOGLE_MAPS_MCP_PROVIDER, GOOGLE_MAPS_MCP_SERVICE, googleMapsMcpTools, validateGoogleMapsProjectId,
 } from './google-maps-mcp.mjs';
+import {
+  TIKTOK_ADS_PROVIDER, tiktokAdsTools, admitTiktokAdsTool, callTiktokAdsReadonly,
+} from './tiktok-ads.mjs';
 
 const VERSION = '2026-07-28';
 const MAX_BYTES = 480_000;
@@ -13,6 +16,13 @@ const BYTEPLUS_REGION_PATTERN = /^[a-z]{2}-[a-z]+-\d+$/;
 const BYTEPLUS_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9._~+/-]+=*$/;
 const API_KEY_PATTERN = /^[A-Za-z0-9._-]{8,256}$/;
+// Self-hosted MCP servers (e.g. a Supabase Edge Function MCP) bind to an arbitrary
+// HTTPS endpoint. The host operator pins the exact tool allowlist in the binding;
+// no vendor-specific scope injection is performed — caller credentials carry identity.
+const SELF_HOSTED_ENDPOINT_MAX = 2048;
+const SELF_HOSTED_TOOL_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,127}$/;
+const SELF_HOSTED_MAX_TOOLS = 64;
+const SELF_HOSTED_MAX_ARG_BYTES = 64_000;
 
 function requireValue(ok, reason) {
   if (!ok) throw new Error(reason);
@@ -68,6 +78,36 @@ function bindProvider(binding) {
       reserve,
     };
   }
+  if (provider === TIKTOK_ADS_PROVIDER) {
+    fields(binding, ['provider', 'advertiserId', 'reserve']);
+    requireValue(scopeId(binding.advertiserId, /^\d{1,32}$/), 'MCP_ADVERTISER_REQUIRED');
+    return {
+      provider,
+      scope: binding.advertiserId,
+      advertiserId: binding.advertiserId,
+      endpoint: 'https://business-api.tiktok.com/open_api/v1.3/',
+      tools: tiktokAdsTools,
+      reserve,
+    };
+  }
+  if (provider === 'self-hosted-mcp') {
+    fields(binding, ['provider', 'endpoint', 'tools', 'reserve']);
+    requireValue(typeof binding.endpoint === 'string' && /^https:\/\//.test(binding.endpoint) &&
+      binding.endpoint.length <= SELF_HOSTED_ENDPOINT_MAX, 'MCP_ENDPOINT_REQUIRED');
+    requireValue(Array.isArray(binding.tools) && binding.tools.length > 0 &&
+      binding.tools.length <= SELF_HOSTED_MAX_TOOLS, 'MCP_TOOLS_REQUIRED');
+    requireValue(
+      binding.tools.every(t => typeof t === 'string' && SELF_HOSTED_TOOL_NAME_PATTERN.test(t)),
+      'MCP_INVALID_TOOL_NAME',
+    );
+    return {
+      provider,
+      scope: binding.endpoint,
+      endpoint: binding.endpoint,
+      tools: Object.freeze([...binding.tools]),
+      reserve,
+    };
+  }
   requireValue(provider === GOOGLE_MAPS_MCP_PROVIDER, 'MCP_UNKNOWN_PROVIDER');
   fields(binding, ['provider', 'projectId', 'userProject', 'allowProSku', 'authMode', 'reserve']);
   const projectId = Object.hasOwn(binding, 'projectId')
@@ -92,6 +132,9 @@ function bindProvider(binding) {
 }
 
 function toolArguments(binding, tool, args) {
+  if (binding.provider === TIKTOK_ADS_PROVIDER) {
+    return admitTiktokAdsTool(tool, args, {advertiserId: binding.advertiserId});
+  }
   if (binding.provider === GOOGLE_MAPS_MCP_PROVIDER) {
     return admitGoogleMapsMcpTool(tool, args, {allowProSku: binding.allowProSku});
   }
@@ -119,6 +162,15 @@ function toolArguments(binding, tool, args) {
       }
       default: throw new Error('MCP_UNSUPPORTED_TOOL');
     }
+  }
+  if (binding.provider === 'self-hosted-mcp') {
+    // Caller-supplied arguments pass through verbatim; the binding's tool allowlist
+    // (binding.tools) gates which tools may be invoked. Identity comes from the
+    // host-reserved bearer token, not scope fields injected here.
+    const payload = args ?? {};
+    requireValue(payload && typeof payload === 'object' && !Array.isArray(payload), 'MCP_INVALID_ARGUMENTS');
+    requireValue(JSON.stringify(payload).length <= SELF_HOSTED_MAX_ARG_BYTES, 'MCP_ARGUMENTS_TOO_LARGE');
+    return { arguments: payload };
   }
   switch (tool) {
     case 'whoami':
@@ -307,6 +359,19 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
       grant.reservedCalls === 1, 'MCP_ZERO_COST_RESERVATION_REQUIRED');
     const remainingMs = grant.expiresAt - Date.now();
     requireValue(Number.isSafeInteger(grant.expiresAt) && remainingMs > 0, 'MCP_RESERVATION_EXPIRED');
+    if (provider === TIKTOK_ADS_PROVIDER) {
+      requireValue(typeof grant.appId === 'string' && grant.appId.trim() &&
+        typeof grant.appSecret === 'string' && grant.appSecret.trim(), 'MCP_TIKTOK_CREDENTIALS_REQUIRED');
+      return callTiktokAdsReadonly({
+        tool,
+        arguments: Object.hasOwn(request, 'arguments') ? request.arguments : {},
+        advertiserId: binding.advertiserId,
+        appId: grant.appId,
+        appSecret: grant.appSecret,
+        fetchImpl,
+        signal,
+      });
+    }
     const credentialHeaders = authHeaders(binding, grant, admitted.skuTier);
     signal?.throwIfAborted();
     const deadline = AbortSignal.timeout(Math.min(30_000, remainingMs));

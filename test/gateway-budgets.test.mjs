@@ -51,6 +51,7 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'web/app-capabilities': 'web-app-capabilities.mjs',
   'open-data/public-catalog': 'open-data-catalog.mjs',
   'data/lark-base-database': 'lark-base-database.mjs',
+  'ads/tiktok-ads': 'tiktok-ads.mjs',
 });
 
 function trackedAndAuthoredFiles() {
