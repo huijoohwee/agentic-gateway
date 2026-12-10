@@ -155,7 +155,7 @@ const { handler: gatewayHandler } = await createGatewayHandler({
         projectRef: SUPABASE_PROJECT_REF,
         reserve: async (effect) => ({
           effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1,
-          expiresAt: Date.now() + 30_000,
+          expiresAt: Date.now() + 30_000, bearerToken: 'supabase_test_bearer_token',
         }),
       },
     ],
@@ -200,14 +200,15 @@ const server = createServer(async (req, res) => {
       const lark = await larkClient.read();
       const supabase = await callMcp('gateway.hosted_mcp.call_readonly',
         { provider: 'supabase', tool: 'list_tables', arguments: {} });
+      const supabaseReply = JSON.parse(supabase.reply?.content?.[0]?.text ?? '{}');
       const result = {
         tiktok: { code: tiktok.code, count: tiktok.list?.length, firstCampaign: tiktok.list?.[0]?.campaign_name },
         larkBase: { rowCount: lark.rowCount, source: lark.source, firstRow: lark.rows?.[0]?.id },
-        supabase: { tableCount: supabase.reply?.tables?.length, firstTable: supabase.reply?.tables?.[0]?.name },
+        supabase: { tableCount: supabaseReply.tables?.length, firstTable: supabaseReply.tables?.[0]?.name },
         compatibility: {
           tiktokHasCampaignId: tiktok.list?.[0] && 'campaign_id' in tiktok.list[0],
           larkHasCampaignField: lark.rows?.[0] && Object.keys(lark.rows[0]).some(k => k.includes('campaign')),
-          supabaseHasCampaignsTable: supabase.reply?.tables?.some(t => t.name === 'tiktok_campaigns'),
+          supabaseHasCampaignsTable: supabaseReply.tables?.some(t => t.name === 'tiktok_campaigns'),
         },
       };
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
