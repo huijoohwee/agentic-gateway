@@ -384,6 +384,28 @@ test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio 
   assert.equal(speech.byteLength, 48);
 });
 
+test('tools: Tier 2 hosted-mcp upstream isError surfaces at the public envelope', async () => {
+  const server = createGatewayMcpServer({
+    enableTier2: true,
+    env: {},
+    hostedMcpGateway: {
+      async callTool() {
+        return { isError: true, content: [{ type: 'text', text: 'AUDIT_UPSTREAM_DENIED' }] };
+      },
+    },
+  });
+
+  const response = await server.handleRequest(modernReq(1, 'tools/call', {
+    name: 'gateway.hosted_mcp.call_readonly',
+    arguments: { provider: 'supabase', tool: 'list_tables' },
+  }));
+
+  assert.equal(response.result.isError, true);
+  assert.equal(response.result.structuredContent.ok, false);
+  assert.equal(response.result.structuredContent.code, 'HOSTED_MCP_UPSTREAM_ERROR');
+  assert.match(response.result.structuredContent.message, /AUDIT_UPSTREAM_DENIED/);
+});
+
 test('webmcp: feature-detects document.modelContext before navigator.modelContext with Tier 1 parity and dispose()', async () => {
   const unsupported = await registerGatewayWebMcp({});
   assert.equal(unsupported.supported, false);

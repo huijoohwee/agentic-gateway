@@ -377,7 +377,17 @@ function buildTier2Specs(ctx) {
           ...(args.provider === 'supabase' ? { projectRef: ctx.getSupabaseProjectRef() } : {}),
           ...(args.arguments ? { arguments: args.arguments } : {}),
         };
-        return { provider: args.provider, tool: args.tool, reply: await gateway.callTool(request, { signal }) };
+        const reply = await gateway.callTool(request, { signal });
+        // Upstream MCP tool results may carry isError without throwing (rpcReply preserves them).
+        // Surface that failure at the public envelope instead of masking it as a success.
+        if (reply && reply.isError === true) {
+          const upstreamText = Array.isArray(reply.content)
+            ? reply.content.filter(c => c && c.type === 'text').map(c => c.text).join('\n').slice(0, 1024)
+            : '';
+          throw refusal('HOSTED_MCP_UPSTREAM_ERROR',
+            upstreamText || `Hosted MCP ${args.provider}/${args.tool} returned an error result`);
+        }
+        return { provider: args.provider, tool: args.tool, reply };
       }),
     spec('gateway.audio.transcribe_local', 'Transcribe Audio via Server-Pinned Loopback Endpoint',
       'Transcribe bounded base64 audio on a verified $0 loopback /v1 server configured via AGENTIC_GATEWAY_AUDIO_BASE_URL.',
