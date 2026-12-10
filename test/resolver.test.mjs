@@ -55,6 +55,12 @@ const projectRef = 'abcdefghijklmnopqrst';
 const cfEndpoint = 'https://mcp.cloudflare.com/mcp';
 const sbEndpoint = 'https://mcp.supabase.com/mcp?project_ref=' + projectRef + '&read_only=true&features=database';
 const secondary = {provider: 'supabase', projectRef, tool: 'list_tables'};
+const bpRegion = 'ap-southeast-1';
+const bpWorkspace = 'ws_abc123';
+const bpBranch = 'br_main_001';
+const bpEndpoint = `https://mcp.supabase.bytepluses.com/mcp?region=${bpRegion}&workspace_id=${bpWorkspace}&branch_id=${bpBranch}&read_only=true&features=database`;
+const bpSecondary = {provider: 'byteplus-supabase', tool: 'list_tables'};
+const bpBinding = {provider: 'byteplus-supabase', region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch};
 
 function freeGrant(effect) {
   return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1,
@@ -135,6 +141,43 @@ test('duplicate bindings, ambiguous selectors and out-of-scope tools refuse befo
   }
   assert.equal(reserved, 0);
   assert.equal(sent, 0);
+});
+
+test('byteplus-supabase binds region/workspace/branch, pins read_only URL, and injects scope into tool calls', async () => {
+  const sent = [];
+  const gateway = await createHostedMcpGateway([{...bpBinding, reserve: freeGrant}], {
+    fetchImpl(url, options) {
+      const wire = JSON.parse(options.body);
+      sent.push([url, wire.params.name, wire.params.arguments]);
+      return jsonReply(wire.id, {content: [{type: 'text', text: wire.params.name}]});
+    },
+  });
+  await gateway.callTool({...bpSecondary, arguments: {schemas: ['public'], verbose: true}});
+  await gateway.callTool({...bpSecondary, tool: 'list_extensions'});
+  await gateway.callTool({...bpSecondary, tool: 'list_migrations'});
+  assert.equal(sent[0][0], bpEndpoint);
+  assert.deepEqual(sent[0][2], {region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch,
+    schemas: ['public'], verbose: true});
+  assert.deepEqual(sent[1][2], {region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch});
+  assert.deepEqual(sent[2][2], {region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch});
+  for (const invalid of [
+    {...bpBinding, region: 'bad-region'},
+    {...bpBinding, workspace_id: ''},
+    {...bpBinding, branch_id: 'x'.repeat(129)},
+    {...bpBinding, projectRef},
+    {...bpBinding, read_only: false},
+  ]) {
+    await assert.rejects(createHostedMcpGateway([{...invalid, reserve: freeGrant}], {fetchImpl() {}}), /MCP_/);
+  }
+  for (const request of [
+    {...bpSecondary, projectRef},
+    {...bpSecondary, projectId: 'x'},
+    {...bpSecondary, tool: 'execute_sql'},
+    {...bpSecondary, tool: 'whoami'},
+    {...bpSecondary, arguments: {region: 'other'}},
+  ]) {
+    await assert.rejects(gateway.callTool(request), /MCP_/);
+  }
 });
 
 test('only a current, exact, free-plan, provider-capped one-call reservation can dispatch', async () => {

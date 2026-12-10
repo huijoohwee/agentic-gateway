@@ -42,6 +42,7 @@ const PRESET_POLICY = 'Dev-only until explicit operator approval';
 const HOSTED_ALLOWLIST = Object.freeze({
   cloudflare: Object.freeze(['whoami', 'docs', 'search']),
   supabase: Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
+  'byteplus-supabase': Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
 });
 const AUDIO_FORMATS = Object.freeze(['wav', 'mp3', 'mp4', 'mpeg', 'mpga', 'm4a', 'ogg', 'flac', 'webm']);
 const MAX_AUDIO_BYTES = 180_000;
@@ -362,9 +363,9 @@ function buildTier1Specs(ctx) {
 function buildTier2Specs(ctx) {
   return [
     spec('gateway.hosted_mcp.call_readonly', 'Call Read-Only Hosted MCP Tool ($0 Reserved)',
-      'Invoke an allowlisted read-only Cloudflare (whoami/docs/search) or Supabase (list_*) MCP tool under a host $0 reservation; execute is hard-blocked.',
+      'Invoke an allowlisted read-only Cloudflare (whoami/docs/search), Supabase (list_*), or BytePlus Supabase (list_*) MCP tool under a host $0 reservation; execute is hard-blocked.',
       obj({
-        provider: { type: 'string', enum: ['cloudflare', 'supabase'] },
+        provider: { type: 'string', enum: ['cloudflare', 'supabase', 'byteplus-supabase'] },
         tool: { type: 'string', enum: ['whoami', 'docs', 'search', 'list_tables', 'list_extensions', 'list_migrations'] },
         arguments: dynamicBag,
       }, ['provider', 'tool']), TIER2_READ_ANNOTATIONS, async (args, signal) => {
