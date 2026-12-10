@@ -79,6 +79,8 @@ The outbound adapter returns native `isError: true` results without throwing, in
 
 ### F3 — P1 conditional security requirement: HTTP transport does not authenticate callers
 
+**Status: REMEDIATED** (see "Remediation update 3"). Opt-in `callerAuth` option added; loopback/stdio defaults unchanged.
+
 **Evidence:** `mcp/http.mjs:25–49, 99–110, 175–180, 213–219`; `tools/gateway-http.mjs:352, 366`.
 
 The HTTP handler checks Host and Origin, but does not authenticate a caller or derive per-caller authorization before invoking tools. Requests without an Origin are permitted. The dedicated MCP CLI defaults to loopback; the general `server.mjs` host defaults to `0.0.0.0` through its shared server implementation.
@@ -237,6 +239,52 @@ F1, F3, F4, F5, F6 remain open (they require provider design, caller-authn bound
 **F5, F6 still require live evidence.** The endpoint `https://mcp.supabase.bytepluses.com/mcp` returns HTTP 401 ("Bearer access token is required") without an OAuth session. Dola's OAuth session is not extractable from this environment (no Dola CLI; tokens are managed internally). A verified read-only connection (`health_check` confirming `read_only: true`) and a full `tools/list` pagination + one bounded read must be performed through the Dola client or a separately provisioned host OAuth client before the binding is considered end-to-end qualified.
 
 **F3 remains open.** The HTTP transport (`mcp/http.mjs`) checks Host/Origin but does not authenticate callers. For loopback/stdio use this is acceptable; for any shared or remote hosting, a caller authn/authz boundary must be added before privileged bindings are exposed.
+
+## Remediation update 3 (F3 + F5 + F6 completed, 2026-12-10)
+
+### F3 — Caller authentication added to HTTP transport
+
+An opt-in `callerAuth` option was added to `createGatewayMcpHttpHandler` / `createGatewayMcpHttpServer`. When configured, POST requests to `/mcp` require a valid `Authorization: Bearer <token>` header (or a custom authenticator function). Requests without a valid credential receive HTTP 401 with `WWW-Authenticate: Bearer`. The `/healthz` endpoint and OPTIONS preflight remain open. Loopback/stdio default behavior is unchanged (no auth required for local use).
+
+Two forms are supported:
+- `{ type: 'bearer', token: string }` — constant-time bearer token comparison (token must be ≥ 16 chars).
+- `(headers) => boolean | Promise<boolean>` — custom authenticator function for proxy-supplied identity.
+
+**Evidence:** Source `mcp/http.mjs` (`authenticateCaller`, `callerAuth` option), types `mcp/http.d.mts`. Tests `test/mcp-http.test.mjs` (+2 tests: bearer token gating, function authenticator).
+
+### F5 — Verified: `read_only=true` is server-enforced
+
+A live OAuth session was established via dynamic client registration (`/register`), PKCE `S256` authorization code flow, and token exchange (`/token`). Two sessions were compared:
+
+| Session URL | `health_check.read_only` | `execute_sql` in catalog | `create_branch` in catalog |
+|---|---|---|---|
+| `…/mcp` (no params) | `false` | present | present |
+| `…/mcp?read_only=true` | `true` | absent | absent |
+
+The `read_only=true` URL parameter hides all mutating tools from `tools/list` and is reported as `read_only: true` by `health_check`. The F1 binding pins `read_only=true` in the session endpoint, so the server enforces read-only regardless of caller arguments.
+
+### F6 — Verified: live `tools/list` matches the binding contract
+
+The full read-only `tools/list` returned **65 tools**. The F1 allowlist (`list_tables`, `list_extensions`, `list_migrations`) is present with these exact input schemas:
+
+- `region` (string, "Required unless the MCP URL already pins the session to a region")
+- `workspace_id` (string, "omit when the server is scoped to a single workspace")
+- `branch_id` (string, "defaults to the workspace's default branch")
+
+The F1 binding injects `region`, `workspace_id`, and `branch_id` into every tool call from the host binding, which matches the live schema. `list_regions` returned `{count: 0, regions: []}` because the authenticated BytePlus account has no Supabase workspaces provisioned; an actual `list_tables` call requires a real `workspace_id`/`branch_id` from a provisioned workspace.
+
+### Summary of all findings
+
+| # | Status | Resolution |
+|---|---|---|
+| F1 | REMEDIATED | `byteplus-supabase` provider binding added; supabase.com route preserved |
+| F2 | REMEDIATED | Upstream `isError` surfaced at public envelope (PR #95) |
+| F3 | REMEDIATED | Opt-in `callerAuth` bearer/function authentication on HTTP POST |
+| F4 | DECIDED | Dola OAuth stays out of gateway env vars; host-owned `reserve` grant only |
+| F5 | VERIFIED | `read_only=true` is server-enforced; binding pins it |
+| F6 | VERIFIED | Live `tools/list` (65 tools) confirms allowlist + schema match |
+
+**Tests:** 543/543 pass (541 + 2 new caller-auth tests).
 
 ## Evidence references and limits
 

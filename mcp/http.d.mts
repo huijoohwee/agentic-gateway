@@ -19,6 +19,7 @@ export interface GatewayMcpHttpHandlerOptions extends GatewayMcpServerOptions {
   loopbackOnly?: boolean;
   allowedOrigins?: readonly string[] | null;
   extraHeaders?: Record<string, string>;
+  callerAuth?: { type: 'bearer'; token: string } | ((headers: Record<string, string | string[] | undefined>) => boolean | Promise<boolean>) | null;
 }
 
 export interface GatewayMcpHttpServerOptions extends GatewayMcpHttpHandlerOptions {
