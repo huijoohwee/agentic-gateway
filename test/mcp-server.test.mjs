@@ -463,3 +463,107 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
   assert.ok(commerceNames.every(name => name.startsWith('gateway.profiles.') || name === 'gateway.tools.recommend' || name.startsWith('gateway.commerce.')));
   commerceHandle.dispose();
 });
+
+test('e2e: byteplus-supabase hosted MCP flows from public tool through connector to fetch', async () => {
+  const bpRegion = 'ap-southeast-1';
+  const bpWorkspace = 'ws_abc123';
+  const bpBranch = 'br_main_001';
+  const expectedEndpoint =
+    `https://mcp.supabase.bytepluses.com/mcp?region=${bpRegion}&workspace_id=${bpWorkspace}` +
+    `&branch_id=${bpBranch}&read_only=true&features=database`;
+
+  const reserved = [];
+  const sent = [];
+  const bearerToken = 'host-grant-bearer-token';
+
+  const server = createGatewayMcpServer({
+    enableTier2: true,
+    env: {},
+    hostedMcpBindings: [{
+      provider: 'byteplus-supabase',
+      region: bpRegion,
+      workspace_id: bpWorkspace,
+      branch_id: bpBranch,
+      reserve(effect) {
+        reserved.push(effect);
+        return {
+          effect,
+          freeTier: true,
+          providerHardCapUsd: 0,
+          reservedCalls: 1,
+          expiresAt: Date.now() + 60_000,
+          bearerToken,
+        };
+      },
+    }],
+    fetchImpl(url, options) {
+      const wire = JSON.parse(options.body);
+      const headers = new Headers(options.headers);
+      sent.push({ url, tool: wire.params.name, arguments: wire.params.arguments,
+        authorization: headers.get('authorization'), method: wire.method });
+      return Response.json({ jsonrpc: '2.0', id: wire.id,
+        result: { content: [{ type: 'text', text: JSON.stringify({ tables: [] }) }] } });
+    },
+  });
+
+  // 1. Positive path: list_tables with schemas/verbose flows end-to-end.
+  const result = await server.callTool('gateway.hosted_mcp.call_readonly', {
+    provider: 'byteplus-supabase',
+    tool: 'list_tables',
+    arguments: { schemas: ['public'], verbose: true },
+  });
+  assert.equal(result.provider, 'byteplus-supabase');
+  assert.equal(result.tool, 'list_tables');
+  assert.equal(result.reply.content[0].type, 'text');
+
+  // 2. The connector pinned read_only=true and built the exact endpoint.
+  assert.equal(sent[0].url, expectedEndpoint);
+  assert.ok(sent[0].url.includes('read_only=true'), 'endpoint must pin read_only=true');
+
+  // 3. Scope fields injected into every call; caller cannot override them.
+  assert.deepEqual(sent[0].arguments, {
+    region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch,
+    schemas: ['public'], verbose: true,
+  });
+
+  // 4. Reservation was for the exact effect, free, $0, single call.
+  assert.equal(reserved.length, 1);
+  assert.equal(reserved[0].provider, 'byteplus-supabase');
+  assert.equal(reserved[0].scope, `${bpRegion}/${bpWorkspace}/${bpBranch}`);
+  assert.equal(reserved[0].tool, 'list_tables');
+  assert.equal(sent[0].authorization, `Bearer ${bearerToken}`);
+  assert.equal(sent[0].method, 'tools/call');
+
+  // 5. list_extensions and list_migrations inject scope with no caller args.
+  for (const tool of ['list_extensions', 'list_migrations']) {
+    await server.callTool('gateway.hosted_mcp.call_readonly', { provider: 'byteplus-supabase', tool });
+  }
+  assert.deepEqual(sent[1].arguments, { region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch });
+  assert.deepEqual(sent[2].arguments, { region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch });
+
+  // 6. Allowlist enforced at the public tool boundary before the connector.
+  //    'whoami' passes schema (in the enum) but is not in byteplus-supabase allowlist.
+  const blocked = await server.handleRequest(modernReq(9, 'tools/call', {
+    name: 'gateway.hosted_mcp.call_readonly',
+    arguments: { provider: 'byteplus-supabase', tool: 'whoami' },
+  }));
+  assert.equal(blocked.result.isError, true);
+  assert.equal(blocked.result.structuredContent.code, 'TIER3_TOOL_BLOCKED');
+  assert.equal(sent.length, 3, 'blocked tool must not reach fetch');
+
+  //    'execute_sql' is not even in the tool enum -> rejected at schema validation.
+  const schemaBlocked = await server.handleRequest(modernReq(11, 'tools/call', {
+    name: 'gateway.hosted_mcp.call_readonly',
+    arguments: { provider: 'byteplus-supabase', tool: 'execute_sql' },
+  }));
+  assert.equal(schemaBlocked.error.code, RPC_CODES.INVALID_PARAMS);
+  assert.equal(sent.length, 3);
+
+  // 7. Scope-conflict fields (projectRef/projectId) rejected by the connector.
+  const conflict = await server.handleRequest(modernReq(10, 'tools/call', {
+    name: 'gateway.hosted_mcp.call_readonly',
+    arguments: { provider: 'byteplus-supabase', tool: 'list_tables', arguments: { projectRef: 'x' } },
+  }));
+  assert.equal(conflict.result.isError, true);
+  assert.match(conflict.result.structuredContent.message, /MCP_/);
+});
