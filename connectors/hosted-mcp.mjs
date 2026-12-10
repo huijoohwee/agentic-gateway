@@ -23,6 +23,9 @@ const SELF_HOSTED_ENDPOINT_MAX = 2048;
 const SELF_HOSTED_TOOL_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,127}$/;
 const SELF_HOSTED_MAX_TOOLS = 64;
 const SELF_HOSTED_MAX_ARG_BYTES = 64_000;
+// Self-hosted endpoints are untrusted third-party servers; cap wall-clock below the
+// global 30s reservation so a slow/hanging host cannot exhaust the grant window.
+const SELF_HOSTED_CALL_TIMEOUT_MS = 10_000;
 
 function requireValue(ok, reason) {
   if (!ok) throw new Error(reason);
@@ -374,7 +377,10 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
     }
     const credentialHeaders = authHeaders(binding, grant, admitted.skuTier);
     signal?.throwIfAborted();
-    const deadline = AbortSignal.timeout(Math.min(30_000, remainingMs));
+    const deadline = AbortSignal.timeout(Math.min(
+      provider === 'self-hosted-mcp' ? SELF_HOSTED_CALL_TIMEOUT_MS : 30_000,
+      remainingMs,
+    ));
     const id = crypto.randomUUID();
     const method = 'tools/call';
     const response = await fetchImpl(endpoint, {
