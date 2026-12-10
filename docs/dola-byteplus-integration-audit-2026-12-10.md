@@ -284,7 +284,22 @@ The F1 binding injects `region`, `workspace_id`, and `branch_id` into every tool
 | F5 | VERIFIED | `read_only=true` is server-enforced; binding pins it |
 | F6 | VERIFIED | Live `tools/list` (65 tools) confirms allowlist + schema match |
 
-**Tests:** 543/543 pass (541 + 2 new caller-auth tests).
+**Tests:** 545/545 pass (543 + E2E integration test for the full byteplus-supabase path).
+
+### E2E integration test
+
+An end-to-end test exercises the complete byteplus-supabase path from the public MCP tool through the connector to the fetch layer (no mocks between layers):
+
+`gateway.hosted_mcp.call_readonly` → `createGatewayToolRegistry` → `createHostedMcpGateway` (built from real bindings) → `bindProvider` → `toolArguments` (scope injection) → `reserve` ($0 grant) → `fetchImpl`.
+
+Verified:
+1. `list_tables` with `schemas`/`verbose` flows end-to-end and returns the upstream reply.
+2. The endpoint pins `read_only=true` with the exact `region`/`workspace_id`/`branch_id` query string.
+3. Scope fields (`region`, `workspace_id`, `branch_id`) are injected into every call's arguments; caller-supplied scope fields are rejected.
+4. The reservation is for the exact effect, free tier, `$0` cap, single call; the grant's bearer token is sent as `Authorization`.
+5. `list_extensions` and `list_migrations` inject scope with no caller arguments.
+6. Allowlist enforced at the public tool boundary: `whoami` (in the enum but not in byteplus allowlist) returns `TIER3_TOOL_BLOCKED`; `execute_sql` (not in the enum) is rejected at schema validation. Neither reaches `fetch`.
+7. Scope-conflict fields (`projectRef` inside `arguments`) are rejected by the connector with an `MCP_*` error.
 
 ## Evidence references and limits
 
