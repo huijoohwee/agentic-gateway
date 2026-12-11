@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { validateManifest } from '../resolver.mjs';
 import { WireNumber, decimal, readWire } from '../connectors/moomoo-rest-wire.mjs';
 import { decodeHttp402Challenge, encodeHttp402Challenge } from '../connectors/x402-wire.mjs';
+import { createHostedMcpGateway } from 'agentic-gateway/provider-profiles';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const COMPACT_CATALOGS = new Set([
@@ -51,6 +52,7 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'web/app-capabilities': 'web-app-capabilities.mjs',
   'open-data/public-catalog': 'open-data-catalog.mjs',
   'data/lark-base-database': 'lark-base-database.mjs',
+  'ads/tiktok-ads': 'tiktok-ads.mjs',
 });
 
 function trackedAndAuthoredFiles() {
@@ -140,4 +142,34 @@ test('readWire and x402-wire preserve exact numeric fidelity when JSON.parse con
   } finally {
     JSON.parse = originalParse;
   }
+});
+
+test('self-hosted-mcp call is bounded by an AbortSignal deadline below the 30s reservation', async () => {
+  // Self-hosted endpoints are untrusted third-party servers; the gateway caps their wall-clock
+  // at 10s. We exercise the deadline mechanism (min(SELF_HOSTED_CALL_TIMEOUT_MS, remainingMs))
+  // using a short reservation remainder so the test stays fast.
+  const freeGrant = effect => ({
+    effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1,
+    expiresAt: Date.now() + 500, bearerToken: 'fixture-self-hosted-mcp',
+  });
+  const gateway = await createHostedMcpGateway([{
+    provider: 'self-hosted-mcp', endpoint: 'https://mcp.example.com/mcp',
+    tools: ['whoami'], reserve: freeGrant,
+  }], {
+    fetchImpl(_url, {signal}) {
+      assert.ok(signal instanceof AbortSignal);
+      return new Promise((_resolve, reject) => {
+        // AbortSignal.timeout uses an unref'd timer; a ref'd keepalive lets it fire.
+        const keepAlive = setTimeout(() => reject(new Error('deadline did not fire')), 2000);
+        signal.addEventListener('abort', () => {
+          clearTimeout(keepAlive);
+          reject(signal.reason);
+        }, {once: true});
+      });
+    },
+  });
+  await assert.rejects(
+    gateway.callTool({provider: 'self-hosted-mcp', tool: 'whoami'}),
+    {name: 'TimeoutError'},
+  );
 });

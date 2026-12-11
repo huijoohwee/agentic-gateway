@@ -18,14 +18,10 @@ import { buildStripePaymentLink } from '../connectors/stripe-payment-link.mjs';
 import {
   googleMapsMcp, googleMapsMcpSkus, googleMapsMcpTools, describeGoogleMapsMcpTool, buildGoogleMapsMcpRequest,
 } from '../connectors/google-maps-mcp.mjs';
-import {
-  buildWhatsAppCloudRequest,
-  callWhatsAppCloudTool,
-  describeWhatsAppCloudTool,
-  WHATSAPP_CLOUD_HOST_ENV,
-  whatsappCloudTools,
-  whatsappCloudWriteTools,
-} from '../connectors/whatsapp-cloud.mjs';
+import { tiktokAdsTools } from '../connectors/tiktok-ads.mjs';
+import { buildWhatsAppTikTokTier1Specs, buildWhatsAppTikTokTier2Specs } from './tools-messaging.mjs';
+import { TIKTOK_ADLIB_PROVIDER, tiktokAdlibTools } from '../connectors/tiktok-adlib.mjs';
+import { TIKTOK_ASSET_PROVIDER, tiktokAssetTools } from '../connectors/tiktok-asset.mjs';
 import { transcribeAudio, synthesizeSpeech } from '../connectors/openai-audio.mjs';
 import catalogIndexJson from '../catalog/index.json' with { type: 'json' };
 import catalogPinJson from '../catalog/pin.json' with { type: 'json' };
@@ -41,7 +37,7 @@ import {
 } from './profiles.mjs';
 import { buildOpenDataTier1Specs, buildOpenDataTier2Specs } from './tools-open-data.mjs';
 import {
-  MAX_WIRE_BYTES, STRUCTURED_OUTPUT_SCHEMA, TIER1_ANNOTATIONS, TIER2_READ_ANNOTATIONS, createToolAnnotations,
+  MAX_WIRE_BYTES, STRUCTURED_OUTPUT_SCHEMA, TIER1_ANNOTATIONS, TIER2_READ_ANNOTATIONS,
   deepFreeze, formatToolError, formatToolResult, invalidParams, isPlainObject,
   normalizeMcpToolName, utf8Bytes, validateJsonSchema,
 } from './schemas.mjs';
@@ -49,14 +45,10 @@ import {
 const PRESET_POLICY = 'Dev-only until explicit operator approval';
 const HOSTED_ALLOWLIST = Object.freeze({
   cloudflare: Object.freeze(['whoami', 'docs', 'search']),
-  supabase: Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
   'byteplus-supabase': Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
-});
-const TIER2_WRITE_ANNOTATIONS = createToolAnnotations({
-  readOnlyHint: false,
-  destructiveHint: false,
-  idempotentHint: false,
-  openWorldHint: true,
+  'tiktok-ads': Object.freeze(tiktokAdsTools),
+  [TIKTOK_ADLIB_PROVIDER]: Object.freeze(tiktokAdlibTools),
+  [TIKTOK_ASSET_PROVIDER]: Object.freeze(tiktokAssetTools),
 });
 const AUDIO_FORMATS = Object.freeze(['wav', 'mp3', 'mp4', 'mpeg', 'mpga', 'm4a', 'ogg', 'flac', 'webm']);
 const MAX_AUDIO_BYTES = 180_000;
@@ -334,25 +326,7 @@ function buildTier1Specs(ctx) {
         credential: { type: 'string', enum: ['api-key', 'oauth-bearer'] } }, ['tool']), TIER1_ANNOTATIONS, async args => ({
         networkDispatched: false, request: buildGoogleMapsMcpRequest({
           tool: args.tool, arguments: args.arguments ?? {}, credential: args.credential ?? 'api-key', allowProSku: false }) })),
-    spec('gateway.whatsapp_cloud.describe', 'Describe WhatsApp Cloud API Tool',
-      'Inspect the bounded WhatsApp Cloud API tool catalog, scope, and read/write contract without network I/O.',
-      obj({ tool: { type: 'string', enum: [...whatsappCloudTools] } }), TIER1_ANNOTATIONS, async args => args.tool
-        ? describeWhatsAppCloudTool(args.tool)
-        : { provider: 'whatsapp-cloud', tools: whatsappCloudTools, writeTools: whatsappCloudWriteTools }),
-    spec('gateway.whatsapp_cloud.build_request', 'Build Offline WhatsApp Cloud API Request',
-      'Validate arguments and build an offline WhatsApp Cloud API request with symbolic host-bound credential headers.',
-      obj({
-        tool: { type: 'string', enum: [...whatsappCloudTools] },
-        arguments: dynamicBag,
-        phoneNumberId: str(32, { pattern: '^\\d{1,32}$' }),
-        businessAccountId: str(32, { pattern: '^\\d{1,32}$' }),
-      }, ['tool']), TIER1_ANNOTATIONS, async args => ({
-        networkDispatched: false,
-        request: buildWhatsAppCloudRequest(args.tool, args.arguments ?? {}, {
-          ...(args.phoneNumberId ? { phoneNumberId: args.phoneNumberId } : {}),
-          ...(args.businessAccountId ? { businessAccountId: args.businessAccountId } : {}),
-        }),
-      })),
+    ...buildWhatsAppTikTokTier1Specs({ spec, obj, str, dynamicBag, refusal }),
     spec('gateway.commerce.protocol.inspect', 'Inspect a Commerce Protocol Contract',
       'Inspect bounded UCP profile JSON or an explicitly configured ACP endpoint offline; no discovery request is sent.',
       obj({ protocol: { type: 'string', enum: ['ucp', 'acp'] }, profileJson: str(128_000), merchantServiceUrl: str(2048), apiVersion: str(32) }, ['protocol']),
@@ -396,19 +370,26 @@ function buildTier1Specs(ctx) {
 function buildTier2Specs(ctx) {
   return [
     spec('gateway.hosted_mcp.call_readonly', 'Call Read-Only Hosted MCP Tool ($0 Reserved)',
-      'Invoke an allowlisted read-only Cloudflare (whoami/docs/search), Supabase (list_*), or BytePlus Supabase (list_*) MCP tool under a host $0 reservation; execute is hard-blocked.',
+      'Invoke allowlisted read-only Cloudflare, BytePlus Supabase, TikTok Business, TikTok Ad Library, TikTok Asset Library, or host-pinned self-hosted MCP tools under a host $0 reservation; execute is hard-blocked.',
       obj({
-        provider: { type: 'string', enum: ['cloudflare', 'supabase', 'byteplus-supabase'] },
-        tool: { type: 'string', enum: ['whoami', 'docs', 'search', 'list_tables', 'list_extensions', 'list_migrations'] },
+        provider: { type: 'string', enum: ['cloudflare', 'byteplus-supabase', 'tiktok-ads', TIKTOK_ADLIB_PROVIDER, TIKTOK_ASSET_PROVIDER, 'self-hosted-mcp'] },
+        tool: str(128, { pattern: '^[a-zA-Z][a-zA-Z0-9_./-]*$' }),
         arguments: dynamicBag,
       }, ['provider', 'tool']), TIER2_READ_ANNOTATIONS, async (args, signal) => {
-        if (args.tool === 'execute' || !HOSTED_ALLOWLIST[args.provider]?.includes(args.tool)) {
+        // Known providers are gated by the static HOSTED_ALLOWLIST. Self-hosted MCP
+        // providers carry their own host-pinned tool allowlist in the binding, which
+        // the gateway enforces via binding.tools.includes(tool). execute is blocked
+        // universally because this surface is read-only by design.
+        if (args.tool === 'execute') {
+          throw refusal('TIER3_TOOL_BLOCKED', `Tool "execute" is forbidden on the read-only MCP surface`);
+        }
+        const allowlist = HOSTED_ALLOWLIST[args.provider];
+        if (allowlist !== undefined && !allowlist.includes(args.tool)) {
           throw refusal('TIER3_TOOL_BLOCKED', `Tool "${args.tool}" is forbidden on ${args.provider} read-only MCP surface`);
         }
         const gateway = await ctx.getHostedGateway();
         const request = {
           provider: args.provider, tool: args.tool,
-          ...(args.provider === 'supabase' ? { projectRef: ctx.getSupabaseProjectRef() } : {}),
           ...(args.arguments ? { arguments: args.arguments } : {}),
         };
         const reply = await gateway.callTool(request, { signal });
@@ -451,32 +432,7 @@ function buildTier2Specs(ctx) {
         const wavBytes = new Uint8Array(await wavBlob.arrayBuffer());
         return { mimeType: 'audio/wav', byteLength: wavBytes.byteLength, audioBase64: encodeBase64(wavBytes) };
       }),
-    spec('gateway.whatsapp_cloud.call', 'Call WhatsApp Cloud API Tool',
-      'Invoke a host-bound WhatsApp Cloud API tool. Read tools require only env bindings; send tools additionally require explicit confirmation.',
-      obj({
-        tool: { type: 'string', enum: [...whatsappCloudTools] },
-        arguments: dynamicBag,
-        confirmSend: { type: 'boolean' },
-      }, ['tool']), TIER2_WRITE_ANNOTATIONS, async (args, signal) => {
-        const accessToken = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.accessToken];
-        if (typeof accessToken !== 'string' || !accessToken.trim()) {
-          throw refusal('WHATSAPP_ACCESS_TOKEN_REQUIRED', `Configure ${WHATSAPP_CLOUD_HOST_ENV.accessToken} in the server environment`);
-        }
-        const phoneNumberId = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.phoneNumberId];
-        const businessAccountId = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.businessAccountId];
-        if (whatsappCloudWriteTools.includes(args.tool) && args.confirmSend !== true) {
-          throw refusal('WHATSAPP_SEND_CONFIRMATION_REQUIRED', 'Set confirmSend=true before invoking a WhatsApp send tool');
-        }
-        return callWhatsAppCloudTool({
-          tool: args.tool,
-          arguments: args.arguments ?? {},
-          accessToken,
-          ...(typeof phoneNumberId === 'string' && phoneNumberId.trim() ? { phoneNumberId } : {}),
-          ...(typeof businessAccountId === 'string' && businessAccountId.trim() ? { businessAccountId } : {}),
-          fetchImpl: ctx.fetchImpl,
-          signal,
-        });
-      }),
+    ...buildWhatsAppTikTokTier2Specs({ spec, obj, dynamicBag, ctx, refusal }),
   ];
 }
 
@@ -520,8 +476,6 @@ export function createGatewayToolRegistry(options = {}) {
       const presets = (await presetPromise).list();
       return { allowDevPresets: true, publishPolicy: PRESET_POLICY, count: presets.length, presets };
     },
-    getSupabaseProjectRef: () =>
-      options.hostedMcpBindings?.find(b => b.provider === 'supabase')?.projectRef ?? env?.SUPABASE_PROJECT_REF ?? '',
     async getHostedGateway() {
       if (options.hostedMcpGateway) return options.hostedMcpGateway;
       if (!options.hostedMcpBindings?.length) {

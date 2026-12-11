@@ -92,12 +92,17 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   builders/wire projectors, bundled Singapore MRT/LRT rail lookup, local series stats/alignment/correlation, local
   amortisation/stress-test/headroom math, offline Moomoo request builders and response projectors, UCP/ACP
   checkout descriptors and handoff projections, sandbox/test HitPay & Stripe builders,
-  server-env `gateway.hitpay.verify_webhook`, and token-free GitHub / Google Maps MCP descriptors.
+  server-env `gateway.hitpay.verify_webhook`, token-free GitHub / Google Maps MCP descriptors,
+  and offline hosted-MCP request builders (`gateway.self_hosted_mcp.build_request`,
+  `gateway.tiktok_ads.build_request`, `gateway.tiktok_ads.describe_tool`).
 - **Tier 2 (Explicit Opt-In via `--enable-open-data` / `--enable-tier2` — `readOnlyHint: true, destructiveHint: false,
   idempotentHint: true, openWorldHint: true`)**: `$0` public open-data readers (`portal_query`, `corporate_lookup` with
   non-solvency caveat, `realtime_environment`, `singstat_query`, plus `lta_query` and `onemap_query` returning clean
   `missing_credential` errors when `LTA_ACCOUNT_KEY` / `ONEMAP_API_TOKEN` are unset), `gateway.hosted_mcp.call_readonly`
-  (`cloudflare` `whoami`/`docs`/`search`; `supabase` `list_*`), and loopback `/v1` audio tools
+  (`cloudflare` `whoami`/`docs`/`search`; `byteplus-supabase` `list_*`; `google-maps`
+  text-search; `tiktok-ads` campaign/adgroup/ad/audience/report get; `tiktok-adlib` public ad detail/query media URLs;
+  `tiktok-asset` owned Asset Library video info/search preview URLs; `self-hosted-mcp` host-pinned tool
+  allowlist with 10s wall-clock cap), and loopback `/v1` audio tools
   (`AGENTIC_GATEWAY_AUDIO_BASE_URL` + `AGENTIC_GATEWAY_AUDIO_ZERO_COST=1`).
 - **Tier 3 (Hard-Blocked on MCP Server)**: Cloudflare `'execute'`, live payment dispatch, `moomoo-opend.py`
   subprocesses, browser-DOM-only functions, and all `11` mutating trading/watchlist routes.
