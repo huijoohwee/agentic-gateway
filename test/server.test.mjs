@@ -9,7 +9,6 @@ import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SELECTION_TARGET_ATTRIBUTE } from 'agentic-design-system/annotation-targets';
-import yaml from 'js-yaml';
 import { sha256Text } from '../presets.mjs';
 import { discoverProviderProfiles } from '../provider-profiles.mjs';
 import { createGatewayServer, resolveGatewayRevision } from '../server.mjs';
@@ -39,7 +38,7 @@ function rawStatus(host, port, path, method = 'GET') {
   });
 }
 
-test('createGatewayServer serves verified Cloud Run routes, strict CSP, profiles, presets, refusals and graceful drain', { timeout: 15000 }, async t => {
+test('createGatewayServer serves local HTTP routes, strict CSP, profiles, presets, refusals and graceful drain', { timeout: 15000 }, async t => {
   const [pkgText, refIndexText, refPinText, refBrowseText, presetIndexText, presetPinText] = await Promise.all([
     readRepoText('package.json'),
     readRepoText('references/index.json'),
@@ -338,11 +337,10 @@ test('server.mjs CLI binds configured HOST and PORT, serves healthz/readyz, and 
   }
 });
 
-test('Dockerfile, .dockerignore, and deploy-cloud-run.yml uphold non-root, pinned-SHA, and zero-cost Cloud Run contracts', async () => {
-  const [dockerignoreText, dockerfileText, workflowText] = await Promise.all([
+test('Dockerfile and .dockerignore keep the local runtime image least-privileged', async () => {
+  const [dockerignoreText, dockerfileText] = await Promise.all([
     readRepoText('.dockerignore'),
     readRepoText('Dockerfile'),
-    readRepoText('.github/workflows/deploy-cloud-run.yml'),
   ]);
 
   const ignoredEntries = new Set(
@@ -386,67 +384,9 @@ test('Dockerfile, .dockerignore, and deploy-cloud-run.yml uphold non-root, pinne
     );
   }
 
-  assert.doesNotMatch(workflowText, /owner-reuse/);
-  const workflow = yaml.load(workflowText);
-  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
-  assert.deepEqual(workflow.permissions, { contents: 'read', 'id-token': 'write' });
-
-  const inputs = workflow.on.workflow_dispatch.inputs;
-  assert.equal(inputs.revision.required, true);
-  assert.equal(inputs.revision.type, 'string');
-  assert.equal(inputs.service.default, 'agentic-gateway');
-  assert.equal(inputs.region.default, 'us-central1');
-  assert.equal(inputs.confirm_zero_cost_cap.required, true);
-  assert.equal(inputs.confirm_zero_cost_cap.type, 'boolean');
-  assert.equal(inputs.confirm_zero_cost_cap.default, false);
-  assert.equal(inputs.allow_unauthenticated.required, true);
-  assert.equal(inputs.allow_unauthenticated.type, 'boolean');
-  assert.equal(inputs.allow_unauthenticated.default, false);
-
-  const steps = Object.values(workflow.jobs).flatMap(job => job.steps ?? []);
-  const usedActions = steps.filter(step => step.uses !== undefined).map(step => step.uses);
-  for (const action of usedActions) {
-    assert.match(action, /^[a-z0-9-]+\/[a-z0-9._/-]+@[0-9a-f]{40}$/, `Unpinned action: ${action}`);
-  }
-  assert.deepEqual(new Set(usedActions), new Set([
-    'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
-    'actions/setup-node@820762786026740c76f36085b0efc47a31fe5020',
-    'google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093',
-    'google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db',
-    'google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d',
-  ]));
-
-  assert.match(workflowText, /refs\/heads\/main/);
-  assert.match(workflowText, /confirm_zero_cost_cap/);
-  assert.match(workflowText, /GCP_BILLING_ZERO_CAP_PROOF/);
-  assert.match(workflowText, /git merge-base --is-ancestor/);
-  assert.match(workflowText, /npm ci --ignore-scripts --no-audit --no-fund/);
-  assert.match(workflowText, /npm test && node --test test\/server\.test\.mjs/);
-
-  const deployStep = steps.find(step => step.uses?.startsWith('google-github-actions/deploy-cloudrun@'));
-  assert.ok(deployStep, 'Expected deploy-cloudrun step');
-  assert.match(deployStep.with.env_vars, /AGENTIC_GATEWAY_REVISION=\$\{\{\s*inputs\.revision\s*\}\}/);
-  for (const flag of [
-    '--min-instances=0',
-    '--max-instances=1',
-    '--cpu=1',
-    '--memory=256Mi',
-    '--concurrency=80',
-    '--timeout=30s',
-    '--allow-unauthenticated',
-    '--no-allow-unauthenticated',
-  ]) {
-    assert.ok(deployStep.with.flags.includes(flag), `deploy-cloudrun flags missing ${flag}`);
-  }
-  assert.ok(
-    deployStep.with.port === 8080 || deployStep.with.flags.includes('--port=8080'),
-    'Expected port 8080 in deploy-cloudrun configuration',
-  );
-
   // Verify raw bytes and line counts stay strictly within the < 600-line and < 500 kB budgets.
   for (const rel of [
     '.dockerignore',
-    '.github/workflows/deploy-cloud-run.yml',
     'Dockerfile',
     'README.md',
     'server.mjs',

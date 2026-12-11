@@ -1,0 +1,221 @@
+name: Deploy Cloudflare Gateway Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full commit SHA that must equal the selected main head
+        required: true
+        type: string
+      confirm_free_plan_zero_cost:
+        description: Confirm the attached Free-plan, hard-quota and $0 billing receipt is current
+        required: true
+        default: false
+        type: boolean
+      rollback_version_id:
+        description: Existing Worker version UUID, or NO_PREVIOUS_WORKER for initial deployment
+        required: true
+        default: NO_PREVIOUS_WORKER
+        type: string
+      verify_whatsapp_runtime:
+        description: Bind WhatsApp runtime secrets and verify MCP plus signed webhook handling
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-agentic-gateway-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check exact release authority
+        env:
+          INPUT_REVISION: ${{ inputs.revision }}
+          CONFIRM_FREE_PLAN: ${{ inputs.confirm_free_plan_zero_cost }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ZERO_COST_RECEIPT_SHA256: ${{ secrets.CLOUDFLARE_ZERO_COST_RECEIPT_SHA256 }}
+          GATEWAY_ORIGIN: ${{ vars.CLOUDFLARE_AGENTIC_GATEWAY_ORIGIN }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/main" ]]
+          [[ "$INPUT_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$INPUT_REVISION" == "$GITHUB_SHA" ]]
+          [[ "$CONFIRM_FREE_PLAN" == "true" ]]
+          [[ "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          [[ -n "$API_TOKEN" ]]
+          [[ "$ZERO_COST_RECEIPT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$GATEWAY_ORIGIN" =~ ^https://[A-Za-z0-9.-]+$ ]]
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22.23.0'
+          cache: npm
+
+      - name: Verify Cloudflare Free plan, rollback and account identity
+        id: preflight
+        env:
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ROLLBACK_VERSION_ID: ${{ inputs.rollback_version_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          const account = process.env.ACCOUNT_ID;
+          const token = process.env.API_TOKEN;
+          async function read(path) {
+            const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            if (!response.ok) throw new Error(`Cloudflare read failed (${response.status})`);
+            const body = await response.json();
+            if (body.success !== true) throw new Error('Cloudflare returned an unsuccessful read');
+            return body.result;
+          }
+          const [scripts, subscriptions] = await Promise.all([
+            read(`/accounts/${account}/workers/scripts`),
+            read(`/accounts/${account}/subscriptions`),
+          ]);
+          const paidWorkerPlans = subscriptions.filter(item => {
+            const plan = `${item.rate_plan?.id ?? ''} ${item.rate_plan?.public_name ?? ''}`;
+            return /workers/i.test(plan) && item.state === 'Paid' && Number(item.price ?? 0) > 0;
+          });
+          if (paidWorkerPlans.length) throw new Error('Account has a paid Workers subscription');
+          const paidUsage = scripts.filter(item => ['standard', 'bundled', 'unbound'].includes(item.usage_model));
+          if (paidUsage.length) throw new Error('Account has Workers on a non-Free usage model');
+          const gateway = scripts.find(item => item.id === 'agentic-gateway');
+          let rollbackVersion = process.env.ROLLBACK_VERSION_ID;
+          if (gateway) {
+            if (!/^[0-9a-f-]{36}$/i.test(rollbackVersion)) throw new Error('An existing Worker requires an exact rollback version UUID');
+            const versions = await read(`/accounts/${account}/workers/scripts/agentic-gateway/versions`);
+            if (!versions.some(version => version.id === rollbackVersion)) throw new Error('Rollback version is not present on the Worker');
+          } else if (rollbackVersion !== 'NO_PREVIOUS_WORKER') {
+            throw new Error('Initial deployment must use the NO_PREVIOUS_WORKER rollback marker');
+          }
+          await import('node:fs/promises').then(({ appendFile }) => appendFile(process.env.GITHUB_OUTPUT,
+            `existing_worker=${Boolean(gateway)}\nrollback_version_id=${rollbackVersion}\n`));
+          process.stdout.write(`Cloudflare preflight passed for account; existing gateway=${Boolean(gateway)}.\n`);
+          NODE
+
+      - name: Install and build without uploading
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:cloudflare
+
+      - name: Prepare optional WhatsApp runtime secrets
+        id: prepare-whatsapp-secrets
+        if: ${{ inputs.verify_whatsapp_runtime == true }}
+        env:
+          WHATSAPP_CLOUD_ACCESS_TOKEN: ${{ secrets.WHATSAPP_CLOUD_ACCESS_TOKEN }}
+          WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID: ${{ secrets.WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID }}
+          AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN: ${{ secrets.AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN }}
+          AGENTIC_GATEWAY_WHATSAPP_APP_SECRET: ${{ secrets.AGENTIC_GATEWAY_WHATSAPP_APP_SECRET }}
+        run: |
+          node --input-type=module <<'NODE'
+          const names = [
+            'WHATSAPP_CLOUD_ACCESS_TOKEN',
+            'WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID',
+            'AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN',
+            'AGENTIC_GATEWAY_WHATSAPP_APP_SECRET',
+          ];
+          for (const name of names) if (!process.env[name]) throw new Error(`Missing secret: ${name}`);
+          const payload = Object.fromEntries(names.map(name => [name, process.env[name]]));
+          payload.AGENTIC_GATEWAY_ENABLE_TIER2 = '1';
+          const path = `${process.env.RUNNER_TEMP}/agentic-gateway-secrets.json`;
+          await import('node:fs/promises').then(({ writeFile }) => writeFile(path, JSON.stringify(payload), { mode: 0o600 }));
+          await import('node:fs/promises').then(({ appendFile }) => appendFile(process.env.GITHUB_OUTPUT, `secrets_file=${path}\n`));
+          NODE
+
+      - name: Deploy the reviewed Worker version
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SECRETS_FILE: ${{ steps.prepare-whatsapp-secrets.outputs.secrets_file }}
+        run: |
+          set -euo pipefail
+          args=(--prebuilt --no-provision --worker agentic-gateway)
+          if [[ -n "$SECRETS_FILE" ]]; then args+=(--secrets-file "$SECRETS_FILE"); fi
+          ./node_modules/.bin/cf deploy "${args[@]}"
+
+      - name: Verify remote health, MCP and optional signed WhatsApp webhook
+        id: verify
+        env:
+          ORIGIN: ${{ vars.CLOUDFLARE_AGENTIC_GATEWAY_ORIGIN }}
+          VERIFY_WHATSAPP: ${{ inputs.verify_whatsapp_runtime }}
+          WHATSAPP_APP_SECRET: ${{ secrets.AGENTIC_GATEWAY_WHATSAPP_APP_SECRET }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHmac } from 'node:crypto';
+          const origin = process.env.ORIGIN;
+          for (const route of ['/healthz', '/readyz']) {
+            const response = await fetch(new URL(route, origin));
+            if (!response.ok) throw new Error(`Remote ${route} failed (${response.status})`);
+          }
+          const mcpResponse = await fetch(new URL('/mcp', origin), {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2026-07-28' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'server/discover', params: { _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+              'io.modelcontextprotocol/clientCapabilities': {},
+            } } }),
+          });
+          const mcp = await mcpResponse.json();
+          if (!mcpResponse.ok || mcp.id !== 1 || !mcp.result) throw new Error('Remote MCP discovery failed');
+          if (process.env.VERIFY_WHATSAPP === 'true') {
+            const raw = Buffer.from(JSON.stringify({ object: 'whatsapp_business_account', entry: [] }));
+            const signature = `sha256=${createHmac('sha256', process.env.WHATSAPP_APP_SECRET).update(raw).digest('hex')}`;
+            const webhook = await fetch(new URL('/webhooks/whatsapp-cloud', origin), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-hub-signature-256': signature },
+              body: raw,
+            });
+            const result = await webhook.json();
+            if (!webhook.ok || result.verifiedSignature !== true) throw new Error('Remote signed WhatsApp webhook verification failed');
+          }
+          process.stdout.write('Remote health, readiness and MCP checks passed.\n');
+          NODE
+
+      - name: Roll back failed Worker verification
+        if: ${{ failure() && steps.deploy.outcome == 'success' && steps.verify.outcome == 'failure' }}
+        env:
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          EXISTING_WORKER: ${{ steps.preflight.outputs.existing_worker }}
+          ROLLBACK_VERSION_ID: ${{ steps.preflight.outputs.rollback_version_id }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const account = process.env.ACCOUNT_ID;
+          const headers = { Authorization: `Bearer ${process.env.API_TOKEN}`, 'Content-Type': 'application/json' };
+          let path = `/accounts/${account}/workers/scripts/agentic-gateway`;
+          let method = 'DELETE';
+          let body;
+          if (process.env.EXISTING_WORKER === 'true') {
+            path += '/deployments';
+            method = 'POST';
+            body = JSON.stringify({ strategy: 'percentage', versions: [{ version_id: process.env.ROLLBACK_VERSION_ID, percentage: 100 }], annotations: { 'workers/message': 'Rollback after failed Gateway verification' } });
+          }
+          const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, { method, headers, ...(body ? { body } : {}) });
+          if (!response.ok) throw new Error(`Cloudflare rollback failed (${response.status})`);
+          const result = await response.json();
+          if (result.success !== true) throw new Error('Cloudflare rollback was rejected');
+          process.stdout.write('Cloudflare rollback completed.\n');
+          NODE
+
+      - name: Remove temporary secret file
+        if: always()
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: rm -f "$RUNNER_TEMP/agentic-gateway-secrets.json"
