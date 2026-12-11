@@ -131,10 +131,10 @@ export function projectWhatsAppWebhookPayload(payloadInput) {
 
 export async function readWhatsAppWebhook({ body, signature, appSecret } = {}) {
   const bytes = rawBodyBytes(body);
-  if (typeof appSecret === 'string' && appSecret.trim()) {
-    const verified = await verifyWhatsAppWebhookSignature({ body: bytes, signature, appSecret });
-    if (!verified.ok) return Object.freeze({ ok: false, verifiedSignature: false, payload: null });
-    return Object.freeze({ ok: true, verifiedSignature: true, payload: projectWhatsAppWebhookPayload(bytes) });
+  if (typeof appSecret !== 'string' || !appSecret.trim() || typeof signature !== 'string' || !signature.trim()) {
+    return Object.freeze({ ok: false, verifiedSignature: false, payload: null });
   }
-  return Object.freeze({ ok: true, verifiedSignature: false, payload: projectWhatsAppWebhookPayload(bytes) });
+  const verified = await verifyWhatsAppWebhookSignature({ body: bytes, signature, appSecret });
+  if (!verified.ok) return Object.freeze({ ok: false, verifiedSignature: false, payload: null });
+  return Object.freeze({ ok: true, verifiedSignature: true, payload: projectWhatsAppWebhookPayload(bytes) });
 }

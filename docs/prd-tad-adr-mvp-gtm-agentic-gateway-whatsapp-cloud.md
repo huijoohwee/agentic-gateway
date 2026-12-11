@@ -43,7 +43,7 @@ Target operator: an integration owner who needs a reusable server-side messaging
 |---|---|---|
 | F1 host-bound request building | As an operator, I want a deterministic request builder so callers can inspect exact outbound WhatsApp requests without holding secrets | Local build path is inspectable and stable |
 | F2 shared MCP registry exposure | As a developer, I want shared MCP tools for describe/build/call so the capability is reachable through existing Gateway discovery and invocation surfaces | Shared registry lists and executes the bounded tools |
-| F3 webhook verification | As a host owner, I want signed webhook verification and challenge handling so inbound events are verified before reuse | Local server proves GET challenge, valid POST, invalid signature refusal |
+| F3 webhook verification | As a host owner, I want signed webhook verification and challenge handling so inbound events are verified before reuse | Accept POST only with a configured app secret and a valid signature over unchanged raw bytes; reject missing secret or signature before payload projection |
 | F4 guarded Cloudflare remote proof path | As a release owner, I want an exact-revision Cloudflare workflow to carry runtime WhatsApp secrets and verify remote `/mcp` plus `/webhooks/whatsapp-cloud` after deploy | Workflow is manual and fail-closed on missing authority, Free-plan/$0 proof, secrets, or rollback target |
 
 Should: remote proof against actual Meta production credentials once deployment authority exists. Won't in this revision: generic messaging normalization across providers, template lifecycle management, phone-number onboarding, or message persistence.
@@ -55,7 +55,7 @@ Should: remote proof against actual Meta production credentials once deployment 
 | V1 | Offline request build for text/template/read operations is validated and projected without network dispatch | Proven locally |
 | V2 | Shared MCP registry exposes `describe`, `build_request`, and Tier 2 `call` surfaces | Proven locally |
 | V3 | Send-path guard requires explicit confirmation before live call | Proven locally |
-| V4 | Runtime server verifies WhatsApp webhook challenge and signature | Proven locally |
+| V4 | Runtime server verifies the challenge and requires an app secret plus valid raw-body signature before projecting a webhook payload | Recheck required after fail-closed reader change |
 | V5 | Deployment workflow can inject WhatsApp runtime secrets and verify remote MCP plus webhook paths | Proven in workflow/test plumbing |
 | V6 | Actual remote production run with GitHub/Cloudflare/Meta authority and real secrets completes | Not yet evidenced |
 
@@ -76,6 +76,7 @@ The implementation is intentionally modular and non-duplicative:
 ### Boundaries
 
 - Credentials remain host-owned.
+- Webhook POST has no unsigned or secretless mode: missing secret, missing signature, or invalid HMAC returns no payload. This endpoint does not persist, route, or send messages. One-to-one thread storage still needs conversation eligibility, idempotency, retention, and hard-$0 authority evidence.
 - Caller arguments never carry secret material.
 - Tier 2 live call remains bounded by server environment and explicit confirmation for send tools.
 - This authoring lane makes no live Meta calls or sends. `confirmSend` records caller intent; it is not a free-tier reservation or provider-backed $0 billing cap. Live sends and any chargeable operation remain outside the evidence here until the operator verifies cost, quota, and authority for the exact action.
