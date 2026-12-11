@@ -87,6 +87,10 @@
       "types": "./connectors/google-maps-mcp.d.mts",
       "default": "./connectors/google-maps-mcp.mjs"
     },
+    "./connectors/tiktok-ads": {
+      "types": "./connectors/tiktok-ads.d.mts",
+      "default": "./connectors/tiktok-ads.mjs"
+    },
     "./connectors/whatsapp-cloud": {
       "types": "./connectors/whatsapp-cloud.d.mts",
       "default": "./connectors/whatsapp-cloud.mjs"

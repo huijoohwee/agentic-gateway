@@ -1,4 +1,4 @@
-export type HostedMcpProvider = 'cloudflare' | 'supabase' | 'google-maps';
+export type HostedMcpProvider = 'cloudflare' | 'google-maps' | 'byteplus-supabase' | 'tiktok-ads' | 'self-hosted-mcp';
 
 export interface HostedMcpEffect {
   provider: HostedMcpProvider;
@@ -16,6 +16,8 @@ export interface HostedMcpGrant {
   reservedCalls: 1;
   expiresAt: number;
   bearerToken?: string;
+  appId?: string;
+  appSecret?: string;
   apiKey?: string;
   oauthScope?: string;
   userProject?: string;
@@ -26,7 +28,9 @@ export type HostedMcpReserve = (effect: Readonly<HostedMcpEffect>) => HostedMcpG
 
 export type HostedMcpBinding =
   | { provider: 'cloudflare'; accountId: string; reserve: HostedMcpReserve }
-  | { provider: 'supabase'; projectRef: string; reserve: HostedMcpReserve }
+  | { provider: 'byteplus-supabase'; region: string; workspace_id: string; branch_id: string; reserve: HostedMcpReserve }
+  | { provider: 'tiktok-ads'; advertiserId: string; reserve: HostedMcpReserve }
+  | { provider: 'self-hosted-mcp'; endpoint: string; tools: readonly string[]; reserve: HostedMcpReserve }
   | {
       provider: 'google-maps';
       projectId?: string;
@@ -38,7 +42,6 @@ export type HostedMcpBinding =
 
 export interface HostedMcpCallRequest {
   provider?: HostedMcpProvider;
-  projectRef?: string;
   projectId?: string;
   tool: string;
   arguments?: Record<string, unknown>;

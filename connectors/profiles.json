@@ -394,5 +394,51 @@
     },
     "schemaDigest": "5a48196e0cb21225693f88b2a1181e902442af8d2985832e739bd46b44b9bb33",
     "revision": "81aab1c48ad5a4a3848901e17a3bce8e241f77f2"
+  },
+  {
+    "id": "ads/tiktok-ads",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "TikTok for Business advertiser-scoped read-only tool arguments (campaign/adgroup/ad/audience/report get)",
+    "output": "projected TikTok Marketing API response with advertiser scope, pagination, and request_id provenance",
+    "mode": "read",
+    "fidelity": "provider-json",
+    "locality": "device",
+    "features": [
+      "oauth-client-credentials",
+      "advertiser-scoped",
+      "read-only-default",
+      "per-call-zero-cost-reservation",
+      "mcp-server-default",
+      "rest-api-fallback"
+    ],
+    "losses": [
+      "host owns app_id, app_secret and advertiser_id; connector never stores or returns secrets",
+      "mutating tools (campaign/create, ad/update, budget edits) are not implemented; they require a separate budget-authorized reservation path",
+      "access_token is cached in-memory only; no persistence across restarts",
+      "responses are bounded to 256 KiB; large report payloads require pagination",
+      "advertiser_id is host-pinned; caller-supplied advertiser_id that conflicts is rejected"
+    ],
+    "routes": [
+      "mcp-server",
+      "rest-api"
+    ],
+    "requirements": {
+      "mcp-server": [
+        "web-standard-runtime",
+        "tiktok-ads-app-credentials",
+        "tiktok-ads-advertiser-id",
+        "zero-cost-cap"
+      ],
+      "rest-api": [
+        "web-standard-runtime",
+        "tiktok-ads-app-credentials",
+        "tiktok-ads-advertiser-id",
+        "zero-cost-cap"
+      ]
+    },
+    "schemaDigest": "36d1fda98e963c9254da977ec4ef35fe106d7957c372bf7e253e32ea59665b8c",
+    "revision": "47934d2e07ebe0d55b95617dd39d9dd1b82d8b64"
   }
 ]

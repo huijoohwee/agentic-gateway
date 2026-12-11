@@ -26,6 +26,9 @@ import {
   whatsappCloudTools,
   whatsappCloudWriteTools,
 } from '../connectors/whatsapp-cloud.mjs';
+import {
+  tiktokAdsTools, describeTiktokAdsTool, buildTiktokAdsRequest, callTiktokAdsReadonly,
+} from '../connectors/tiktok-ads.mjs';
 import { transcribeAudio, synthesizeSpeech } from '../connectors/openai-audio.mjs';
 import catalogIndexJson from '../catalog/index.json' with { type: 'json' };
 import catalogPinJson from '../catalog/pin.json' with { type: 'json' };
@@ -49,8 +52,8 @@ import {
 const PRESET_POLICY = 'Dev-only until explicit operator approval';
 const HOSTED_ALLOWLIST = Object.freeze({
   cloudflare: Object.freeze(['whoami', 'docs', 'search']),
-  supabase: Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
   'byteplus-supabase': Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
+  'tiktok-ads': Object.freeze(tiktokAdsTools),
 });
 const TIER2_WRITE_ANNOTATIONS = createToolAnnotations({
   readOnlyHint: false,
@@ -353,6 +356,29 @@ function buildTier1Specs(ctx) {
           ...(args.businessAccountId ? { businessAccountId: args.businessAccountId } : {}),
         }),
       })),
+    spec('gateway.tiktok_ads.describe_tool', 'Describe TikTok for Business Read-Only Tool',
+      'Inspect the offline TikTok Marketing API read-only tool catalog, routes, and annotations without network I/O.',
+      obj({ tool: { type: 'string', enum: [...tiktokAdsTools] } }), TIER1_ANNOTATIONS, async args => args.tool
+        ? { provider: 'tiktok-ads', tool: describeTiktokAdsTool(args.tool) }
+        : { provider: 'tiktok-ads', tools: tiktokAdsTools.map(describeTiktokAdsTool) }),
+    spec('gateway.tiktok_ads.build_request', 'Build Offline TikTok Ads Read Request',
+      'Validate arguments, inject host-pinned advertiser_id, and build an offline TikTok Marketing API GET request with symbolic bearer credential headers.',
+      obj({ tool: { type: 'string', enum: [...tiktokAdsTools] }, arguments: dynamicBag }, ['tool']),
+      TIER1_ANNOTATIONS, async args => ({
+        networkDispatched: false, request: buildTiktokAdsRequest(args.tool, args.arguments ?? {}) })),
+    spec('gateway.self_hosted_mcp.build_request', 'Build Offline Self-Hosted MCP Request',
+      'Validate an arbitrary HTTPS MCP server URL and tool name, then build an offline tools/call JSON-RPC request with symbolic bearer credential headers. The live path is gateway.hosted_mcp.call_readonly (self-hosted-mcp provider) under a host $0 reservation.',
+      obj({
+        serverUrl: str(2048),
+        tool: str(128, { pattern: '^[a-zA-Z][a-zA-Z0-9_./-]*$' }),
+        arguments: dynamicBag,
+      }, ['serverUrl', 'tool']), TIER1_ANNOTATIONS, async args => {
+        if (!/^https:\/\//.test(args.serverUrl)) throw refusal('MCP_ENDPOINT_REQUIRED', 'Self-hosted MCP server URL must be an https:// URL');
+        return { networkDispatched: false, request: { method: 'POST', url: args.serverUrl,
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+            'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', Authorization: 'Bearer <host-reserved-token>' },
+          body: { jsonrpc: '2.0', method: 'tools/call', params: { name: args.tool, arguments: args.arguments ?? {} } } } };
+      }),
     spec('gateway.commerce.protocol.inspect', 'Inspect a Commerce Protocol Contract',
       'Inspect bounded UCP profile JSON or an explicitly configured ACP endpoint offline; no discovery request is sent.',
       obj({ protocol: { type: 'string', enum: ['ucp', 'acp'] }, profileJson: str(128_000), merchantServiceUrl: str(2048), apiVersion: str(32) }, ['protocol']),
@@ -396,19 +422,26 @@ function buildTier1Specs(ctx) {
 function buildTier2Specs(ctx) {
   return [
     spec('gateway.hosted_mcp.call_readonly', 'Call Read-Only Hosted MCP Tool ($0 Reserved)',
-      'Invoke an allowlisted read-only Cloudflare (whoami/docs/search), Supabase (list_*), or BytePlus Supabase (list_*) MCP tool under a host $0 reservation; execute is hard-blocked.',
+      'Invoke an allowlisted read-only Cloudflare (whoami/docs/search), BytePlus Supabase (list_*), TikTok for Business (campaign/adgroup/ad/audience/report get), or self-hosted MCP tool under a host $0 reservation; execute is hard-blocked.',
       obj({
-        provider: { type: 'string', enum: ['cloudflare', 'supabase', 'byteplus-supabase'] },
-        tool: { type: 'string', enum: ['whoami', 'docs', 'search', 'list_tables', 'list_extensions', 'list_migrations'] },
+        provider: { type: 'string', enum: ['cloudflare', 'byteplus-supabase', 'tiktok-ads', 'self-hosted-mcp'] },
+        tool: str(128, { pattern: '^[a-zA-Z][a-zA-Z0-9_./-]*$' }),
         arguments: dynamicBag,
       }, ['provider', 'tool']), TIER2_READ_ANNOTATIONS, async (args, signal) => {
-        if (args.tool === 'execute' || !HOSTED_ALLOWLIST[args.provider]?.includes(args.tool)) {
+        // Known providers are gated by the static HOSTED_ALLOWLIST. Self-hosted MCP
+        // providers carry their own host-pinned tool allowlist in the binding, which
+        // the gateway enforces via binding.tools.includes(tool). execute is blocked
+        // universally because this surface is read-only by design.
+        if (args.tool === 'execute') {
+          throw refusal('TIER3_TOOL_BLOCKED', `Tool "execute" is forbidden on the read-only MCP surface`);
+        }
+        const allowlist = HOSTED_ALLOWLIST[args.provider];
+        if (allowlist !== undefined && !allowlist.includes(args.tool)) {
           throw refusal('TIER3_TOOL_BLOCKED', `Tool "${args.tool}" is forbidden on ${args.provider} read-only MCP surface`);
         }
         const gateway = await ctx.getHostedGateway();
         const request = {
           provider: args.provider, tool: args.tool,
-          ...(args.provider === 'supabase' ? { projectRef: ctx.getSupabaseProjectRef() } : {}),
           ...(args.arguments ? { arguments: args.arguments } : {}),
         };
         const reply = await gateway.callTool(request, { signal });
@@ -477,6 +510,28 @@ function buildTier2Specs(ctx) {
           signal,
         });
       }),
+    spec('gateway.tiktok_ads.call_readonly', 'Call Read-Only TikTok for Business Tool ($0 Reserved)',
+      'Invoke an allowlisted read-only TikTok Marketing API tool (campaign/adgroup/ad/audience/report get) under a host $0 reservation; advertiser_id is host-pinned and mutating tools are hard-blocked.',
+      obj({
+        tool: { type: 'string', enum: [...tiktokAdsTools] },
+        arguments: dynamicBag,
+      }, ['tool']), TIER2_READ_ANNOTATIONS, async (args, signal) => {
+        const appId = ctx.env?.TIKTOK_ADS_APP_ID;
+        const appSecret = ctx.env?.TIKTOK_ADS_APP_SECRET;
+        if (typeof appId !== 'string' || !appId.trim() || typeof appSecret !== 'string' || !appSecret.trim()) {
+          throw refusal('TIKTOK_ADS_CREDENTIALS_REQUIRED', 'Configure TIKTOK_ADS_APP_ID and TIKTOK_ADS_APP_SECRET in the server environment');
+        }
+        const advertiserId = ctx.env?.TIKTOK_ADS_ADVERTISER_ID ?? '';
+        return callTiktokAdsReadonly({
+          tool: args.tool,
+          arguments: args.arguments ?? {},
+          advertiserId,
+          appId,
+          appSecret,
+          fetchImpl: ctx.fetchImpl,
+          signal,
+        });
+      }),
   ];
 }
 
@@ -520,8 +575,6 @@ export function createGatewayToolRegistry(options = {}) {
       const presets = (await presetPromise).list();
       return { allowDevPresets: true, publishPolicy: PRESET_POLICY, count: presets.length, presets };
     },
-    getSupabaseProjectRef: () =>
-      options.hostedMcpBindings?.find(b => b.provider === 'supabase')?.projectRef ?? env?.SUPABASE_PROJECT_REF ?? '',
     async getHostedGateway() {
       if (options.hostedMcpGateway) return options.hostedMcpGateway;
       if (!options.hostedMcpBindings?.length) {

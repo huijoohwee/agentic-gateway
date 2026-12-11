@@ -139,7 +139,7 @@ test('server: legacy 2025-11-25 initialize handshake and modern-interleave rejec
   assert.equal(await server.handleRequest({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
 
   const listed = await server.handleRequest({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} });
-  assert.equal(listed.result.tools.length, 29);
+  assert.equal(listed.result.tools.length, 32);
   assert.equal(listed.result.resultType, undefined);
 
   const interleaved = await server.handleRequest(modernReq(5, 'tools/list'));
@@ -167,7 +167,7 @@ test('resources: static catalog digests, authority: false, and --owners SHA-256 
     assert.ok(read.result.contents[0].text.length > 10);
     if (uri === 'gateway://profiles') {
       const profiles = JSON.parse(read.result.contents[0].text);
-      assert.equal(profiles.length, 10);
+      assert.equal(profiles.length, 11);
       assert.equal(profiles.some(item => item.id === 'data/lark-base-database'), true);
       assert.equal(profiles.some(item => item.id === 'vcs/github-mcp'), true);
       assert.equal(profiles.some(item => item.id === 'open-data/public-catalog'), true);
@@ -260,7 +260,7 @@ test('tools: Tier 1 read-only guarantees, secret-free schemas, sandbox/test lock
   const secretSalt = 'webhook_endpoint_salt_fixture_12345';
   const server = createGatewayMcpServer({ env: { HITPAY_WEBHOOK_SALT: secretSalt } });
   const tools = server.listTools();
-  assert.equal(tools.length, 29);
+  assert.equal(tools.length, 32);
 
   const forbiddenArgNames = ['apiKey', 'endpointSalt', 'apiKeySalt', 'bearerToken', 'secretKey', 'baseUrl', 'endpoint', 'port', 'filePath', 'webhook', 'redirect_url', 'acc_id'];
   for (const tool of tools) {
@@ -327,6 +327,23 @@ test('tools: Tier 1 read-only guarantees, secret-free schemas, sandbox/test lock
   });
   assert.equal(projected.returnedCount, 1);
   assert.equal(projected.result.rows[0].plate_code, 'US.BK2001');
+
+  // Self-hosted MCP offline builder pins HTTPS URL, symbolic bearer, and tools/call wire.
+  const shReq = await server.callTool('gateway.self_hosted_mcp.build_request', {
+    serverUrl: 'https://mcp.example.com/functions/v1/mcp', tool: 'list_records', arguments: { limit: 10 },
+  });
+  assert.equal(shReq.networkDispatched, false);
+  assert.equal(shReq.request.method, 'POST');
+  assert.equal(shReq.request.url, 'https://mcp.example.com/functions/v1/mcp');
+  assert.equal(shReq.request.headers['Mcp-Method'], 'tools/call');
+  assert.match(shReq.request.headers.Authorization, /^Bearer /);
+  assert.deepEqual(shReq.request.body.params, { name: 'list_records', arguments: { limit: 10 } });
+  const shBad = await server.handleRequest(modernReq(12, 'tools/call', {
+    name: 'gateway.self_hosted_mcp.build_request',
+    arguments: { serverUrl: 'http://insecure.example.com/mcp', tool: 'list_records' },
+  }));
+  assert.equal(shBad.result.isError, true);
+  assert.equal(shBad.result.structuredContent.code, 'MCP_ENDPOINT_REQUIRED');
 });
 
 test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio $0 proof', async () => {
@@ -356,13 +373,14 @@ test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio 
     },
   });
 
-  assert.equal(server.listTools().length, 39);
+  assert.equal(server.listTools().length, 40);
 
   const blockedExec = await server.handleRequest(modernReq(1, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',
     arguments: { provider: 'cloudflare', tool: 'execute' },
   }));
-  assert.equal(blockedExec.error.code, RPC_CODES.INVALID_PARAMS);
+  assert.equal(blockedExec.result.isError, true);
+  assert.equal(blockedExec.result.structuredContent.code, 'TIER3_TOOL_BLOCKED');
 
   const crossProvider = await server.handleRequest(modernReq(2, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',
@@ -374,6 +392,21 @@ test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio 
   const whoami = await server.callTool('gateway.hosted_mcp.call_readonly', { provider: 'cloudflare', tool: 'whoami' });
   assert.equal(whoami.tool, 'whoami');
   assert.equal(calledTools.length, 1);
+
+  // self-hosted-mcp bypasses the static allowlist (binding.tools gates it at the gateway).
+  const selfHosted = await server.callTool('gateway.hosted_mcp.call_readonly', {
+    provider: 'self-hosted-mcp', tool: 'custom_read_tool', arguments: { limit: 5 },
+  });
+  assert.equal(selfHosted.tool, 'custom_read_tool');
+  assert.equal(calledTools.length, 2);
+  assert.equal(calledTools[1].provider, 'self-hosted-mcp');
+  assert.equal(calledTools[1].tool, 'custom_read_tool');
+  // execute is hard-blocked even for self-hosted-mcp.
+  const selfHostedExec = await server.handleRequest(modernReq(3, 'tools/call', {
+    name: 'gateway.hosted_mcp.call_readonly', arguments: { provider: 'self-hosted-mcp', tool: 'execute' },
+  }));
+  assert.equal(selfHostedExec.result.isError, true);
+  assert.equal(selfHostedExec.result.structuredContent.code, 'TIER3_TOOL_BLOCKED');
 
   const transcript = await server.callTool('gateway.audio.transcribe_local', {
     audioBase64: Buffer.from('RIFFdata').toString('base64'), format: 'wav',
@@ -397,7 +430,7 @@ test('tools: Tier 2 hosted-mcp upstream isError surfaces at the public envelope'
 
   const response = await server.handleRequest(modernReq(1, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',
-    arguments: { provider: 'supabase', tool: 'list_tables' },
+    arguments: { provider: 'byteplus-supabase', tool: 'list_tables' },
   }));
 
   assert.equal(response.result.isError, true);
@@ -437,14 +470,14 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
 
   const handle = await registerGatewayWebMcp(fakeWindow, { env: { AGENTIC_GATEWAY_ENABLE_TIER2: '1' } });
   assert.equal(handle.supported, true);
-  assert.equal(handle.names.length, 26);
+  assert.equal(handle.names.length, 29);
   assert.equal(registered.has('gateway.commerce.protocol.inspect'), false);
   assert.equal(registered.has('gateway.hosted_mcp.call_readonly'), false);
 
   const disc = await registered.get('gateway.profiles.discover').execute({
     hostFacts: ['snapshot-replay', 'github-mcp-server-binary', 'gh-auth-session', 'zero-cost-cap'],
   });
-  assert.equal(disc.count, 10);
+  assert.equal(disc.count, 11);
   const ghProfile = disc.profiles.find(p => p.manifest.id === 'vcs/github-mcp');
   assert.ok(ghProfile);
   assert.equal(ghProfile.mcpToolName, 'vcs.github-mcp');
@@ -452,7 +485,7 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
 
   handle.dispose();
   assert.equal(capturedSignal.aborted, true);
-  assert.equal(unregistered.length, 26);
+  assert.equal(unregistered.length, 29);
 
   const commerceNames = [];
   const commerceHandle = await registerGatewayWebMcp({
@@ -542,22 +575,15 @@ test('e2e: byteplus-supabase hosted MCP flows from public tool through connector
   assert.deepEqual(sent[2].arguments, { region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch });
 
   // 6. Allowlist enforced at the public tool boundary before the connector.
-  //    'whoami' passes schema (in the enum) but is not in byteplus-supabase allowlist.
-  const blocked = await server.handleRequest(modernReq(9, 'tools/call', {
-    name: 'gateway.hosted_mcp.call_readonly',
-    arguments: { provider: 'byteplus-supabase', tool: 'whoami' },
-  }));
-  assert.equal(blocked.result.isError, true);
-  assert.equal(blocked.result.structuredContent.code, 'TIER3_TOOL_BLOCKED');
-  assert.equal(sent.length, 3, 'blocked tool must not reach fetch');
-
-  //    'execute_sql' is not even in the tool enum -> rejected at schema validation.
-  const schemaBlocked = await server.handleRequest(modernReq(11, 'tools/call', {
-    name: 'gateway.hosted_mcp.call_readonly',
-    arguments: { provider: 'byteplus-supabase', tool: 'execute_sql' },
-  }));
-  assert.equal(schemaBlocked.error.code, RPC_CODES.INVALID_PARAMS);
-  assert.equal(sent.length, 3);
+  //    'whoami' and 'execute_sql' match the tool-name pattern but aren't in the byteplus allowlist.
+  for (const [id, tool] of [[9, 'whoami'], [11, 'execute_sql']]) {
+    const blocked = await server.handleRequest(modernReq(id, 'tools/call', {
+      name: 'gateway.hosted_mcp.call_readonly', arguments: { provider: 'byteplus-supabase', tool },
+    }));
+    assert.equal(blocked.result.isError, true);
+    assert.equal(blocked.result.structuredContent.code, 'TIER3_TOOL_BLOCKED');
+  }
+  assert.equal(sent.length, 3, 'blocked tools must not reach fetch');
 
   // 7. Scope-conflict fields (projectRef/projectId) rejected by the connector.
   const conflict = await server.handleRequest(modernReq(10, 'tools/call', {

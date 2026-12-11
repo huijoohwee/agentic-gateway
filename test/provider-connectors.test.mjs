@@ -53,7 +53,7 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     'browser-dom', 'hyperframes-importer', 'snapshot-replay', 'opend-reader', 'google-maps-api-key',
     'github-mcp-server-binary', 'github-pat-env', 'zero-cost-cap', 'web-standard-runtime', 'web-share',
   ]);
-  assert.equal(records.length, 10);
+  assert.equal(records.length, 11);
   const connectorName = {
     'media/hyperframes-import': 'hyperframes',
     'trading/moomoo-snapshot': 'moomoo',
@@ -65,6 +65,7 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     'web/app-capabilities': 'web-app-capabilities',
     'open-data/public-catalog': 'open-data-catalog',
     'data/lark-base-database': 'lark-base-database',
+    'ads/tiktok-ads': 'tiktok-ads',
   };
   for (const {manifest} of records) {
     const {schemaDigest,revision,...schema} = manifest;
