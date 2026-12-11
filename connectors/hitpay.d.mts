@@ -1,13 +1,12 @@
 export type HitpayEnvironmentName = 'sandbox' | 'live';
-export type HitpayCredentialKind = 'api-key' | 'bearer';
-export type HitpaySurface = 'mcp' | 'plugin' | 'api-key' | 'vercel' | 'webmcp';
+export type HitpayCredentialKind = 'api-key';
+export type HitpaySurface = 'mcp' | 'plugin' | 'api-key' | 'webmcp';
 
 export const hitpayDocs: Readonly<{
   index: string;
   full: string;
   openapi: string;
   mcp: string;
-  vercel: string;
   stripeOneTime: string;
   stripeAutoCharge: string;
   stripeOutOfBand: string;
@@ -43,15 +42,6 @@ export const hitpayMcp: Readonly<{
   cannot: readonly string[];
 }>;
 
-export const hitpayVercel: Readonly<{
-  tokenEnv: string;
-  baseEnv: string;
-  modeEnv: string;
-  mode: 'live';
-  scopes: readonly string[];
-  cannot: readonly string[];
-  liveMoney: true;
-}>;
 
 export const hitpayWebMcp: Readonly<{
   experimental: true;

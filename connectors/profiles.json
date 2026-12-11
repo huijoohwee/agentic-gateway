@@ -87,7 +87,6 @@
       "fpx",
       "webhook-signature",
       "mcp-read",
-      "vercel-token",
       "stripe-cpm"
     ],
     "losses": [
@@ -99,8 +98,7 @@
     ],
     "routes": [
       "sandbox",
-      "mcp",
-      "vercel"
+      "mcp"
     ],
     "requirements": {
       "sandbox": [
@@ -108,13 +106,10 @@
       ],
       "mcp": [
         "hitpay-oauth"
-      ],
-      "vercel": [
-        "hitpay-vercel-token"
       ]
     },
-    "schemaDigest": "0b117cbfa657717dc49d11ba5c68a47fed5519d2ac8932c68fdade47fc1ddb71",
-    "revision": "89caf1444859e082983db412a1d91dd2c8d24252"
+    "schemaDigest": "919141a2de6ef6c46700abff04ef8f4929048824fe52eb125ebfdb9cad7219db",
+    "revision": "50c9eca5cb4c9dd1ccb435ccf85d3008fb83b056"
   },
   {
     "id": "commerce/stripe-payment-link",
