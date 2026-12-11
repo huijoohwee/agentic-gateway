@@ -34,3 +34,24 @@ environment variables, or Streamable HTTP headers.
      JSON-RPC `POST /mcp` over HTTP (`<= 262,144` bytes per payload).
 6. **Verify via CLI before host registration**: Use `agentic-gateway-mcp --list-tools` and
    `agentic-gateway-mcp --call=<tool> '<json>'` to validate schemas and responses locally.
+
+## Reviewed API reads
+
+The optional `gateway.api.<id>` surface is for host-embedded MCP servers. Register operations with
+`createGatewayMcpServer({ enableTier2: true, enableReviewedApiOperations: true,
+reviewedApiOperations, admitApiCall, env })`. The CLI does not load imported operation profiles.
+
+- Each host descriptor must mark a fixed HTTPS `serverUrl`, a `GET` `pathTemplate`, a closed
+  scalar path/query `inputSchema`, source and operation digests, and `reviewed: true`. Optional
+  bearer credentials are referenced by environment-variable name; the secret never enters tool input.
+- The Graph OpenAPI importer returns review drafts only. Copying one into host configuration and
+  explicitly reviewing it is required before Gateway advertises it; a draft is never executable.
+- Before every request, `admitApiCall` must reserve exactly one call and return
+  `freeTier: true`, `providerHardCapUsd: 0`, and `reservedCalls: 1`. Missing or incomplete proof
+  blocks dispatch. Unknown provider spend or headroom must stay denied.
+- Requests are `GET` only, use the configured origin and path, do not follow redirects or retry,
+  time out after 10 seconds, and read at most 32 KiB of response data. Website documentation stays
+  in read-only knowledge retrieval and cannot create API permissions.
+
+These tools are not enabled by the default CLI or browser WebMCP registry. Keep the reviewed API
+opt-in separate from generic MCP access and from website Import URL.
