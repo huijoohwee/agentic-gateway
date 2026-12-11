@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLarkDatabaseClient, digestLarkDatabaseReadContract, LARK_DATABASE_LIMITS } from '../connectors/lark-base-database.mjs';
+import { createLarkDatabaseClient, createLarkDatabaseCliClient, digestLarkDatabaseReadContract, LARK_DATABASE_LIMITS } from '../connectors/lark-base-database.mjs';
 
 const secret = 'private-test-bearer';
 const contract = {
@@ -54,6 +54,58 @@ test('optional construction makes no request and query routes only to its fixed 
   assert.ok(!JSON.stringify(value).includes(secret));
   assert.ok(!Object.hasOwn(value, 'siteToken'));
   assert.ok(!Object.hasOwn(value, 'providerRevision'));
+});
+
+test('CLI-bound database reader composes whoami and api calls into the native SQL flow', async () => {
+  const calls = [];
+  const execFileImpl = (file, args, options, callback) => {
+    calls.push({ file, args, options });
+    const command = args[0] === '--profile' ? args.slice(2) : args;
+    if (command[0] === 'whoami') {
+      callback(null, JSON.stringify({
+        profile: 'cli_app',
+        appId: 'cli_app',
+        identity: 'user',
+        available: true,
+        tokenStatus: 'ready',
+        onBehalfOf: { openId: 'test-user', userName: 'CLI User' },
+      }), '');
+      return;
+    }
+    assert.equal(command[0], 'api');
+    const method = command[1];
+    const params = command.includes('--params') ? JSON.parse(command[command.indexOf('--params') + 1]) : {};
+    if (method === 'GET') {
+      assert.equal(command[2], '/open-apis/base/v3/sites/appTest/functions/listTasks');
+      assert.deepEqual(params, { env: 'preview' });
+      callback(null, JSON.stringify({ ok: true, data: { function: contract } }), '');
+      return;
+    }
+    assert.equal(command[2], '/open-apis/base/v3/sites/appTest/functions/listTasks/invoke');
+    assert.deepEqual(params, { env: 'preview' });
+    assert.deepEqual(JSON.parse(command[command.indexOf('--data') + 1]), { params: { limit: 20 } });
+    callback(null, JSON.stringify({ ok: true, data: result }), '');
+  };
+  const client = createLarkDatabaseCliClient({
+    sourceId: 'tasks',
+    siteToken: 'appTest',
+    environment: 'preview',
+    identity: 'user',
+    principalId: 'test-user',
+    functions: [{ functionId: 'listTasks', contractDigest: pin }],
+  }, { execFileImpl, profile: 'cli_app', cwd: '/tmp/lark-database-cli-test' });
+  const value = await client.read(request());
+  assert.equal(value.rowCount, 1);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[0].args, ['--profile', 'cli_app', 'whoami', '--json', '--as', 'user']);
+  assert.deepEqual(calls.slice(1).map(call => {
+    const argv = call.args[0] === '--profile' ? call.args.slice(2, 5) : call.args.slice(0, 3);
+    return argv.join(' ');
+  }), [
+    'api GET /open-apis/base/v3/sites/appTest/functions/listTasks',
+    'api POST /open-apis/base/v3/sites/appTest/functions/listTasks/invoke',
+  ]);
+  assert.ok(calls.every(call => call.options.cwd === '/tmp/lark-database-cli-test'));
 });
 
 test('binding rejects missing authority, invalid IDs, duplicate pins and arbitrary hosts', () => {

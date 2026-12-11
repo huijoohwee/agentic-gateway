@@ -1,4 +1,5 @@
 import { LARK_DATABASE_ORIGIN, requireLark, plain, keys, text, identifier, json, freeze, requestLarkRead } from './lark-base-database-wire.mjs';
+import { createLarkCliFetch, createLarkCliReserve } from './lark-cli.mjs';
 export { projectLarkBaseSnapshot } from './lark-base-database-projection.mjs';
 
 export const LARK_BASE_LIMITS = Object.freeze({
@@ -138,4 +139,41 @@ export function createLarkBaseClient(binding, { fetchImpl = globalThis.fetch, ti
   }
   function clear() { requireLark(!active, 'BUSY'); cached = null; }
   return Object.freeze({ read, clear });
+}
+
+export function createLarkBaseCliClient(binding, {
+  timeoutMs = LARK_BASE_LIMITS.timeoutMs,
+  binary,
+  profile,
+  cwd,
+  env,
+  expiresInMs,
+  cacheMs,
+  now,
+  execFileImpl,
+  authorize,
+} = {}) {
+  keys(binding, ['sourceId', 'baseToken', 'tableId', 'viewId', 'principalId', 'fieldIds']);
+  requireLark(identifier(binding.sourceId) && identifier(binding.baseToken) && identifier(binding.tableId), 'INVALID_BINDING');
+  requireLark(binding.viewId === undefined || identifier(binding.viewId), 'INVALID_BINDING');
+  requireLark(text(binding.principalId, 256) && binding.principalId.trim().length > 0
+    && !['__proto__', 'constructor', 'prototype'].includes(binding.principalId.trim()) && !/[\uD800-\uDFFF]/u.test(binding.principalId), 'IDENTITY_REQUIRED');
+  requireLark(Array.isArray(binding.fieldIds) && binding.fieldIds.length > 0 && binding.fieldIds.length <= LARK_BASE_LIMITS.maxColumns
+    && binding.fieldIds.every(id => identifier(id) && id !== 'id') && new Set(binding.fieldIds).size === binding.fieldIds.length, 'INVALID_FIELDS');
+  const cliOptions = { identity: 'user', binary, profile, cwd, env, timeoutMs, execFileImpl };
+  return createLarkBaseClient({
+    ...binding,
+    identity: 'user',
+    reserve: createLarkCliReserve({
+      ...cliOptions,
+      principalId: binding.principalId,
+      expiresInMs,
+      cacheMs,
+      now,
+      authorize,
+    }),
+  }, {
+    timeoutMs,
+    fetchImpl: createLarkCliFetch(cliOptions),
+  });
 }
