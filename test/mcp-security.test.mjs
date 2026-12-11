@@ -78,7 +78,9 @@ test('shipped library and connector modules contain zero console or process.stdo
 });
 
 test('portable library and connector modules have zero external npm or node:* imports', () => {
-  const isNodeOnlyMjs = rel => rel === 'connectors/github-mcp.mjs' || (rel.startsWith('mcp/') && rel !== 'mcp/webmcp.mjs');
+  const isNodeOnlyMjs = rel => rel === 'connectors/github-mcp.mjs'
+    || rel === 'connectors/lark-cli.mjs'
+    || (rel.startsWith('mcp/') && rel !== 'mcp/webmcp.mjs');
   const files = walkRepo().filter(file => {
     const rel = relative(repoRoot, file).replaceAll('\\', '/');
     return rel.endsWith('.mjs') && !rel.startsWith('test/') && !rel.startsWith('tools/') && !rel.startsWith('bin/');
