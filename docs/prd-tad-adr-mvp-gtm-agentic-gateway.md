@@ -1,13 +1,13 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.0.0"
-revision: "1.0.0"
-prd_revision: "1.0.0"
-tad_revision: "1.0.0"
-adr_revision: "1.0.0"
-mvp_revision: "1.0.0"
-gtm_revision: "1.0.0"
+version: "1.1.0"
+revision: "1.1.0"
+prd_revision: "1.1.0"
+tad_revision: "1.1.0"
+adr_revision: "1.1.0"
+mvp_revision: "1.1.0"
+gtm_revision: "1.1.0"
 date: "2026-12-11"
 lang: "en-US"
 frontmatter_contract: "required"
@@ -33,17 +33,17 @@ surfaces:
 
 **0:** An operator/integrator requests reusable, economical acquisition across local analytical consumers. Separate integrations risk repeated acquisition, inconsistent scalar handling and confusion between discovery and permission. The request is scoped problem evidence; frequency, time lost, willingness to pay and market demand remain unvalidated.
 
-**1:** During this catalog-provider alignment increment, publish two local, source-grounded specifications: this cross-provider record-handoff specification and a WhatsApp Cloud implementation specification. Complete the already-present WhatsApp contract's shared MCP registry integration and focused tests, while preserving explicit local-runtime versus delivered-production gaps. Here “publish” means publish the source change through the repository workflow; it does not mean production deployment.
+**1:** Deliver a locally runnable Cloudflare Worker target, two source-grounded specifications, and an exact deployment gate for the Gateway browser, MCP, health, and WhatsApp webhook surfaces. Preserve existing Node local-server behavior and separate local runtime readiness from live Cloudflare/Meta proof. “Publish” means source integration through the repository workflow; it does not mean production deployment.
 
 **Ranked next outcome:** Make the candidate's usable scope and limits independently reviewable. Riskiest uncertainty: confusing a passing synthetic adapter with a qualified live integration. Cheapest sufficient method: native source inspection, reuse exact unchanged implementation evidence, documentation/diagram checks and independent review. Threshold: four Must features traced to checks, 16 domain dispositions, no invented delivery or live-provider claims; window: this increment. Stop on unadmitted paths, changed evidence bytes, or two alignment cycles without blocker reduction; at most three cycles.
 
-**Authority:** Two specifications, one shared MCP registry integration for the existing WhatsApp Cloud contract, and focused synthetic tests in the admitted authoring lane. The WhatsApp connector and webhook owners remain unchanged. This scope allows source publication through the repository release workflow; it does not authorize live provider calls, credential setup, production deployment, permission changes or consumer dependency adoption. Historical one-record permissions are not current authority. No new runtime dependency, controller, database or agent loop is added.
+**Authority:** Two specifications, the shared WhatsApp MCP registry, a Cloudflare Worker adapter/build path, and a guarded Cloudflare workflow. This scope allows source publication through the repository release workflow; it does not authorize live provider calls, credential setup, production deployment, account permission changes, or consumer dependency adoption. No GCP or Cloud Run path is in scope. The WhatsApp connector/webhook owners remain unchanged; no database or agent loop is added.
 
-**Bounds:** Two documents, each below 600 lines and 80,000 UTF-8 bytes; one existing registry module and one focused test file, each below 600 lines; every chunk below 500,000 bytes. No new runtime dependency or connector module; only the WhatsApp tool descriptors and guarded registry dispatch are added. External service spend cap $0; no live calls are made. Authoring tokens, labor and electricity are unmetered, not zero. Local checks may create private temporary evidence only.
+**Bounds:** Both documents, Worker/config/build helpers, workflow, and focused existing workflow contract stay below 600 lines and 500,000 bytes per file. Runtime behavior has no new package dependency; exact FOSS `cf`, Vite, and Cloudflare Vite plugin versions are development-only. Asset staging is allowlisted and each file is below 500,000 bytes. External service spend cap $0; no live calls or deploys are authorized here. Authoring tokens, labor and electricity are unmetered, not zero.
 
 ### Revision delta — 2026-12-11
 
-This revision adds a companion WhatsApp Cloud PRD and registers the existing WhatsApp describe, offline request-build, and host-bound call contracts in the shared MCP tool registry. It also records the optional deployment workflow proof path. The changed surfaces are `mcp/tools.mjs`, `test/whatsapp-mcp.test.mjs`, this document, the WhatsApp companion document, and the README runtime-proof note. No hosted-provider route is removed by this lane. The independent hosted-Supabase route change remains in its owner lane and is not included here.
+This revision replaces the Cloud Run deployment path with a Cloudflare Worker adapter, bounded asset staging, local `cf` build/dev commands, and a fail-closed manual deployment workflow. It keeps the WhatsApp Cloud tools, webhook, and local Node server, while explicitly requiring Cloudflare Free-plan/$0/quota evidence and real Meta secrets before remote proof. The unrelated provider route changes stay with their owning lanes.
 
 ## PRD
 
@@ -451,7 +451,8 @@ Historical DOC1 evidence maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independen
 | E4 / V5 historical input | Prior cross-repository consumer rehearsal with injected roots | Eight rows/provider; Base/Sheets values exact and zero worksheet formulas; Graph display escapes underscore and normalizes non-breaking space; two injected calls, zero external/live calls |
 | E5 / V7 historical input | Earlier spec check, diff check and independent read-only review | Historical receipt binds the prior DOC1 hash and B0/K0; it does not certify this revision or the WhatsApp companion |
 | E6 / V7 and diagrams | `DIAGRAM_REGISTER=1 node "$GUIDELINE_ROOT/scripts/check-diagram-canvas-render.mjs" "$GATEWAY_ROOT/docs/prd-tad-adr-mvp-gtm-agentic-gateway.md"`; existing local `render-diagrams.mjs` | Four diagrams: 21 ordinary nodes/18 edges/two clusters, zero parse findings; native projection agrees and `d3` resolves; all four SVGs rendered and visually inspected in the local browser with zero console errors/warnings; separate receipts below |
-| E7 / V3–V7 deployment/runtime-ready workflow | `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test`; prior local server/webhook/MCP rehearsal | Current full suite passed 559/559, 0 failed/skipped, in 3,154.835625 ms; pretest verified pinned references and presets. Prior local rehearsal covers `/mcp`, `/healthz`, `/readyz`, Reference Browser, signed webhook challenge/POST, invalid-signature rejection and guarded call behavior. Cloud execution remains unrun because actual GitHub/GCP authority and Meta secrets are not present |
+| E7 / V3–V7 local runtime | Prior `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` and scratch server/webhook/MCP rehearsal | Historical full suite passed 559/559, 0 failed/skipped; rehearsal covers `/mcp`, `/healthz`, `/readyz`, Reference Browser, signed webhook challenge/POST, invalid-signature rejection and guarded call behavior. It does not verify Cloudflare production |
+| E8 / Cloudflare local build | `npm exec --yes --package=node@22.23.0 -- node tools/build-cloudflare-assets.mjs build` | Passed locally with `cf 1.1.0`: seven Worker JavaScript chunks, largest 419,021 bytes (<500,000-byte limit); the build does not upload. Account plan, production Worker, billing, GitHub Actions secrets, and Meta authority remain independently unverified |
 
 E6 native check: `node "$GRAPH_CANONICAL_ROOT/node_modules/tsx/dist/cli.mjs" --tsconfig "$GRAPH_ROOT/canvas/tsconfig.json" "$EVIDENCE_ROOT/projection-check.mts"`, with roots and validation guard injected, records `projection-result.json`. Static preparation: `node "$STATIC_RENDER_SCRIPT" "$GATEWAY_ROOT/docs/prd-tad-adr-mvp-gtm-agentic-gateway.md" "$MERMAID_ROOT" "$EVIDENCE_ROOT/preview"`; a loopback-only preview and in-app browser inspection produced `render-proof.json` and `diagrams.png`. Source-diagram hashes bind both proofs without relying on screenshot text extraction. This is not integrated Graph UI acceptance.
 
@@ -459,14 +460,14 @@ E2's named suites include resolver, references, presets, provider connectors, MC
 
 ## Findings, readiness and cost
 
-**Join:** `portable-capability-gateway@1.0.0`. F1–F4 are now locally runtime-ready within V1–V7 because the serving surface, shared MCP registry, guarded live-call path, webhook route, and deployment workflow were all exercised in one bounded local production-like rehearsal. Delivered evidence remains `undocumented`: no live Cloud Run deployment, no current GCP authority proof, no real Meta production secret injection, and no provider-owned production receipt were produced. The aggregate claim is therefore `runtime-ready` locally, not `production-verified` or market-proven. Phase 3 sign-off remains open until the delivered gaps below close.
+**Join:** `portable-capability-gateway@1.1.0`. The shared Node runtime and WhatsApp paths remain locally runtime-ready; the Cloudflare target's exact local `cf build` passed with all seven JavaScript chunks below 500,000 bytes. Delivered evidence remains `undocumented`: there is no `agentic-gateway` Worker, billing-read authority, verified Workers Free account/quota state, GitHub deploy secret, real Meta production secret injection, or provider-owned receipt. The aggregate claim is locally runtime-ready, not production-verified or market-proven. No GCP or Cloud Run deployment is allowed.
 
 | Gap | Dimension / local rung / delivered rung | Missing evidence / recovery owner / trigger |
 |---|---|---|
 | G1 | Clean-user experience / undocumented / undocumented | V8 steps/time; Integration Engineering; next authorized clean trial |
 | G2 | Economics / undocumented / undocumented | ROI, labor and total 12-month cost; Product; measured same-journey pilot |
 | G3 | Provider compatibility and authority / runtime-ready local workflow / undocumented | Current production Meta principal, business scope, read-only/live-call semantics, provider quota/headroom and remote network egress receipt; Integration Engineering; separate live authorization with real secrets |
-| G4 | Consumer adoption and deployment / runtime-ready local workflow / undocumented | Released exact pins, GitHub Actions variables/secrets, Cloud Run deploy receipt and post-deploy service receipt; Release Engineering; separate release/adoption scope |
+| G4 | Consumer adoption and deployment / runtime-ready local workflow / undocumented | Released exact pins, GitHub Actions Cloudflare credentials, billing-read evidence, Free-plan hard-quota/$0 proof, rollback target, Worker deployment and post-deploy receipt; Release Engineering; separate release/adoption scope |
 | G5 | Presentation fidelity / dev-proven with losses / undocumented | Escaped underscore/non-breaking-space differences; consumer owner; only if canonical round-trip is requested |
 | G6 | Full conformance and integrated UI acceptance / undocumented / undocumented | Exhaustive guideline/companion audit and integrated graph/mobile/accessibility acceptance remain unverified; static layout review alone is insufficient; Technical Writer; before broader alignment claims |
 
@@ -483,4 +484,4 @@ Final bounded open counts: blocker 0, major 2, minor 0. Independent initial revi
 
 Cost receipt: new provider requests/writes 0, paid external service effects 0, new runtime dependencies/modules 0, always-load delta 0. Local diagram ingest/render uses zero serving-model calls/tokens. New evidence lives outside the repository; test fixtures remain synthetic under `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1`, supplemented by targeted locator/credential-pattern checks, shared MCP CLI invocation, and local signed webhook proofs, not treated as a magic scanner. Check durations and document bytes are recorded in E5/E7. Total authoring model tokens, guideline-load tokens, wall time, labor/electricity and compliance with advisory caps are unmetered; do not infer a $0 total-TCO claim.
 
-Successor Context: Integration Engineering retains a locally runtime-ready candidate, a cross-provider specification, and a WhatsApp Cloud companion specification with a shared MCP registry path. The deployment workflow can carry WhatsApp runtime secrets and verify remote `/mcp` plus `/webhooks/whatsapp-cloud` after an explicitly authorized deploy. This source change may be published through its approved repository workflow; deployment, live access, and write-back remain separate. External compatibility, actual GitHub/GCP authority, real Meta production authority, clean-user value and economics remain unverified. Recheck after those authorities and secrets are present, or after a V8 clean-environment trial.
+Successor Context: Integration Engineering retains a locally runtime-ready candidate, two specifications, a Cloudflare Worker adapter, and a guarded manual workflow. Source publication, deployment, live WhatsApp calls, and write-back are separate effects. Cloudflare MCP is connected, but the account has no `agentic-gateway` Worker, current script usage is Standard, billing-read is denied, and repository/Meta production secrets are absent. Recheck only after verified Workers Free/$0/quota evidence, exact GitHub and Cloudflare deploy credentials, rollback target, and Meta secrets are present; clean-user value and economics also remain unmeasured.

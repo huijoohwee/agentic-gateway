@@ -305,6 +305,8 @@
   ],
   "scripts": {
     "dev": "node tools/dev.mjs",
+    "dev:cloudflare": "node tools/build-cloudflare-assets.mjs dev",
+    "build:cloudflare": "node tools/build-cloudflare-assets.mjs build",
     "github-mcp": "node tools/github-mcp-run.mjs",
     "test": "node --test 'test/*.test.mjs' test/mcp-server.test.mjs test/mcp-stdio.test.mjs test/mcp-http.test.mjs test/mcp-security.test.mjs test/mcp-pack.test.mjs test/open-data-primitives.test.mjs test/open-data-tools.test.mjs",
     "setup": "agentic-os setup",
@@ -327,16 +329,19 @@
     "url": "https://github.com/huijoohwee/agentic-gateway.git"
   },
   "engines": {
-    "node": ">=22.4.0"
+    "node": ">=22.23.0"
   },
   "devDependencies": {
     "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/821e6cdb3174000846f3392bf8e6286be78bd0d2",
+    "@cloudflare/vite-plugin": "2.0.3",
     "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
     "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/8cf8d9b8427ae722a8d5cdbc116166e40ca9aca7",
+    "cf": "1.1.0",
     "js-yaml": "4.3.2",
     "playwright": "1.62.1",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "vite": "8.4.2"
   },
   "mcpName": "io.github.huijoohwee/agentic-gateway",
   "bin": {
