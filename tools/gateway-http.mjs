@@ -9,6 +9,12 @@ import { SELECTION_TARGET_ATTRIBUTE } from 'agentic-design-system/annotation-tar
 import { contentSecurityPolicyHeaderName, validateContentSecurityPolicy } from 'agentic-os/content-security-policy';
 import { previewRevisionHeaders } from 'agentic-os/dev-release';
 import { serializeWebAppManifest } from '../connectors/web-app-manifest.mjs';
+import {
+  readWhatsAppWebhook,
+  verifyWhatsAppWebhookChallenge,
+  WHATSAPP_WEBHOOK_ENV,
+  WHATSAPP_WEBHOOK_PATH,
+} from '../connectors/whatsapp-webhook.mjs';
 import { createGatewayMcpHttpHandler, MCP_HTTP_PATH } from '../mcp/http.mjs';
 import { createGatewayMcpServer } from '../mcp/server.mjs';
 import { openPresetCatalog } from '../presets.mjs';
@@ -49,6 +55,7 @@ export const BASE_SECURITY_HEADERS = Object.freeze({
 const PRESET_ID_PATTERN = /^[a-z0-9-]+$/;
 const PRESET_BODY_ROUTE = /^\/presets\/bodies\/([a-f0-9]{64})\.txt$/;
 const PRESET_ITEM_ROUTE = /^\/presets\/([a-z0-9-]+)$/;
+const MAX_WEBHOOK_BYTES = 262_144;
 
 export function parseListenPort(value) {
   if (typeof value === 'number') {
@@ -96,6 +103,7 @@ export async function createGatewayHandler({
   startedAt = Date.now(),
   mcpOptions = {},
 } = {}) {
+  const env = mcpOptions?.env ?? process.env;
   const readRef = name => readBoundedBytes(new URL('../references/' + name, import.meta.url), '/references/' + name);
   const [
     pkgBytes,
@@ -225,6 +233,35 @@ export async function createGatewayHandler({
     send(request, response, status, 'application/json', JSON.stringify({ error }), { headers });
   }
 
+  function queryValue(query, key) {
+    let found = null;
+    for (const [entryKey, entryValue] of query) {
+      if (entryKey !== key) continue;
+      if (found !== null) return null;
+      found = entryValue;
+    }
+    return found;
+  }
+
+  function readRequestBody(request, maxBytes = MAX_WEBHOOK_BYTES) {
+    return new Promise((resolveBody, rejectBody) => {
+      const chunks = [];
+      let total = 0;
+      request.on('data', chunk => {
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          rejectBody(Object.assign(new RangeError('request_too_large'), { code: 'request_too_large' }));
+          request.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      request.once('end', () => resolveBody(Buffer.concat(chunks, total)));
+      request.once('error', rejectBody);
+      request.once('aborted', () => rejectBody(Object.assign(new Error('request_aborted'), { code: 'request_aborted' })));
+    });
+  }
+
   async function handler(request, response) {
     try {
       const parsed = parseGatewayRequestUrl(request.url);
@@ -238,6 +275,45 @@ export async function createGatewayHandler({
         if (query.length > 0) return sendError(request, response, 400, 'invalid_query');
         await mcpHandler(request, response);
         return;
+      }
+
+      if (pathname === WHATSAPP_WEBHOOK_PATH) {
+        const verifyToken = env?.[WHATSAPP_WEBHOOK_ENV.verifyToken];
+        if (typeof verifyToken !== 'string' || !verifyToken.trim()) {
+          return sendError(request, response, 404, 'not_found');
+        }
+        if (request.method === 'GET') {
+          const challenge = verifyWhatsAppWebhookChallenge({
+            mode: queryValue(query, 'hub.mode'),
+            verifyToken: queryValue(query, 'hub.verify_token'),
+            challenge: queryValue(query, 'hub.challenge'),
+          }, { expectedVerifyToken: verifyToken });
+          return send(request, response, 200, 'text/plain', challenge);
+        }
+        if (request.method !== 'POST') {
+          return sendError(request, response, 405, 'method_not_allowed', { Allow: 'GET, POST' });
+        }
+        if (query.length > 0) return sendError(request, response, 400, 'invalid_query');
+        const signature = request.headers['x-hub-signature-256'];
+        const appSecret = env?.[WHATSAPP_WEBHOOK_ENV.appSecret];
+        const body = await readRequestBody(request);
+        const result = await readWhatsAppWebhook({
+          body,
+          signature: Array.isArray(signature) ? signature[0] : signature,
+          appSecret: typeof appSecret === 'string' && appSecret.trim() ? appSecret : undefined,
+        });
+        if (!result.ok) return sendError(request, response, 401, 'invalid_signature');
+        return send(
+          request,
+          response,
+          200,
+          'application/json',
+          JSON.stringify({
+            ok: true,
+            verifiedSignature: result.verifiedSignature,
+            payload: result.payload,
+          }),
+        );
       }
 
       if (request.method !== 'GET' && request.method !== 'HEAD') {

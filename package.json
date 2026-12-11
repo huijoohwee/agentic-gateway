@@ -87,6 +87,14 @@
       "types": "./connectors/google-maps-mcp.d.mts",
       "default": "./connectors/google-maps-mcp.mjs"
     },
+    "./connectors/whatsapp-cloud": {
+      "types": "./connectors/whatsapp-cloud.d.mts",
+      "default": "./connectors/whatsapp-cloud.mjs"
+    },
+    "./connectors/whatsapp-webhook": {
+      "types": "./connectors/whatsapp-webhook.d.mts",
+      "default": "./connectors/whatsapp-webhook.mjs"
+    },
     "./connectors/stripe-payment-link": {
       "types": "./connectors/stripe-payment-link.d.mts",
       "default": "./connectors/stripe-payment-link.mjs"
