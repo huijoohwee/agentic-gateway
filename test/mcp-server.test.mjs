@@ -139,7 +139,7 @@ test('server: legacy 2025-11-25 initialize handshake and modern-interleave rejec
   assert.equal(await server.handleRequest({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
 
   const listed = await server.handleRequest({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} });
-  assert.equal(listed.result.tools.length, 27);
+  assert.equal(listed.result.tools.length, 29);
   assert.equal(listed.result.resultType, undefined);
 
   const interleaved = await server.handleRequest(modernReq(5, 'tools/list'));
@@ -260,7 +260,7 @@ test('tools: Tier 1 read-only guarantees, secret-free schemas, sandbox/test lock
   const secretSalt = 'webhook_endpoint_salt_fixture_12345';
   const server = createGatewayMcpServer({ env: { HITPAY_WEBHOOK_SALT: secretSalt } });
   const tools = server.listTools();
-  assert.equal(tools.length, 27);
+  assert.equal(tools.length, 29);
 
   const forbiddenArgNames = ['apiKey', 'endpointSalt', 'apiKeySalt', 'bearerToken', 'secretKey', 'baseUrl', 'endpoint', 'port', 'filePath', 'webhook', 'redirect_url', 'acc_id'];
   for (const tool of tools) {
@@ -356,7 +356,7 @@ test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio 
     },
   });
 
-  assert.equal(server.listTools().length, 36);
+  assert.equal(server.listTools().length, 39);
 
   const blockedExec = await server.handleRequest(modernReq(1, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',
@@ -437,7 +437,7 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
 
   const handle = await registerGatewayWebMcp(fakeWindow, { env: { AGENTIC_GATEWAY_ENABLE_TIER2: '1' } });
   assert.equal(handle.supported, true);
-  assert.equal(handle.names.length, 24);
+  assert.equal(handle.names.length, 26);
   assert.equal(registered.has('gateway.commerce.protocol.inspect'), false);
   assert.equal(registered.has('gateway.hosted_mcp.call_readonly'), false);
 
@@ -452,7 +452,7 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
 
   handle.dispose();
   assert.equal(capturedSignal.aborted, true);
-  assert.equal(unregistered.length, 24);
+  assert.equal(unregistered.length, 26);
 
   const commerceNames = [];
   const commerceHandle = await registerGatewayWebMcp({

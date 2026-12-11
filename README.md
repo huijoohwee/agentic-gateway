@@ -28,13 +28,15 @@ Run `npm run dev` to browse verified owner catalogs locally at `http://127.0.0.1
 
 Import `createResolver` and `validateManifest` from `agentic-gateway` to register `{manifest, bindings}`, discover routes against `hostFacts`, and invoke device capabilities admitted with `costUsd: 0` and `offline: true`.
 
-## Cloud Run & Stateless HTTP Server (`server.mjs`)
+## Cloudflare Worker & Stateless HTTP Server (`server.mjs`)
 
 Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` from `./server.mjs`). `server.mjs` and `npm run dev` share `tools/gateway-http.mjs` with zero runtime npm dependencies:
 
 - `GET`/`HEAD` routes serve the installable offline Reference Browser PWA (`/`, `/manifest.webmanifest`, `/sw.js`, `/icons/*`), `/healthz`, `/readyz` (`503` while draining on `SIGTERM`/`SIGINT`), `/references/*`, `/presets/*`, and `/profiles` under enforced `Content-Security-Policy` and security headers (other methods on non-`/mcp` routes return `405` with `Allow: GET, HEAD`).
 - `/mcp` serves stateless Streamable HTTP MCP (`POST /mcp`, `OPTIONS /mcp`, and `405` `Allow: POST, OPTIONS` on `GET`/`DELETE /mcp`).
-- Build the non-root `node:22.22.3-alpine` container via `Dockerfile`. `.github/workflows/deploy-cloud-run.yml` is manual `workflow_dispatch`-only and gated on `refs/heads/main`, a 40-hex ancestor `revision`, `confirm_zero_cost_cap=true`, Workload Identity Federation, and `GCP_BILLING_ZERO_CAP_PROOF`.
+- Run the Cloudflare Worker locally with `npm run dev:cloudflare`; `npm run build:cloudflare` stages the bounded static/runtime assets and runs `cf build` without uploading. The Node HTTP server remains available through `node server.mjs` and `npm run dev` for local runtime work.
+- `.github/workflows/deploy-cloudflare-worker.yml` is manual and requires an exact `main` revision, Cloudflare credentials, a rollback target, and explicit Free-plan/$0/quota evidence. Deployment stays blocked until the account proves Workers Free hard rejection and zero billing; the connected account currently reports Standard usage and billing-read access is unavailable.
+- For a later remote WhatsApp proof, provide GitHub secrets for `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID`, `AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN`, and `AGENTIC_GATEWAY_WHATSAPP_APP_SECRET`, then opt in with `verify_whatsapp_runtime=true`. The workflow targets Cloudflare and verifies remote `/mcp` plus `/webhooks/whatsapp-cloud`; it is not enabled by this local implementation.
 
 ## Governing References, Prompt Presets & Hosted MCP Routing
 

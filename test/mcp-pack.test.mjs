@@ -332,7 +332,7 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
     ),
   );
 
-  // Live clean-room stdio E2E: Legacy 2025-11-25 initialize -> tools/list (24) + resources/list (12).
+  // Live clean-room stdio E2E: Legacy 2025-11-25 initialize -> tools/list (29) + resources/list (12).
   const legacy = await runStdioSession(extractedBin, pkgRoot, [
     {
       jsonrpc: '2.0',
@@ -350,6 +350,6 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   assert.equal(legacyReplies.length, 3);
   const legacyById = new Map(legacyReplies.map(msg => [msg.id, msg]));
   assert.equal(legacyById.get('init-1').result.protocolVersion, '2025-11-25');
-  assert.equal(legacyById.get('t-1').result.tools.length, 27);
+  assert.equal(legacyById.get('t-1').result.tools.length, 29);
   assert.equal(legacyById.get('r-1').result.resources.length, 12);
 });
