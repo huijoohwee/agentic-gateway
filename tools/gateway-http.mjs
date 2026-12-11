@@ -15,8 +15,6 @@ import {
   WHATSAPP_WEBHOOK_ENV,
   WHATSAPP_WEBHOOK_PATH,
 } from '../connectors/whatsapp-webhook.mjs';
-import { createGatewayMcpHttpHandler, MCP_HTTP_PATH } from '../mcp/http.mjs';
-import { createGatewayMcpServer } from '../mcp/server.mjs';
 import { openPresetCatalog } from '../presets.mjs';
 import { discoverProviderProfiles } from '../provider-profiles.mjs';
 import { openReferenceIndex } from '../references.mjs';
@@ -85,8 +83,8 @@ export function buildSecurityHeaders(contentType, { html = false, worker = false
   };
 }
 
-async function readBoundedBytes(fileUrl, label) {
-  const content = await readFile(fileUrl);
+async function readBoundedBytes(fileUrl, label, assetReader) {
+  const content = assetReader ? await assetReader(label) : await readFile(fileUrl);
   if (content.byteLength >= MAX_ASSET_BYTES) {
     throw new RangeError('Gateway asset exceeds the byte budget: ' + label);
   }
@@ -102,9 +100,10 @@ export async function createGatewayHandler({
   isDraining = () => false,
   startedAt = Date.now(),
   mcpOptions = {},
+  assetReader = null,
 } = {}) {
   const env = mcpOptions?.env ?? process.env;
-  const readRef = name => readBoundedBytes(new URL('../references/' + name, import.meta.url), '/references/' + name);
+  const readRef = name => readBoundedBytes(new URL('../references/' + name, import.meta.url), '/references/' + name, assetReader);
   const [
     pkgBytes,
     refIndexBytes,
@@ -113,12 +112,12 @@ export async function createGatewayHandler({
     presetIndexBytes,
     presetPinBytes,
   ] = await Promise.all([
-    readBoundedBytes(new URL('../package.json', import.meta.url), 'package.json'),
+    readBoundedBytes(new URL('../package.json', import.meta.url), 'package.json', assetReader),
     readRef('index.json'),
     readRef('pin.json'),
     readRef('browse.json'),
-    readBoundedBytes(new URL('../catalog/index.json', import.meta.url), '/presets/index.json'),
-    readBoundedBytes(new URL('../catalog/pin.json', import.meta.url), '/presets/pin.json'),
+    readBoundedBytes(new URL('../catalog/index.json', import.meta.url), '/presets/index.json', assetReader),
+    readBoundedBytes(new URL('../catalog/pin.json', import.meta.url), '/presets/pin.json', assetReader),
   ]);
 
   const pkg = JSON.parse(pkgBytes.toString('utf8'));
@@ -144,13 +143,17 @@ export async function createGatewayHandler({
   const htmlBytes = Buffer.from(renderReferenceBrowserHtml(referenceEntries, { designCatalogUrl, selectionTargetAttribute }), 'utf8');
   if (htmlBytes.byteLength >= MAX_ASSET_BYTES) throw new RangeError('Gateway asset exceeds the byte budget: /');
 
+  const [{ createGatewayMcpHttpHandler, MCP_HTTP_PATH }, { createGatewayMcpServer }] = await Promise.all([
+    import('../mcp/http.mjs'),
+    import('../mcp/server.mjs'),
+  ]);
   const mcpServer = createGatewayMcpServer(mcpOptions);
   const mcpHandler = createGatewayMcpHttpHandler(mcpServer, {
     ...mcpOptions,
     extraHeaders,
   });
 
-  const baseCss = new URL(import.meta.resolve('@agentic-base/views-react/browser.css'));
+  const baseCss = assetReader ? '/shared/base.css' : new URL(import.meta.resolve('@agentic-base/views-react/browser.css'));
   let pwa = null;
   try { pwa = await import('./pwa-surface.mjs'); } catch { /* Optional in minimal container stage */ }
   const manifestText = pwa ? pwa.buildGatewayWebManifest() : serializeWebAppManifest({
@@ -179,8 +182,8 @@ export async function createGatewayHandler({
     ['/connectors/web-app-manifest.mjs', 'text/javascript', relUrl('../connectors/web-app-manifest.mjs')],
     ['/connectors/web-app-capabilities.mjs', 'text/javascript', relUrl('../connectors/web-app-capabilities.mjs')],
     ['/shared/base.css', 'text/css', baseCss],
-    ['/shared/base.js', 'text/javascript', new URL('./browser-data-view.js', baseCss)],
-    ['/shared/annotation-targets.js', 'text/javascript', new URL(import.meta.resolve('agentic-design-system/annotation-targets'))],
+    ['/shared/base.js', 'text/javascript', assetReader ? '/shared/base.js' : new URL('./browser-data-view.js', baseCss)],
+    ['/shared/annotation-targets.js', 'text/javascript', assetReader ? '/shared/annotation-targets.js' : new URL(import.meta.resolve('agentic-design-system/annotation-targets'))],
   ];
 
   const staticRoutes = new Map([
@@ -198,7 +201,7 @@ export async function createGatewayHandler({
   ]);
 
   for (const [routePath, contentType, fileUrl] of assetSpecs) {
-    const body = await readBoundedBytes(fileUrl, routePath);
+    const body = await readBoundedBytes(fileUrl, routePath, assetReader);
     staticRoutes.set(routePath, { contentType, body, html: false, allowQuery: true });
   }
 
@@ -206,6 +209,7 @@ export async function createGatewayHandler({
     const bytes = await readBoundedBytes(
       new URL('../catalog/bodies/' + digest + '.txt', import.meta.url),
       '/presets/bodies/' + digest + '.txt',
+      assetReader,
     );
     return bytes.toString('utf8');
   };

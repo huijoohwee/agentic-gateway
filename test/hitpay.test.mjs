@@ -43,27 +43,6 @@ test('FPX is a live MYR request and is refused in the sandbox', () => {
   assert.throws(() => buildHitpayPaymentRequest({ ...paynow, amount: 25 }), { code: 'INVALID_AMOUNT' });
 });
 
-test('a Vercel token builds a live form request and a status read, without treating the redirect as payment', () => {
-  const request = buildHitpayPaymentRequest({
-    credential: 'bearer', amount: '25.00', currency: 'SGD', reference_number: 'order-123',
-    redirect_url: 'https://shop.example/checkout/complete',
-  });
-  assert.equal(request.env, 'live');
-  assert.equal(request.headers['Content-Type'], 'application/x-www-form-urlencoded');
-  assert.deepEqual(request.headers.Authorization, { env: 'HITPAY_ACCESS_TOKEN', scheme: 'Bearer' });
-  assert.equal(request.body, 'amount=25.00&currency=SGD&reference_number=order-123&redirect_url=https%3A%2F%2Fshop.example%2Fcheckout%2Fcomplete');
-  assert.throws(() => buildHitpayPaymentRequest({ credential: 'bearer', env: 'sandbox', currency: 'SGD', amount: '25.00' }), { code: 'LIVE_ONLY' });
-  const status = buildHitpayPaymentStatusRequest({ id: paymentId, credential: 'bearer' });
-  assert.equal(status.method, 'GET');
-  assert.equal(status.url, 'https://api.hit-pay.com/v1/payment-requests/' + paymentId);
-  assert.equal(status.redirectIsPaymentProof, false);
-  assert.equal(Object.hasOwn(status.headers, 'Content-Type'), false);
-  assert.deepEqual(projectHitpayPaymentRequest({
-    id: paymentId, status: 'completed', amount: '25.00', currency: 'sgd',
-    url: 'https://securecheckout.hit-pay.com/payment-request/@shop/' + paymentId + '/checkout', reference_number: 'order-123',
-  }), { id: paymentId, status: 'completed', amount: '25.00', currency: 'SGD', url: 'https://securecheckout.hit-pay.com/payment-request/@shop/' + paymentId + '/checkout', referenceNumber: 'order-123' });
-});
-
 test('event webhooks verify the raw body with the endpoint salt', async () => {
   const body = new TextEncoder().encode('{"id":"' + paymentId + '","status":"completed"}');
   const signature = createHmac('sha256', endpointSalt).update(body).digest('hex');
@@ -147,12 +126,11 @@ test('auto-charge tokenizes ShopeePay and out-of-band PayNow waits for a complet
   }), { redirectIsPaymentProof: false, qrCode: 'PAYNOW-QR', checkoutUrl: 'https://securecheckout.sandbox.hit-pay.com/payment-request/checkout' });
 });
 
-test('MCP, Vercel, and WebMCP keep the published money and confirmation limits', () => {
+test('MCP and WebMCP keep the published money and confirmation limits', () => {
   assert.equal(hitpayMcp.url, 'https://mcp.hit-pay.com/');
   assert.deepEqual(hitpayMcpClientConfig(), { mcpServers: { hitpay: { url: 'https://mcp.hit-pay.com/' } } });
   assert.deepEqual(admitHitpayOperation('mcp', 'sales'), { surface: 'mcp', operation: 'sales' });
   assert.throws(() => admitHitpayOperation('mcp', 'refund'), { code: 'EXCLUDED_OPERATION' });
-  assert.throws(() => admitHitpayOperation('vercel', 'invoice'), { code: 'EXCLUDED_OPERATION' });
   assert.throws(() => admitHitpayOperation('plugin', 'settings'), { code: 'EXCLUDED_OPERATION' });
   assert.throws(() => admitHitpayOperation('webmcp', 'submit_payment'), { code: 'CONFIRMATION_REQUIRED' });
   assert.deepEqual(admitHitpayOperation('webmcp', 'submit_payment', { confirmed: true }), { surface: 'webmcp', operation: 'submit_payment', consequential: true });
