@@ -91,6 +91,14 @@
       "types": "./connectors/tiktok-ads.d.mts",
       "default": "./connectors/tiktok-ads.mjs"
     },
+    "./connectors/whatsapp-cloud": {
+      "types": "./connectors/whatsapp-cloud.d.mts",
+      "default": "./connectors/whatsapp-cloud.mjs"
+    },
+    "./connectors/whatsapp-webhook": {
+      "types": "./connectors/whatsapp-webhook.d.mts",
+      "default": "./connectors/whatsapp-webhook.mjs"
+    },
     "./connectors/stripe-payment-link": {
       "types": "./connectors/stripe-payment-link.d.mts",
       "default": "./connectors/stripe-payment-link.mjs"
