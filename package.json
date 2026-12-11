@@ -352,9 +352,9 @@
     "node": ">=22.23.0"
   },
   "devDependencies": {
-    "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/821e6cdb3174000846f3392bf8e6286be78bd0d2",
+    "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/3fbde9cd40ada9f6bca9b0b3c12136a3f3b0ced5",
     "@cloudflare/vite-plugin": "2.0.3",
-    "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/43a9b1db9f66ddfe97b927558aff3dbe3a538f08",
+    "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/e30a5b39fc7a4b70d227b26db05ff9ea280f868a",
     "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/174a24f87dec0dfc4801898926771172994bf1ad",
     "cf": "1.1.0",
     "js-yaml": "4.3.2",
