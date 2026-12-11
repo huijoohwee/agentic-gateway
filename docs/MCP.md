@@ -99,7 +99,7 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   idempotentHint: true, openWorldHint: true`)**: `$0` public open-data readers (`portal_query`, `corporate_lookup` with
   non-solvency caveat, `realtime_environment`, `singstat_query`, plus `lta_query` and `onemap_query` returning clean
   `missing_credential` errors when `LTA_ACCOUNT_KEY` / `ONEMAP_API_TOKEN` are unset), `gateway.hosted_mcp.call_readonly`
-  (`cloudflare` `whoami`/`docs`/`search`; `supabase` & `byteplus-supabase` `list_*`; `google-maps`
+  (`cloudflare` `whoami`/`docs`/`search`; `byteplus-supabase` `list_*`; `google-maps`
   text-search; `tiktok-ads` campaign/adgroup/ad/audience/report get; `self-hosted-mcp` host-pinned tool
   allowlist with 10s wall-clock cap), and loopback `/v1` audio tools
   (`AGENTIC_GATEWAY_AUDIO_BASE_URL` + `AGENTIC_GATEWAY_AUDIO_ZERO_COST=1`).

@@ -430,7 +430,7 @@ test('tools: Tier 2 hosted-mcp upstream isError surfaces at the public envelope'
 
   const response = await server.handleRequest(modernReq(1, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',
-    arguments: { provider: 'supabase', tool: 'list_tables' },
+    arguments: { provider: 'byteplus-supabase', tool: 'list_tables' },
   }));
 
   assert.equal(response.result.isError, true);

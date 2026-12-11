@@ -44,7 +44,6 @@ import {
 const PRESET_POLICY = 'Dev-only until explicit operator approval';
 const HOSTED_ALLOWLIST = Object.freeze({
   cloudflare: Object.freeze(['whoami', 'docs', 'search']),
-  supabase: Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
   'byteplus-supabase': Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
   'tiktok-ads': Object.freeze(tiktokAdsTools),
 });
@@ -390,9 +389,9 @@ function buildTier1Specs(ctx) {
 function buildTier2Specs(ctx) {
   return [
     spec('gateway.hosted_mcp.call_readonly', 'Call Read-Only Hosted MCP Tool ($0 Reserved)',
-      'Invoke an allowlisted read-only Cloudflare (whoami/docs/search), Supabase (list_*), BytePlus Supabase (list_*), TikTok for Business (campaign/adgroup/ad/audience/report get), or self-hosted MCP tool under a host $0 reservation; execute is hard-blocked.',
+      'Invoke an allowlisted read-only Cloudflare (whoami/docs/search), BytePlus Supabase (list_*), TikTok for Business (campaign/adgroup/ad/audience/report get), or self-hosted MCP tool under a host $0 reservation; execute is hard-blocked.',
       obj({
-        provider: { type: 'string', enum: ['cloudflare', 'supabase', 'byteplus-supabase', 'tiktok-ads', 'self-hosted-mcp'] },
+        provider: { type: 'string', enum: ['cloudflare', 'byteplus-supabase', 'tiktok-ads', 'self-hosted-mcp'] },
         tool: str(128, { pattern: '^[a-zA-Z][a-zA-Z0-9_./-]*$' }),
         arguments: dynamicBag,
       }, ['provider', 'tool']), TIER2_READ_ANNOTATIONS, async (args, signal) => {
@@ -410,7 +409,6 @@ function buildTier2Specs(ctx) {
         const gateway = await ctx.getHostedGateway();
         const request = {
           provider: args.provider, tool: args.tool,
-          ...(args.provider === 'supabase' ? { projectRef: ctx.getSupabaseProjectRef() } : {}),
           ...(args.arguments ? { arguments: args.arguments } : {}),
         };
         const reply = await gateway.callTool(request, { signal });
@@ -518,8 +516,6 @@ export function createGatewayToolRegistry(options = {}) {
       const presets = (await presetPromise).list();
       return { allowDevPresets: true, publishPolicy: PRESET_POLICY, count: presets.length, presets };
     },
-    getSupabaseProjectRef: () =>
-      options.hostedMcpBindings?.find(b => b.provider === 'supabase')?.projectRef ?? env?.SUPABASE_PROJECT_REF ?? '',
     async getHostedGateway() {
       if (options.hostedMcpGateway) return options.hostedMcpGateway;
       if (!options.hostedMcpBindings?.length) {

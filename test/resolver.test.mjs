@@ -51,26 +51,21 @@ test('the portable browser distribution contains the exact installed Base module
 
 const {createHostedMcpGateway} = await import('agentic-gateway/provider-profiles');
 const accountId = 'a'.repeat(32);
-const projectRef = 'abcdefghijklmnopqrst';
+const legacyProjectRef = 'abcdefghijklmnopqrst';
 const cfEndpoint = 'https://mcp.cloudflare.com/mcp';
-const sbEndpoint = 'https://mcp.supabase.com/mcp?project_ref=' + projectRef + '&read_only=true&features=database';
-const secondary = {provider: 'supabase', projectRef, tool: 'list_tables'};
-const bpRegion = 'ap-southeast-1';
-const bpWorkspace = 'ws_abc123';
-const bpBranch = 'br_main_001';
+const bpRegion = 'ap-southeast-1', bpWorkspace = 'ws_abc123', bpBranch = 'br_main_001';
 const bpEndpoint = `https://mcp.supabase.bytepluses.com/mcp?region=${bpRegion}&workspace_id=${bpWorkspace}&branch_id=${bpBranch}&read_only=true&features=database`;
 const bpSecondary = {provider: 'byteplus-supabase', tool: 'list_tables'};
 const bpBinding = {provider: 'byteplus-supabase', region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch};
-
+const secondary = bpSecondary;
 function freeGrant(effect) {
   return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1,
     expiresAt: Date.now() + 60_000, bearerToken: 'fixture-' + effect.provider};
 }
 
 function hostedBindings(reserve = freeGrant) {
-  return [{provider: 'cloudflare', accountId, reserve}, {provider: 'supabase', projectRef, reserve}];
+  return [{provider: 'cloudflare', accountId, reserve}, {...bpBinding, reserve}];
 }
-
 function jsonReply(id, result) {
   return Response.json({jsonrpc: '2.0', id, result});
 }
@@ -108,34 +103,38 @@ test('one native tools/call per selection with exact protocol, endpoint, grant a
     const result = await gateway.callTool(request);
     assert.equal(result.content[0].text, request.tool);
   }
-  assert.deepEqual(sent.map(row => row[0]), [cfEndpoint, cfEndpoint, cfEndpoint, cfEndpoint, sbEndpoint, sbEndpoint, sbEndpoint]);
+  assert.deepEqual(sent.map(row => row[0]), [cfEndpoint, cfEndpoint, cfEndpoint, cfEndpoint, bpEndpoint, bpEndpoint, bpEndpoint]);
   assert.deepEqual(sent[3][2], {code: 'async () => accountId', account_id: accountId});
-  assert.deepEqual(sent[4][2], {schemas: ['public'], verbose: true});
-  assert.deepEqual(effects.map(effect => effect.scope), [accountId, accountId, accountId, accountId, projectRef, projectRef, projectRef]);
+  assert.deepEqual(sent[4][2], {region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch,
+    schemas: ['public'], verbose: true});
+  const bpScope = `${bpRegion}/${bpWorkspace}/${bpBranch}`;
+  assert.deepEqual(effects.map(effect => effect.scope), [accountId, accountId, accountId, accountId, bpScope, bpScope, bpScope]);
 });
 
 test('duplicate bindings, ambiguous selectors and out-of-scope tools refuse before reservation', async () => {
   let reserved = 0, sent = 0;
-  const [cf, sb] = hostedBindings(() => { reserved++; });
+  const [cf, bp] = hostedBindings(() => { reserved++; });
   const options = {fetchImpl() { sent++; }};
-  for (const duplicate of [[cf, cf], [sb, {...sb, projectRef: 'z'.repeat(20)}]]) {
+  for (const duplicate of [[cf, cf], [bp, {...bp, branch_id: 'br_other'}]]) {
     await assert.rejects(createHostedMcpGateway(duplicate, options), /MCP_DUPLICATE_PROVIDER/);
   }
-  for (const invalid of [{...sb, projectRef: projectRef + '&read_only=false'}, {...cf, accountId: 'any'},
-    {...sb, endpoint: cfEndpoint}, {...sb, read_only: false}, {...sb, provider: 'other'}]) {
+  for (const invalid of [{...bp, projectRef: legacyProjectRef}, {...cf, accountId: 'any'},
+    {...bp, endpoint: cfEndpoint}, {...bp, read_only: false}, {...bp, provider: 'other'}]) {
     await assert.rejects(createHostedMcpGateway([invalid], options), /MCP_/);
   }
-  const gateway = await createHostedMcpGateway([cf, sb], options);
+  await assert.rejects(createHostedMcpGateway([{provider: 'supabase', projectRef: legacyProjectRef, reserve() { reserved++; }}], options), /MCP_UNKNOWN_PROVIDER/);
+  const gateway = await createHostedMcpGateway([cf, bp], options);
   const invalid = [{tool: 'list_tables'}, {tool: 'whoami', provider: null}, {...secondary, provider: undefined},
-    {...secondary, provider: 'cloudflare'}, {...secondary, projectRef: undefined}, {...secondary, projectRef: 'z'.repeat(20)},
-    {tool: 'whoami', projectRef}, {...secondary, arguments: {project_id: projectRef}},
-    {...secondary, arguments: {project_ref: projectRef}}, {...secondary, arguments: {schemas: [,]}},
+    {...secondary, provider: 'cloudflare'}, {...secondary, provider: 'supabase'},
+    {...secondary, projectRef: undefined}, {...secondary, projectRef: 'z'.repeat(20)},
+    {tool: 'whoami', projectRef: legacyProjectRef}, {...secondary, arguments: {project_id: legacyProjectRef}},
+    {...secondary, arguments: {project_ref: legacyProjectRef}}, {...secondary, arguments: {schemas: [,]}},
     {...secondary, arguments: {verbose: 'true'}}, {...secondary, fallback: 'cloudflare'},
     {...secondary, endpoint: cfEndpoint}, {...secondary, read_only: false},
     ...['execute_sql', 'apply_migration', 'create_branch', 'execute', 'list_projects'].map(tool => ({...secondary, tool})),
     {tool: 'execute', arguments: {code: 'async () => accountId', account_id: 'b'.repeat(32)}}];
   for (const request of invalid) await assert.rejects(gateway.callTool(request), /MCP_/);
-  for (const [bindings, request] of [[[sb], {tool: 'whoami'}], [[cf], secondary]]) {
+  for (const [bindings, request] of [[[bp], {tool: 'whoami'}], [[cf], secondary]]) {
     const partial = await createHostedMcpGateway(bindings, options);
     await assert.rejects(partial.callTool(request), /MCP_PROVIDER_UNAVAILABLE/);
   }
@@ -164,13 +163,13 @@ test('byteplus-supabase binds region/workspace/branch, pins read_only URL, and i
     {...bpBinding, region: 'bad-region'},
     {...bpBinding, workspace_id: ''},
     {...bpBinding, branch_id: 'x'.repeat(129)},
-    {...bpBinding, projectRef},
+    {...bpBinding, projectRef: legacyProjectRef},
     {...bpBinding, read_only: false},
   ]) {
     await assert.rejects(createHostedMcpGateway([{...invalid, reserve: freeGrant}], {fetchImpl() {}}), /MCP_/);
   }
   for (const request of [
-    {...bpSecondary, projectRef},
+    {...bpSecondary, projectRef: legacyProjectRef},
     {...bpSecondary, projectId: 'x'},
     {...bpSecondary, tool: 'execute_sql'},
     {...bpSecondary, tool: 'whoami'},
@@ -232,9 +231,10 @@ test('concurrent calls cannot reuse an earlier reservation or change the admitte
     return firstGrant;
   }), {fetchImpl(url, options) {
     sent++;
-    assert.equal(url, sbEndpoint);
+    assert.equal(url, bpEndpoint);
     const wire = JSON.parse(options.body);
-    assert.deepEqual(wire.params.arguments, {schemas: ['public']});
+    assert.deepEqual(wire.params.arguments, {region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch,
+      schemas: ['public']});
     return jsonReply(wire.id, {content: []});
   }});
   const request = {...secondary, arguments: {schemas: ['public']}};
@@ -270,7 +270,7 @@ test('refusals, quota, disconnects, protocol errors and tool errors never try th
       if (failure === 'tool') assert.deepEqual(await gateway.callTool(request), {isError: true, content: []});
       else await assert.rejects(gateway.callTool(request));
       assert.deepEqual(reserved, [provider]);
-      assert.deepEqual(sent, failure === 'reserve' ? [] : [provider === 'cloudflare' ? cfEndpoint : sbEndpoint]);
+      assert.deepEqual(sent, failure === 'reserve' ? [] : [provider === 'cloudflare' ? cfEndpoint : bpEndpoint]);
     }
   }
 });
@@ -304,14 +304,14 @@ test('a real Fetch transport refuses redirects and accepts request-scoped JSON a
   t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
   const origin = 'http://127.0.0.1:' + server.address().port;
   const gateway = await createHostedMcpGateway(hostedBindings(), {fetchImpl(url, options) {
-    return fetch(origin + (url === cfEndpoint ? '/cloudflare' : '/supabase'), options);
+    return fetch(origin + (url === cfEndpoint ? '/cloudflare' : '/byteplus'), options);
   }});
   assert.equal((await gateway.callTool({tool: 'whoami'})).content[0].text, 'fixture');
   mode = 'sse';
   assert.equal((await gateway.callTool(secondary)).content[0].text, 'fixture');
   mode = 'redirect';
   await assert.rejects(gateway.callTool(secondary));
-  assert.deepEqual(paths, ['/cloudflare', '/supabase', '/supabase']);
+  assert.deepEqual(paths, ['/cloudflare', '/byteplus', '/byteplus']);
 });
 
 test('malformed, oversized, and unfinished replies fail closed on the selected route', async () => {
@@ -330,7 +330,7 @@ test('malformed, oversized, and unfinished replies fail closed on the selected r
       return reply(JSON.parse(body).id);
     }});
     await assert.rejects(gateway.callTool(secondary), /MCP_/);
-    assert.deepEqual(calls, [sbEndpoint]);
+    assert.deepEqual(calls, [bpEndpoint]);
   }
   const input = {resultType: 'input_required', inputRequests: {approval: {method: 'elicitation/create'}}};
   let count = 0;
@@ -440,7 +440,7 @@ test('google-maps refuses unapproved Pro SKUs, dual/missing credentials, wrong O
   }
   for (const invalidCall of [
     {provider: 'google-maps', tool: 'unknown_maps_tool', arguments: {}},
-    {provider: 'google-maps', projectRef, tool: 'resolve_names', arguments: {queries: [{text: 'A'}]}},
+    {provider: 'google-maps', projectRef: legacyProjectRef, tool: 'resolve_names', arguments: {queries: [{text: 'A'}]}},
     {provider: 'google-maps', projectId: mapsProject, tool: 'resolve_names', arguments: {queries: [{text: 'A'}]}},
     {provider: 'google-maps', tool: 'lookup_weather', arguments: {location: {address: 'SG'}, capabilities: ['WEATHER'], hour: 9}},
   ]) {

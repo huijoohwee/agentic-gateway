@@ -9,7 +9,6 @@ import {
 const VERSION = '2026-07-28';
 const MAX_BYTES = 480_000;
 const CLOUDFLARE_TOOLS = Object.freeze(['whoami', 'docs', 'search', 'execute']);
-const SUPABASE_TOOLS = Object.freeze(['list_tables', 'list_extensions', 'list_migrations']);
 const BYTEPLUS_SUPABASE_TOOLS = Object.freeze(['list_tables', 'list_extensions', 'list_migrations']);
 const BYTEPLUS_SUPABASE_ENDPOINT = 'https://mcp.supabase.bytepluses.com/mcp';
 const BYTEPLUS_REGION_PATTERN = /^[a-z]{2}-[a-z]+-\d+$/;
@@ -49,13 +48,6 @@ function bindProvider(binding) {
     requireValue(scopeId(binding.accountId, /^[0-9a-f]{32}$/), 'MCP_ACCOUNT_REQUIRED');
     return {provider, scope: binding.accountId, endpoint: 'https://mcp.cloudflare.com/mcp',
       tools: CLOUDFLARE_TOOLS, reserve};
-  }
-  if (provider === 'supabase') {
-    fields(binding, ['provider', 'projectRef', 'reserve']);
-    requireValue(scopeId(binding.projectRef, /^[a-z0-9]{20}$/), 'MCP_PROJECT_REQUIRED');
-    const url = new URL('https://mcp.supabase.com/mcp');
-    url.search = new URLSearchParams({project_ref: binding.projectRef, read_only: 'true', features: 'database'});
-    return {provider, scope: binding.projectRef, endpoint: url.href, tools: SUPABASE_TOOLS, reserve};
   }
   if (provider === 'byteplus-supabase') {
     fields(binding, ['provider', 'region', 'workspace_id', 'branch_id', 'reserve']);
@@ -177,25 +169,8 @@ function toolArguments(binding, tool, args) {
   }
   switch (tool) {
     case 'whoami':
-    case 'list_extensions':
-    case 'list_migrations':
       fields(args, []);
       return {arguments: {}};
-    case 'list_tables': {
-      fields(args, ['schemas', 'verbose']);
-      const result = {};
-      if (Object.hasOwn(args, 'schemas')) {
-        requireValue(Array.isArray(args.schemas) && args.schemas.length <= 64, 'MCP_INVALID_SCHEMAS');
-        result.schemas = Array.from(args.schemas);
-        requireValue(result.schemas.every(name => typeof name === 'string' && name.length > 0 && name.length <= 63),
-          'MCP_INVALID_SCHEMAS');
-      }
-      if (Object.hasOwn(args, 'verbose')) {
-        requireValue(typeof args.verbose === 'boolean', 'MCP_INVALID_VERBOSE');
-        result.verbose = args.verbose;
-      }
-      return {arguments: result};
-    }
     case 'docs':
       fields(args, ['query']);
       requireValue(typeof args.query === 'string' && args.query.trim() && args.query.length <= 8192, 'MCP_INVALID_QUERY');
@@ -330,22 +305,16 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
   }
 
   async function callTool(request, {signal} = {}) {
-    fields(request, ['provider', 'projectRef', 'projectId', 'tool', 'arguments']);
+    fields(request, ['provider', 'projectId', 'tool', 'arguments']);
     const provider = Object.hasOwn(request, 'provider') ? request.provider : 'cloudflare';
     const binding = routes.get(provider);
     requireValue(binding, 'MCP_PROVIDER_UNAVAILABLE');
-    if (provider === 'supabase') {
-      requireValue(!Object.hasOwn(request, 'projectId'), 'MCP_SCOPE_CONFLICT');
-      requireValue(Object.hasOwn(request, 'projectRef') && request.projectRef === binding.scope, 'MCP_PROJECT_MISMATCH');
-    } else if (provider === 'byteplus-supabase') {
-      requireValue(!Object.hasOwn(request, 'projectRef') && !Object.hasOwn(request, 'projectId'), 'MCP_SCOPE_CONFLICT');
-    } else if (provider === GOOGLE_MAPS_MCP_PROVIDER) {
-      requireValue(!Object.hasOwn(request, 'projectRef'), 'MCP_SCOPE_CONFLICT');
+    if (provider === GOOGLE_MAPS_MCP_PROVIDER) {
       if (Object.hasOwn(request, 'projectId')) {
         requireValue(binding.projectId && request.projectId === binding.projectId, 'MCP_PROJECT_MISMATCH');
       }
     } else {
-      requireValue(!Object.hasOwn(request, 'projectRef') && !Object.hasOwn(request, 'projectId'), 'MCP_SCOPE_CONFLICT');
+      requireValue(!Object.hasOwn(request, 'projectId'), 'MCP_SCOPE_CONFLICT');
     }
     const tool = request.tool;
     requireValue(binding.tools.includes(tool), 'MCP_UNSUPPORTED_TOOL');

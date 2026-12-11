@@ -40,7 +40,7 @@ Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` f
 
 - **Pinned References (`agentic-gateway/references`)**: [references/README.md](references/README.md) lists SHA-256-pinned guidelines, schemas, dictionaries, and portable skills.
 - **Prompt Presets (`agentic-gateway/presets`)**: [catalog/PROMPT-PRESETS.md](catalog/PROMPT-PRESETS.md) defines SHA-256-verified prompt presets (`npm run presets:build`).
-- **Hosted MCP Routing (`agentic-gateway/provider-profiles`)**: `discoverProviderProfiles(hostFacts)` inspects capability manifests offline; `createHostedMcpGateway(bindings)` dispatches host-reserved `$0` single-call MCP `2026-07-28` requests (`cloudflare`, `supabase`, `google-maps`) with `<=480,000` B caps and zero retries.
+- **Hosted MCP Routing (`agentic-gateway/provider-profiles`)**: `discoverProviderProfiles(hostFacts)` inspects capability manifests offline; `createHostedMcpGateway(bindings)` dispatches host-reserved `$0` single-call MCP `2026-07-28` requests (`cloudflare`, `google-maps`, `byteplus-supabase`, `tiktok-ads`, `self-hosted-mcp`) with `<=480,000` B caps and zero retries.
 
 ## Table handoff — reference implementation: Lark Base
 
