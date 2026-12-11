@@ -3,6 +3,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { createGatewayPromptStore } from './prompts.mjs';
 import { createGatewayResourceStore } from './resources.mjs';
 import { createGatewayToolRegistry } from './tools.mjs';
+import { addReviewedApiTools } from './reviewed-api-tools.mjs';
 import {
   deepFreeze,
   formatRpcError,
@@ -132,11 +133,12 @@ export function createGatewayMcpServer(options = {}) {
 
   const resourceStore = options.resourceStore ?? createGatewayResourceStore(options);
   const promptStore = options.promptStore ?? createGatewayPromptStore(options);
-  const toolRegistry = options.toolRegistry ?? createGatewayToolRegistry({
+  const baseToolRegistry = options.toolRegistry ?? createGatewayToolRegistry({
     ...options,
     resourceStore,
     promptStore,
   });
+  const toolRegistry = addReviewedApiTools(baseToolRegistry, options);
 
   // Default stateful session for direct handleRequest() callers when connection era isn't supplied.
   let defaultEra = 'unselected';
