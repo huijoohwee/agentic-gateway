@@ -1,4 +1,5 @@
 import type { LarkDatabaseProjection } from './lark-base-database-projection.mjs';
+import type { LarkCliIdentity } from './lark-cli.mjs';
 
 export const LARK_BASE_LIMITS: Readonly<{
   maxRows: 2000; maxFields: 1000; maxColumns: 64; maxPages: 10; maxRequests: 24;
@@ -33,6 +34,26 @@ export interface LarkBaseBinding {
     reservedCalls: 1; expiresAt: number; bearerToken: string;
   }>;
 }
+export interface LarkBaseCliBinding {
+  sourceId: string;
+  baseToken: string;
+  tableId: string;
+  viewId?: string;
+  principalId: string;
+  fieldIds: readonly string[];
+}
+export interface LarkBaseCliOptions {
+  timeoutMs?: number;
+  binary?: string;
+  profile?: string;
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+  expiresInMs?: number;
+  cacheMs?: number;
+  now?: () => number;
+  execFileImpl?: typeof import('node:child_process').execFile;
+  authorize?: (effect: Readonly<LarkBaseReadEffect>, session: Readonly<LarkCliIdentity>) => void | Promise<void>;
+}
 export interface LarkBaseSource {
   readonly provider: 'lark-base';
   readonly sourceId: string;
@@ -60,6 +81,10 @@ export interface LarkBaseProjection extends Omit<LarkDatabaseProjection, 'proven
   }>;
 }
 export function createLarkBaseClient(binding: LarkBaseBinding, options?: { fetchImpl?: typeof fetch; timeoutMs?: number }): Readonly<{
+  read(request?: { refresh?: boolean }, options?: { signal?: AbortSignal }): Promise<LarkBaseSnapshot>;
+  clear(): void;
+}>;
+export function createLarkBaseCliClient(binding: LarkBaseCliBinding, options?: LarkBaseCliOptions): Readonly<{
   read(request?: { refresh?: boolean }, options?: { signal?: AbortSignal }): Promise<LarkBaseSnapshot>;
   clear(): void;
 }>;

@@ -10,7 +10,7 @@ after(() => {
   globalThis.fetch = originalFetch;
   assert.equal(unexpectedFetches, 0, `Unexpected global fetch attempts: ${unexpectedFetches}`);
 });
-const { createLarkBaseClient, LARK_BASE_LIMITS, projectLarkBaseSnapshot } = await import('agentic-gateway/connectors/lark-base');
+const { createLarkBaseClient, createLarkBaseCliClient, LARK_BASE_LIMITS, projectLarkBaseSnapshot } = await import('agentic-gateway/connectors/lark-base');
 const id = prefix => `${prefix}_${randomUUID()}`;
 const secret = id('test_bearer');
 const grant = effect => ({ effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 60_000, bearerToken: secret });
@@ -88,6 +88,61 @@ test('native reader preserves the captured reservation method and its host recei
   binding.reserve = () => { throw Error('Replacement must not be called'); };
   assert.equal((await client.read()).rows.length, data.records.length);
   assert.equal(reservations, 3);
+});
+
+test('CLI-bound reader composes whoami and api calls into the native lark-base flow', async () => {
+  const data = fixture(), calls = [];
+  const execFileImpl = (_file, args, options, callback) => {
+    calls.push({ args, options });
+    const command = args[0] === '--profile' ? args.slice(2) : args;
+    if (command[0] === 'whoami') {
+      callback(null, JSON.stringify({
+        profile: 'cli_app',
+        appId: 'cli_app',
+        identity: 'user',
+        available: true,
+        tokenStatus: 'ready',
+        onBehalfOf: { openId: data.binding.principalId, userName: 'CLI User' },
+      }), '');
+      return;
+    }
+    assert.equal(command[0], 'api');
+    const method = command[1];
+    const params = command.includes('--params') ? JSON.parse(command[command.indexOf('--params') + 1]) : {};
+    if (method === 'GET') {
+      assert.equal(command[2], `/open-apis/bitable/v1/apps/${data.binding.baseToken}/tables/${data.binding.tableId}/fields`);
+      assert.deepEqual(params, { page_size: '100' });
+      callback(null, JSON.stringify({ ok: true, data: page(data.fields) }), '');
+      return;
+    }
+    assert.equal(command[2], `/open-apis/bitable/v1/apps/${data.binding.baseToken}/tables/${data.binding.tableId}/records/search`);
+    assert.deepEqual(params, { page_size: '500' });
+    const body = JSON.parse(command[command.indexOf('--data') + 1]);
+    assert.deepEqual(body.field_names, ['Done', 'Title', 'Amount']);
+    assert.equal(body.view_id, data.binding.viewId);
+    callback(null, JSON.stringify({ ok: true, data: page(data.records) }), '');
+  };
+  const client = createLarkBaseCliClient({
+    sourceId: data.binding.sourceId,
+    baseToken: data.binding.baseToken,
+    tableId: data.binding.tableId,
+    viewId: data.binding.viewId,
+    principalId: data.binding.principalId,
+    fieldIds: data.binding.fieldIds,
+  }, { execFileImpl, profile: 'cli_app', cwd: '/tmp/lark-base-cli-test' });
+  const snapshot = await client.read();
+  assert.equal(snapshot.rows.length, data.records.length);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls[0].args, ['--profile', 'cli_app', 'whoami', '--json', '--as', 'user']);
+  assert.deepEqual(calls.slice(1).map(call => {
+    const argv = call.args[0] === '--profile' ? call.args.slice(2, 5) : call.args.slice(0, 3);
+    return argv.join(' ');
+  }), [
+    `api GET /open-apis/bitable/v1/apps/${data.binding.baseToken}/tables/${data.binding.tableId}/fields`,
+    `api POST /open-apis/bitable/v1/apps/${data.binding.baseToken}/tables/${data.binding.tableId}/records/search`,
+    `api GET /open-apis/bitable/v1/apps/${data.binding.baseToken}/tables/${data.binding.tableId}/fields`,
+  ]);
+  assert.ok(calls.every(call => call.options.cwd === '/tmp/lark-base-cli-test'));
 });
 
 test('paginates schema, records and schema again with exact fresh one-call effects', async () => {

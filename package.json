@@ -28,6 +28,14 @@
       "types": "./connectors/lark-base-database.d.mts",
       "default": "./connectors/lark-base-database.mjs"
     },
+    "./connectors/lark-cli": {
+      "types": "./connectors/lark-cli.d.mts",
+      "default": "./connectors/lark-cli.mjs"
+    },
+    "./docs/lark-cli-host-example": {
+      "types": "./docs/lark-cli-host-example.d.mts",
+      "default": "./docs/lark-cli-host-example.mjs"
+    },
     "./connectors/lark-base-database-projection": {
       "types": "./connectors/lark-base-database-projection.d.mts",
       "default": "./connectors/lark-base-database-projection.mjs"

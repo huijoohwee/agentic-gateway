@@ -1,4 +1,5 @@
 import { LARK_DATABASE_LIMITS, requireLark, plain, keys, text, identifier, canonical, json, freeze, createLarkDatabaseWire } from './lark-base-database-wire.mjs';
+import { createLarkCliFetch, createLarkCliReserve } from './lark-cli.mjs';
 export { LARK_DATABASE_ORIGIN, LARK_DATABASE_LIMITS } from './lark-base-database-wire.mjs';
 
 function readContract(value) {
@@ -111,4 +112,42 @@ export function createLarkDatabaseClient(binding, { fetchImpl = globalThis.fetch
     } finally { clearTimeout(timer); controller.abort(); }
   }
   return Object.freeze({ read });
+}
+
+export function createLarkDatabaseCliClient(binding, {
+  timeoutMs = LARK_DATABASE_LIMITS.timeoutMs,
+  binary,
+  profile,
+  cwd,
+  env,
+  expiresInMs,
+  cacheMs,
+  now,
+  execFileImpl,
+  authorize,
+} = {}) {
+  keys(binding, ['sourceId', 'siteToken', 'environment', 'identity', 'principalId', 'functions']);
+  requireLark(identifier(binding.sourceId) && identifier(binding.siteToken) && text(binding.principalId, 256), 'INVALID_BINDING');
+  requireLark(['prod', 'preview'].includes(binding.environment) && ['user', 'bot'].includes(binding.identity), 'IDENTITY_REQUIRED');
+  requireLark(Array.isArray(binding.functions) && binding.functions.length > 0 && binding.functions.length <= 64, 'FUNCTIONS_REQUIRED');
+  for (const entry of binding.functions) {
+    keys(entry, ['functionId', 'contractDigest']);
+    requireLark(identifier(entry.functionId) && typeof entry.contractDigest === 'string'
+      && /^sha256:[a-f0-9]{64}$/u.test(entry.contractDigest), 'INVALID_FUNCTION_PIN');
+  }
+  const cliOptions = { identity: binding.identity, binary, profile, cwd, env, timeoutMs, execFileImpl };
+  return createLarkDatabaseClient({
+    ...binding,
+    reserve: createLarkCliReserve({
+      ...cliOptions,
+      principalId: binding.identity === 'user' ? binding.principalId : undefined,
+      expiresInMs,
+      cacheMs,
+      now,
+      authorize,
+    }),
+  }, {
+    timeoutMs,
+    fetchImpl: createLarkCliFetch(cliOptions),
+  });
 }
