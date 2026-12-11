@@ -1,0 +1,259 @@
+// Cloudflare Worker adapter for the shared Gateway router.
+import { createGatewayHandler, MAX_ASSET_BYTES } from './gateway-http.mjs';
+
+const MAX_REQUEST_BYTES = 262_144;
+const gatewayByEnv = new WeakMap();
+
+const PACKAGE_FILES = new Set([
+  'references/index.json',
+  'references/pin.json',
+  'references/browse.json',
+  'catalog/index.json',
+  'catalog/pin.json',
+  'connectors/profiles.json',
+  'connectors/moomoo-catalog.json',
+  'connectors/moomoo-fields.json',
+  'qualification/hyperframes/index.html',
+  'qualification/hyperframes/open-studio/index.html',
+]);
+const PRESET_BODY_PATH = /^catalog\/bodies\/[a-f0-9]{64}\.txt$/u;
+const ROUTE_ASSET_PATHS = new Set([
+  '/reference-view.css',
+  '/reference-view.mjs',
+  '/resolver.mjs',
+  '/vendor/agentic-base/record-links.mjs',
+  '/transfer/browser-files.mjs',
+  '/transfer/record-export.mjs',
+  '/connectors/web-app-manifest.mjs',
+  '/connectors/web-app-capabilities.mjs',
+  '/shared/base.css',
+  '/shared/base.js',
+  '/shared/annotation-targets.js',
+]);
+
+function assetKeyForLabel(label) {
+  if (label === 'package.json') return '__gateway-runtime/package.json';
+  if (label === '/presets/index.json') return '__gateway-runtime/catalog/index.json';
+  if (label === '/presets/pin.json') return '__gateway-runtime/catalog/pin.json';
+  const bodyMatch = /^\/presets\/bodies\/([a-f0-9]{64})\.txt$/u.exec(label);
+  if (bodyMatch) return `__gateway-runtime/catalog/bodies/${bodyMatch[1]}.txt`;
+  if (label.startsWith('/references/')) return `__gateway-runtime${label}`;
+  if (ROUTE_ASSET_PATHS.has(label)) return label.slice(1);
+  throw new Error('Worker asset path is not allowlisted');
+}
+
+async function readAsset(env, key) {
+  if (!env?.ASSETS || typeof env.ASSETS.fetch !== 'function') {
+    throw new Error('Cloudflare ASSETS binding is unavailable');
+  }
+  const response = await env.ASSETS.fetch(new Request(`https://gateway-assets.invalid/${key}`));
+  if (!response.ok) throw new Error(`Gateway asset is unavailable (${response.status})`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength >= MAX_ASSET_BYTES) throw new RangeError('Gateway asset exceeds the byte budget');
+  return Buffer.from(bytes);
+}
+
+function createPackageReader(env) {
+  return async relativePath => {
+    if (typeof relativePath !== 'string' || relativePath.startsWith('/') || relativePath.includes('..')) {
+      throw new Error('Worker package path is not allowlisted');
+    }
+    if (!PACKAGE_FILES.has(relativePath) && !PRESET_BODY_PATH.test(relativePath)) {
+      throw new Error('Worker package path is not allowlisted');
+    }
+    const bytes = await readAsset(env, `__gateway-runtime/${relativePath}`);
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  };
+}
+
+function createReadOnlyEnv(env) {
+  return new Proxy(env, {
+    get(target, property, receiver) {
+      if (property === 'AGENTIC_GATEWAY_OWNERS_DIR') return undefined;
+      return Reflect.get(target, property, receiver);
+    },
+  });
+}
+
+async function getGateway(env) {
+  if (!env || typeof env !== 'object') throw new TypeError('Cloudflare Worker env is required');
+  let pending = gatewayByEnv.get(env);
+  if (!pending) {
+    const safeEnv = createReadOnlyEnv(env);
+    const readAssetByLabel = label => readAsset(env, assetKeyForLabel(label));
+    pending = createGatewayHandler({
+      assetReader: readAssetByLabel,
+      mcpOptions: {
+        env: safeEnv,
+        ownersDir: null,
+        readPackageText: createPackageReader(env),
+      },
+    });
+    gatewayByEnv.set(env, pending);
+    void pending.catch(() => gatewayByEnv.delete(env));
+  }
+  return pending;
+}
+
+async function readRequestBody(request) {
+  const declared = request.headers.get('content-length');
+  if (declared !== null && (!/^\d+$/u.test(declared.trim()) || Number(declared) > MAX_REQUEST_BYTES)) {
+    throw Object.assign(new Error('request_too_large'), { status: 413 });
+  }
+  if (!request.body) return Buffer.alloc(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        throw Object.assign(new Error('request_too_large'), { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = Buffer.alloc(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+function createNodeRequest(request, body) {
+  const listeners = new Map();
+  const headers = Object.fromEntries(request.headers.entries());
+  headers.host ??= new URL(request.url).host;
+  let bodyStarted = false;
+  let destroyed = false;
+
+  function emit(name, value) {
+    for (const listener of listeners.get(name) ?? []) listener(value);
+  }
+
+  const adapted = {
+    method: request.method,
+    url: request.url,
+    headers,
+    on(name, listener) {
+      const group = listeners.get(name) ?? new Set();
+      group.add(listener);
+      listeners.set(name, group);
+      return adapted;
+    },
+    once(name, listener) {
+      let wrapped;
+      wrapped = value => {
+        listeners.get(name)?.delete(wrapped);
+        listener(value);
+      };
+      return adapted.on(name, wrapped);
+    },
+    destroy() {
+      destroyed = true;
+      emit('aborted');
+    },
+    startBody() {
+      if (bodyStarted) return;
+      bodyStarted = true;
+      queueMicrotask(() => {
+        if (destroyed) return;
+        if (body.byteLength) emit('data', body);
+        emit('end');
+      });
+    },
+    async *[Symbol.asyncIterator]() {
+      if (body.byteLength) yield body;
+    },
+  };
+  return adapted;
+}
+
+function createNodeResponse() {
+  const listeners = new Map();
+  let resolveResponse;
+  let rejectResponse;
+  const result = new Promise((resolve, reject) => {
+    resolveResponse = resolve;
+    rejectResponse = reject;
+  });
+  const adapted = {
+    headersSent: false,
+    writableEnded: false,
+    statusCode: 200,
+    headers: new Headers(),
+    writeHead(status, headers = {}) {
+      adapted.statusCode = status;
+      adapted.headers = new Headers(headers);
+      adapted.headersSent = true;
+      return adapted;
+    },
+    once(name, listener) {
+      const group = listeners.get(name) ?? new Set();
+      group.add(listener);
+      listeners.set(name, group);
+      return adapted;
+    },
+    off(name, listener) {
+      listeners.get(name)?.delete(listener);
+      return adapted;
+    },
+    end(payload) {
+      if (adapted.writableEnded) return adapted;
+      adapted.writableEnded = true;
+      const body = [204, 205, 304].includes(adapted.statusCode) || payload === undefined
+        ? null
+        : payload instanceof Uint8Array ? payload : String(payload);
+      resolveResponse(new Response(body, { status: adapted.statusCode, headers: adapted.headers }));
+      queueMicrotask(() => {
+        for (const listener of listeners.get('close') ?? []) listener();
+      });
+      return adapted;
+    },
+    destroy() {
+      if (adapted.writableEnded) return;
+      adapted.writableEnded = true;
+      rejectResponse(new Error('Gateway response was destroyed'));
+    },
+    toResponse: () => result,
+  };
+  return adapted;
+}
+
+function requestError(error) {
+  const status = error?.status === 413 ? 413 : 400;
+  return new Response(JSON.stringify({ error: status === 413 ? 'request_too_large' : 'invalid_request' }), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    let body;
+    try {
+      body = await readRequestBody(request);
+    } catch (error) {
+      return requestError(error);
+    }
+    const gateway = await getGateway(env);
+    const nodeRequest = createNodeRequest(request, body);
+    const nodeResponse = createNodeResponse();
+    const handling = gateway.handler(nodeRequest, nodeResponse);
+    nodeRequest.startBody();
+    await handling;
+    return nodeResponse.toResponse();
+  },
+};

@@ -17,13 +17,11 @@ const allowed = {
   mcp: ['sales', 'transactions', 'payouts', 'balances', 'payment-link', 'invoice', 'product', 'plan', 'billpay-read'],
   plugin: ['payment-request', 'webhook-verify'],
   'api-key': ['payment-request', 'payment-status', 'webhook-verify', 'recurring-billing', 'recurring-charge'],
-  vercel: ['payment-request', 'payment-status', 'business-read'],
 };
 const denied = {
   mcp: ['refund', 'transfer', 'move-money', 'bill-payment', 'settings'],
   plugin: ['refund', 'transfer', 'move-money', 'bill-payment', 'settings'],
   'api-key': ['refund', 'transfer', 'move-money', 'settings'],
-  vercel: ['refund', 'cancel', 'recurring', 'product', 'order', 'invoice', 'customer', 'webhook-register', 'transfer', 'settings'],
 };
 
 export const hitpayDocs = Object.freeze({
@@ -31,7 +29,6 @@ export const hitpayDocs = Object.freeze({
   full: 'https://docs.hitpayapp.com/llms-full.txt',
   openapi: 'https://docs.hitpayapp.com/openapi.json',
   mcp: 'https://docs.hitpayapp.com/apis/guide/mcp-server.md',
-  vercel: 'https://vercel-connect.hitpay.dev/llms.txt',
   stripeOneTime: 'https://docs.hitpayapp.com/connections/stripe/one-time-payments.md',
   stripeAutoCharge: 'https://docs.hitpayapp.com/connections/stripe/auto-charge.md',
   stripeOutOfBand: 'https://docs.hitpayapp.com/connections/stripe/out-of-band.md',
@@ -55,11 +52,6 @@ export const hitpayDeveloperTools = Object.freeze({
 export const hitpayMcp = Object.freeze({
   url: 'https://mcp.hit-pay.com/', transport: 'http', authentication: 'oauth', accounts: 'live',
   can: Object.freeze([...allowed.mcp]), cannot: Object.freeze([...denied.mcp]),
-});
-export const hitpayVercel = Object.freeze({
-  tokenEnv: 'HITPAY_ACCESS_TOKEN', baseEnv: 'HITPAY_API_BASE', modeEnv: 'HITPAY_API_MODE', mode: 'live',
-  scopes: Object.freeze(['business:read', 'payments:read', 'payments:create']),
-  cannot: Object.freeze([...denied.vercel]), liveMoney: true,
 });
 export const hitpayWebMcp = Object.freeze({
   experimental: true, discoverAtRuntime: true, storeSubmitsPayment: false,
@@ -97,10 +89,9 @@ function flag(value) {
   if (typeof value !== 'boolean') reject('INVALID_INPUT');
   return value ? 'true' : 'false';
 }
-function environment(credential, env) {
-  const name = env ?? (credential === 'bearer' ? 'live' : 'sandbox');
+function environment(env) {
+  const name = env ?? 'sandbox';
   if (!Object.hasOwn(hitpayEnvironments, name)) reject('INVALID_ENVIRONMENT');
-  if (credential === 'bearer' && name !== 'live') reject('LIVE_ONLY');
   return [name, hitpayEnvironments[name]];
 }
 
@@ -220,39 +211,38 @@ function formBody(fields) {
   return params.toString();
 }
 
-function headersFor(credential, encoding, method) {
+function headersFor(encoding, method) {
   const headers = {};
   if (method !== 'GET') headers['Content-Type'] = encoding === 'form' ? 'application/x-www-form-urlencoded' : 'application/json';
-  if (credential === 'api-key') headers['X-BUSINESS-API-KEY'] = { env: 'HITPAY_API_KEY' };
-  else headers.Authorization = { env: 'HITPAY_ACCESS_TOKEN', scheme: 'Bearer' };
+  headers['X-BUSINESS-API-KEY'] = { env: 'HITPAY_API_KEY' };
   return headers;
 }
 
 export function buildHitpayPaymentRequest(input) {
   const source = own(input);
   for (const key of Object.keys(source)) if (!inputKeys.has(key)) reject('INVALID_INPUT');
-  if (source.credential !== 'api-key' && source.credential !== 'bearer') reject('INVALID_CREDENTIAL');
-  admitHitpayOperation(source.credential === 'bearer' ? 'vercel' : 'api-key', 'payment-request');
-  const encoding = source.encoding ?? (source.credential === 'bearer' ? 'form' : 'json');
+  if (source.credential !== 'api-key') reject('INVALID_CREDENTIAL');
+  admitHitpayOperation('api-key', 'payment-request');
+  const encoding = source.encoding ?? 'json';
   if (encoding !== 'json' && encoding !== 'form') reject('INVALID_INPUT');
-  const [env, profile] = environment(source.credential, source.env);
+  const [env, profile] = environment(source.env);
   const fields = paymentFields(source, env);
   const body = encoding === 'form' ? formBody(fields) : jsonBody(fields);
   if (body.length > 65536) reject('INVALID_INPUT');
   return {
     env, liveMoney: profile.liveMoney, method: 'POST', url: profile.api + '/v1/payment-requests',
-    headers: headersFor(source.credential, encoding, 'POST'), body, redirectIsPaymentProof: paymentRedirectProvesPayment,
+    headers: headersFor(encoding, 'POST'), body, redirectIsPaymentProof: paymentRedirectProvesPayment,
   };
 }
 
 export function buildHitpayPaymentStatusRequest({ id, credential, env }) {
   if (typeof id !== 'string' || !uuid.test(id)) reject('INVALID_PAYMENT');
-  if (credential !== 'api-key' && credential !== 'bearer') reject('INVALID_CREDENTIAL');
-  admitHitpayOperation(credential === 'bearer' ? 'vercel' : 'api-key', 'payment-status');
-  const [name, profile] = environment(credential, env);
+  if (credential !== 'api-key') reject('INVALID_CREDENTIAL');
+  admitHitpayOperation('api-key', 'payment-status');
+  const [name, profile] = environment(env);
   return {
     env: name, liveMoney: profile.liveMoney, method: 'GET', url: profile.api + '/v1/payment-requests/' + id,
-    headers: headersFor(credential, 'json', 'GET'), redirectIsPaymentProof: paymentRedirectProvesPayment,
+    headers: headersFor('json', 'GET'), redirectIsPaymentProof: paymentRedirectProvesPayment,
   };
 }
 
@@ -384,7 +374,7 @@ export function planHitpayStripeCheckout(input) {
   if (typeof input.currency !== 'string' || !/^[A-Za-z]{3}$/.test(input.currency)) reject('INVALID_CURRENCY');
   const currency = input.currency.toUpperCase();
   const reference = referenceText(input.reference);
-  const [env, profile] = environment('api-key', input.env);
+  const [env, profile] = environment(input.env);
   const plan = {
     flow: input.flow, env, liveMoney: profile.liveMoney, cpmId: method.id,
     redirectIsPaymentProof: false, paymentIntentStaysIncomplete: true, serverSecrets: hitpayStripe.serverSecrets,
@@ -430,7 +420,7 @@ export function buildHitpayRecurringChargeRequest({ id, amountCents, currency, c
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) reject('INVALID_PAYMENT');
   const amount = amountFromCents(amountCents);
   if (typeof currency !== 'string' || !/^[A-Za-z]{3}$/.test(currency)) reject('INVALID_CURRENCY');
-  const [name, profile] = environment('api-key', env);
+  const [name, profile] = environment(env);
   return {
     env: name, liveMoney: profile.liveMoney, method: 'POST', url: profile.api + '/v1/charge/recurring-billing/' + id,
     headers: headersFor('api-key', 'json', 'POST'), body: '{"amount":' + amount + ',"currency":"' + currency.toUpperCase() + '"}',
