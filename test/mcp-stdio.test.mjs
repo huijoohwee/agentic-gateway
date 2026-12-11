@@ -184,7 +184,7 @@ test('CLI bin: executable permissions, --version, --help, stderr-only errors, an
   assert.equal(modernMessages.length, 5);
   const modernById = new Map(modernMessages.map(m => [m.id, m]));
   assert.equal(modernById.get(1).result.resultType, 'complete');
-  assert.equal(modernById.get(2).result.tools.length, 27);
+  assert.equal(modernById.get(2).result.tools.length, 29);
   assert.equal(modernById.get(3).result.isError, false);
   assert.equal(modernById.get(3).result.structuredContent.count, 10);
   assert.equal(

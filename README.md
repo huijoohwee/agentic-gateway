@@ -35,6 +35,7 @@ Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` f
 - `GET`/`HEAD` routes serve the installable offline Reference Browser PWA (`/`, `/manifest.webmanifest`, `/sw.js`, `/icons/*`), `/healthz`, `/readyz` (`503` while draining on `SIGTERM`/`SIGINT`), `/references/*`, `/presets/*`, and `/profiles` under enforced `Content-Security-Policy` and security headers (other methods on non-`/mcp` routes return `405` with `Allow: GET, HEAD`).
 - `/mcp` serves stateless Streamable HTTP MCP (`POST /mcp`, `OPTIONS /mcp`, and `405` `Allow: POST, OPTIONS` on `GET`/`DELETE /mcp`).
 - Build the non-root `node:22.22.3-alpine` container via `Dockerfile`. `.github/workflows/deploy-cloud-run.yml` is manual `workflow_dispatch`-only and gated on `refs/heads/main`, a 40-hex ancestor `revision`, `confirm_zero_cost_cap=true`, Workload Identity Federation, and `GCP_BILLING_ZERO_CAP_PROOF`.
+- For remote WhatsApp runtime proof, dispatch with `verify_whatsapp_runtime=true` and provide GitHub secrets for `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID`, `AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN`, and `AGENTIC_GATEWAY_WHATSAPP_APP_SECRET`. That path injects Tier 2 WhatsApp env into Cloud Run and verifies remote `/mcp` plus `/webhooks/whatsapp-cloud` after deploy.
 
 ## Governing References, Prompt Presets & Hosted MCP Routing
 
