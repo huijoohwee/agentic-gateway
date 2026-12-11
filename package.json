@@ -99,6 +99,14 @@
       "types": "./connectors/whatsapp-webhook.d.mts",
       "default": "./connectors/whatsapp-webhook.mjs"
     },
+    "./connectors/tiktok-adlib": {
+      "types": "./connectors/tiktok-adlib.d.mts",
+      "default": "./connectors/tiktok-adlib.mjs"
+    },
+    "./connectors/tiktok-asset": {
+      "types": "./connectors/tiktok-asset.d.mts",
+      "default": "./connectors/tiktok-asset.mjs"
+    },
     "./connectors/stripe-payment-link": {
       "types": "./connectors/stripe-payment-link.d.mts",
       "default": "./connectors/stripe-payment-link.mjs"

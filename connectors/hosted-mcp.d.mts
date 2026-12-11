@@ -1,4 +1,4 @@
-export type HostedMcpProvider = 'cloudflare' | 'google-maps' | 'byteplus-supabase' | 'tiktok-ads' | 'self-hosted-mcp';
+export type HostedMcpProvider = 'cloudflare' | 'google-maps' | 'byteplus-supabase' | 'tiktok-ads' | 'tiktok-adlib' | 'tiktok-asset' | 'self-hosted-mcp';
 
 export interface HostedMcpEffect {
   provider: HostedMcpProvider;
@@ -30,6 +30,8 @@ export type HostedMcpBinding =
   | { provider: 'cloudflare'; accountId: string; reserve: HostedMcpReserve }
   | { provider: 'byteplus-supabase'; region: string; workspace_id: string; branch_id: string; reserve: HostedMcpReserve }
   | { provider: 'tiktok-ads'; advertiserId: string; reserve: HostedMcpReserve }
+  | { provider: 'tiktok-adlib'; reserve: HostedMcpReserve }
+  | { provider: 'tiktok-asset'; advertiserId: string; reserve: HostedMcpReserve }
   | { provider: 'self-hosted-mcp'; endpoint: string; tools: readonly string[]; reserve: HostedMcpReserve }
   | {
       provider: 'google-maps';

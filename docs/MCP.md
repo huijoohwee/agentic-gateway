@@ -100,7 +100,8 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   non-solvency caveat, `realtime_environment`, `singstat_query`, plus `lta_query` and `onemap_query` returning clean
   `missing_credential` errors when `LTA_ACCOUNT_KEY` / `ONEMAP_API_TOKEN` are unset), `gateway.hosted_mcp.call_readonly`
   (`cloudflare` `whoami`/`docs`/`search`; `byteplus-supabase` `list_*`; `google-maps`
-  text-search; `tiktok-ads` campaign/adgroup/ad/audience/report get; `self-hosted-mcp` host-pinned tool
+  text-search; `tiktok-ads` campaign/adgroup/ad/audience/report get; `tiktok-adlib` public ad detail/query media URLs;
+  `tiktok-asset` owned Asset Library video info/search preview URLs; `self-hosted-mcp` host-pinned tool
   allowlist with 10s wall-clock cap), and loopback `/v1` audio tools
   (`AGENTIC_GATEWAY_AUDIO_BASE_URL` + `AGENTIC_GATEWAY_AUDIO_ZERO_COST=1`).
 - **Tier 3 (Hard-Blocked on MCP Server)**: Cloudflare `'execute'`, live payment dispatch, `moomoo-opend.py`

@@ -373,7 +373,7 @@ test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio 
     },
   });
 
-  assert.equal(server.listTools().length, 40);
+  assert.equal(server.listTools().length, 43);
 
   const blockedExec = await server.handleRequest(modernReq(1, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',

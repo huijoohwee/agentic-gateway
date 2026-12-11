@@ -5,6 +5,12 @@ import {
 import {
   TIKTOK_ADS_PROVIDER, tiktokAdsTools, admitTiktokAdsTool, callTiktokAdsReadonly,
 } from './tiktok-ads.mjs';
+import {
+  TIKTOK_ADLIB_PROVIDER, tiktokAdlibTools, describeTiktokAdlibTool, callTiktokAdlibReadonly,
+} from './tiktok-adlib.mjs';
+import {
+  TIKTOK_ASSET_PROVIDER, tiktokAssetTools, describeTiktokAssetTool, buildTiktokAssetRequest, callTiktokAssetReadonly,
+} from './tiktok-asset.mjs';
 
 const VERSION = '2026-07-28';
 const MAX_BYTES = 480_000;
@@ -85,6 +91,15 @@ function bindProvider(binding) {
       reserve,
     };
   }
+  if (provider === TIKTOK_ADLIB_PROVIDER) {
+    fields(binding, ['provider', 'reserve']);
+    return { provider, scope: TIKTOK_ADLIB_PROVIDER, endpoint: 'https://open.tiktokapis.com/v2/research/adlib/', tools: tiktokAdlibTools, reserve };
+  }
+  if (provider === TIKTOK_ASSET_PROVIDER) {
+    fields(binding, ['provider', 'advertiserId', 'reserve']);
+    requireValue(scopeId(binding.advertiserId, /^\d{1,32}$/), 'MCP_ADVERTISER_REQUIRED');
+    return { provider, scope: binding.advertiserId, advertiserId: binding.advertiserId, endpoint: 'https://business-api.tiktok.com/open_api/v1.3/', tools: tiktokAssetTools, reserve };
+  }
   if (provider === 'self-hosted-mcp') {
     fields(binding, ['provider', 'endpoint', 'tools', 'reserve']);
     requireValue(typeof binding.endpoint === 'string' && /^https:\/\//.test(binding.endpoint) &&
@@ -129,6 +144,14 @@ function bindProvider(binding) {
 function toolArguments(binding, tool, args) {
   if (binding.provider === TIKTOK_ADS_PROVIDER) {
     return admitTiktokAdsTool(tool, args, {advertiserId: binding.advertiserId});
+  }
+  if (binding.provider === TIKTOK_ADLIB_PROVIDER) {
+    describeTiktokAdlibTool(tool);
+    return { arguments: args ?? {} };
+  }
+  if (binding.provider === TIKTOK_ASSET_PROVIDER) {
+    const built = buildTiktokAssetRequest(tool, args ?? {}, { advertiserId: binding.advertiserId });
+    return { arguments: args ?? {}, request: built };
   }
   if (binding.provider === GOOGLE_MAPS_MCP_PROVIDER) {
     return admitGoogleMapsMcpTool(tool, args, {allowProSku: binding.allowProSku});
@@ -340,6 +363,21 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
         advertiserId: binding.advertiserId,
         appId: grant.appId,
         appSecret: grant.appSecret,
+        fetchImpl,
+        signal,
+      });
+    }
+    if (provider === TIKTOK_ADLIB_PROVIDER) {
+      requireValue(typeof grant.bearerToken === 'string' && grant.bearerToken.trim(), 'MCP_BEARER_REQUIRED');
+      return callTiktokAdlibReadonly({ tool, arguments: Object.hasOwn(request, 'arguments') ? request.arguments : {}, bearerToken: grant.bearerToken, fetchImpl, signal });
+    }
+    if (provider === TIKTOK_ASSET_PROVIDER) {
+      requireValue(typeof grant.bearerToken === 'string' && grant.bearerToken.trim(), 'MCP_BEARER_REQUIRED');
+      return callTiktokAssetReadonly({
+        tool,
+        arguments: Object.hasOwn(request, 'arguments') ? request.arguments : {},
+        advertiserId: binding.advertiserId,
+        bearerToken: grant.bearerToken,
         fetchImpl,
         signal,
       });
