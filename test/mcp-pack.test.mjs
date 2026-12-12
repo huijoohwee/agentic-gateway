@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -234,6 +234,34 @@ test('applyGatewayMcpPackageManifest is pure, idempotent, and upgrades all expor
   assert.deepEqual(JSON.parse(cliOut), upgraded);
 });
 
+function stagePackage(source, stage) {
+  const excluded = new Set(['.git', 'node_modules', '.DS_Store', '.local-plans', 'package.json']);
+  cpSync(source, stage, {
+    recursive: true,
+    dereference: false,
+    filter: path => !excluded.has(relative(source, path).split(sep, 1)[0]),
+  });
+  const pkg = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'));
+  const manifest = applyGatewayMcpPackageManifest(pkg);
+  writeFileSync(join(stage, 'package.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' });
+  return manifest;
+}
+
+test('pack staging never writes through a linked manifest or copies checkout state', t => {
+  const scratch = mkdtempSync(join(tmpdir(), 'gateway-stage-'));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const source = join(scratch, 'source'), stage = join(scratch, 'stage'), target = join(scratch, 'original');
+  mkdirSync(source);
+  mkdirSync(join(source, 'node_modules'));
+  writeFileSync(join(source, '.git'), 'gitdir: ignored');
+  writeFileSync(target, '{}');
+  symlinkSync(target, join(source, 'package.json'));
+  stagePackage(source + sep, stage);
+  assert.equal(readFileSync(target, 'utf8'), '{}');
+  assert.equal(JSON.parse(readFileSync(join(stage, 'package.json'))).mcpName, MCP_PACKAGE_NAME);
+  assert.deepEqual(readdirSync(stage), ['package.json']);
+});
+
 test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E smoke test', async t => {
   const scratch = mkdtempSync(join(tmpdir(), 'agy-gateway-pack-e2e-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -241,21 +269,7 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   const stageDir = join(scratch, 'stage');
   const tarballDir = join(scratch, 'tarballs');
   const extractDir = join(scratch, 'extracted');
-  const excludedTop = new Set(['.git', 'node_modules', '.DS_Store', '.local-plans']);
-
-  cpSync(root, stageDir, {
-    recursive: true,
-    dereference: false,
-    filter: src => {
-      const rel = src === root ? '' : src.slice(root.length + 1);
-      if (!rel) return true;
-      const top = rel.split(/[\\/]/)[0];
-      return !excludedTop.has(top);
-    },
-  });
-
-  const upgradedPkg = applyGatewayMcpPackageManifest(readJson('package.json'));
-  writeFileSync(join(stageDir, 'package.json'), JSON.stringify(upgradedPkg, null, 2) + '\n');
+  const upgradedPkg = stagePackage(root, stageDir);
 
   mkdirSync(tarballDir, { recursive: true });
   mkdirSync(extractDir, { recursive: true });
