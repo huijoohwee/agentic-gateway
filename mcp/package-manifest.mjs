@@ -175,7 +175,8 @@ export function applyGatewayMcpPackageManifest(pkg) {
   const scripts = { ...(next.scripts ?? {}) };
   const baseTest = typeof scripts.test === 'string' && scripts.test.trim() ? scripts.test.trim() : 'node --test';
   const existingTokens = new Set(baseTest.split(/\s+/));
-  const missingSuites = MCP_SUITE_FILES.filter(file => !existingTokens.has(file));
+  const missingSuites = baseTest === "node --test 'test/*.test.mjs'" ? []
+    : MCP_SUITE_FILES.filter(file => !existingTokens.has(file));
   scripts.test = missingSuites.length ? `${baseTest} ${missingSuites.join(' ')}` : baseTest;
   next.scripts = scripts;
 

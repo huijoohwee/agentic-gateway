@@ -25,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: deploy-agentic-gateway-cloudflare
@@ -108,10 +109,23 @@ jobs:
           process.stdout.write(`Cloudflare preflight passed for account; existing gateway=${Boolean(gateway)}.\n`);
           NODE
 
-      - name: Install and build without uploading
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify protected integration before building the Worker
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build:cloudflare
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          import { protectedPushEvidence } from 'agentic-os/dev-release';
+          const { GITHUB_REPOSITORY: repository, GITHUB_SHA: revision } = process.env;
+          const { requiredChecks } = JSON.parse(readFileSync('.agentic-os.json', 'utf8'));
+          const proof = protectedPushEvidence({ repository, revision, requiredChecks, cwd: process.cwd() });
+          const tip = execFileSync('gh', ['api', `repos/${repository}/branches/main`, '--jq', '.commit.sha'], { encoding: 'utf8' });
+          if (tip.trim() !== revision) throw Error('Protected main moved before the Worker build');
+          console.log(proof.url);
+          NODE
+      - run: npm run build:cloudflare
 
       - name: Prepare optional WhatsApp runtime secrets
         id: prepare-whatsapp-secrets

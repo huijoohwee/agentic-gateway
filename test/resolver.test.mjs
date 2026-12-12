@@ -592,8 +592,3 @@ test('resolver.invoke and presets.select honor AbortSignal before and during asy
   }, { signal: mid.signal }), { name: 'AbortError' });
   assert.equal(reads, 1);
 });
-
-import './mcp-server.test.mjs';
-import './mcp-stdio.test.mjs';
-import './mcp-security.test.mjs';
-import './mcp-pack.test.mjs';
