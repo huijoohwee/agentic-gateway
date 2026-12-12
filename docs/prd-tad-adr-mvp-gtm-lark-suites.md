@@ -370,7 +370,7 @@ Authoring rules: `huijoohwee.github.io` at `f924c1f9a6cfb371f9a34fa89bafdd25e8f1
 | agentic-base @ f362849e62e70c2853743d86b094badd632562d5 | src/relational-table.mjs: defineRelationalTable | Reuse public contract; E3 fresh synthetic consumer check |
 | agentic-sheets @ 57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b | sheets/facade.mjs: typed cells/relational tables | Reuse; snapshot row-limit bypass is previously observed and not closed here |
 | agentic-graph @ 083c6cd5c564cc476d5b9ba997d0f4d42978cf1e | knowledge-source/larkKnowledgeSourceProvider.ts: sanitized ingestion; markdown table parser | Retain intentionally different path; escaped-pipe fix remains a separate candidate |
-| agentic-os pinned @ 24729b991b83c121d91c3bfbd64fae0c4ae2f675 | START workflow and scoped lane admission | Reuse, never bypass admission |
+| [`agentic-os` revision in the lockfile](../package-lock.json) | START workflow and scoped lane admission | Reuse, never bypass admission |
 
 Lark reference API contracts are the native Bitable field-list and records/search endpoints, not published Base Database SQL Functions. Ordinary Base tokens never stand in for a Function site token. Earlier observed Export menu offers Excel/CSV and native Base file; exact export options/fidelity have not been inspected. No native Markdown export was observed. URLs/IDs from the tenant and captured records are deliberately absent from this repository artifact.
 

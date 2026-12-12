@@ -6,8 +6,6 @@ import { openPresetCatalog, sha256Text } from '../presets.mjs';
 import { createResolver } from '../resolver.mjs';
 import { createBrowserExtensionEntry } from '../connectors/browser-extension.mjs';
 import { createChromeWebStoreEntry } from '../connectors/chrome-web-store.mjs';
-import './browser-extension.test.mjs';
-import './chrome-web-store.test.mjs';
 
 const text = await readFile(new URL('../catalog/index.json',import.meta.url),'utf8');
 const pin = JSON.parse(await readFile(new URL('../catalog/pin.json',import.meta.url),'utf8'));

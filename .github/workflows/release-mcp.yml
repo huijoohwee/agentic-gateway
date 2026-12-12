@@ -24,8 +24,6 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
-      - name: Run MCP protocol, stdio, security, and packaging suites
-        run: node --test test/mcp-server.test.mjs test/mcp-stdio.test.mjs test/mcp-security.test.mjs test/mcp-pack.test.mjs
       - name: Enforce ADLC line (<600L), chunk (<500kB), and version sync budgets
         shell: bash
         run: |

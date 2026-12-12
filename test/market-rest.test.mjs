@@ -8,11 +8,6 @@ import { buildMoomooWatchlistRequest as buildWatchlist, projectMoomooWatchlistRe
   watchlistRestRoutes } from 'agentic-gateway/connectors/moomoo-watchlist';
 import * as marketFacade from 'agentic-gateway/connectors/moomoo-market-rest';
 
-import './market-rest-company.test.mjs';
-import './market-rest-flows.test.mjs';
-import './market-rest-corporate.test.mjs';
-import './market-rest-financials.test.mjs';
-
 const quote = 'quote_stock_quote', depth = 'quote_order_book', tape = 'quote_rt_ticker', candles = 'quote_cur_kline';
 const symbol = 'HK.00700';
 const groups = 'quote_user_security_group', members = 'quote_user_security';

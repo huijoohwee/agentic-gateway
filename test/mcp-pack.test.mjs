@@ -162,7 +162,7 @@ test('.gitignore and .github/workflows/release-mcp.yml enforce hygiene and OIDC 
   assert.match(workflow, /\bid-token:\s*write\b/);
   assert.match(workflow, /\bnpm ci --ignore-scripts\b/);
   assert.match(workflow, /\bnpm test\b/);
-  assert.match(workflow, /test\/mcp-pack\.test\.mjs/);
+  assert.doesNotMatch(workflow, /node --test .*mcp-.*\.test\.mjs/);
   assert.match(workflow, /\bnpm pack\b/);
   assert.match(workflow, /--omit=dev/);
   assert.match(workflow, /\bnpm publish --provenance --access public\b/);
@@ -220,8 +220,12 @@ test('applyGatewayMcpPackageManifest is pure, idempotent, and upgrades all expor
     assert.ok(Object.hasOwn(upgraded.exports, key), `missing MCP subpath export ${key}`);
   }
 
+  assert.equal(rawPkg.scripts.test, "node --test 'test/*.test.mjs'");
+  assert.equal(upgraded.scripts.test, rawPkg.scripts.test);
+  const narrow = applyGatewayMcpPackageManifest({ ...rawPkg, scripts: { test: 'node --test test/resolver.test.mjs' } });
   for (const suite of MCP_SUITE_FILES) {
-    assert.ok(upgraded.scripts.test.includes(suite), `scripts.test missing ${suite}`);
+    assert.match(suite, /^test\/[^/]+\.test\.mjs$/);
+    assert.ok(existsSync(join(root, suite)) && narrow.scripts.test.includes(suite), suite);
   }
   assert.equal(upgraded.files.includes('catalog'), false);
   assert.equal(upgraded.files.includes('catalog/PROMPT-PRESETS.md'), false);
@@ -366,4 +370,13 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   assert.equal(legacyById.get('init-1').result.protocolVersion, '2025-11-25');
   assert.equal(legacyById.get('t-1').result.tools.length, 32);
   assert.equal(legacyById.get('r-1').result.resources.length, 12);
+});
+
+test('the Worker build consumes protected push evidence before upload', () => {
+  const workflow = read('.github/workflows/deploy-cloudflare-worker.yml');
+  const proof = workflow.indexOf('protectedPushEvidence({');
+  assert.ok(proof > workflow.indexOf('npm ci') && workflow.indexOf('npm ci') >= 0);
+  assert.ok(proof < workflow.indexOf('npm run build:cloudflare'));
+  assert.ok(workflow.indexOf('npm run build:cloudflare') < workflow.indexOf('cf deploy'));
+  assert.match(workflow, /tip.trim\(\) !== revision/);
 });
