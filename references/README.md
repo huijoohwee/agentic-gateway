@@ -311,3 +311,9 @@ SHA-256 `5a10ce4fb2af9382569c8c53eb2534491fcdf054ff2932a6f9e0dcf15a32ec5c`
 [agentic-os/runtime/planning/coordination-scheduler-report.v1.schema.json](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/runtime/planning/coordination-scheduler-report.v1.schema.json)
 
 SHA-256 `04d060978d4bf5ac3ee69122d1c2923c5813ffef10ad5fe0bb4b50307b3c5216`
+
+### skill/code-review
+
+[agentic-skills/skills/code-review/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/e7553e213b97c70690502f82ef8d328b88295319/skills/code-review/SKILL.md)
+
+SHA-256 `849c56ccaf628547b33ab3096d5e165bf097fae860f1e15db04d05a935dafdf7`
