@@ -112,6 +112,10 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
 - **Analytical Prompts & Dev-Preset Gate**: `prompts/list` and `prompts/get` serve 4 parameterized `$0` analytical
   prompts (`open-data-{research,neighbourhood,entity,macro}-brief`) by default, while `catalog/PROMPT-PRESETS.md` stays
   gated behind `--allow-dev-presets` / `AGENTIC_GATEWAY_ALLOW_DEV_PRESETS=1`.
-- **Portable Skills & Bundles**: `skills/gateway-mcp/SKILL.md`, `skills/open-data-research/SKILL.md`,
-  `io.github.huijoohwee/agentic-gateway` in `server.json` (`stdio` + `streamable-http`), `plugins/agentic-gateway`,
-  `.claude-plugin`, `.cursor-plugin`, and `.mcp.json`.
+- **Portable Skills & Bundles**: Gateway-owned `skills/gateway-mcp/SKILL.md` and
+  `skills/open-data-research/SKILL.md` remain local. The shared `code-review` procedure is indexed from
+  `agentic-skills` at an exact revision and is read on demand through
+  `gateway://references/entry/skill%2Fcode-review` when `--owners` points to a local workspace containing the
+  pinned checkout. Gateway verifies the returned bytes against the index digest and performs no fetch. The
+  `io.github.huijoohwee/agentic-gateway` manifest remains in `server.json` (`stdio` + `streamable-http`),
+  `plugins/agentic-gateway`, `.claude-plugin`, `.cursor-plugin`, and `.mcp.json`.

@@ -245,5 +245,14 @@
         "path": "runtime/planning/coordination-scheduler-report.v1.schema.json"
       }
     ]
+  },
+  "agentic-skills": {
+    "revision": "e7553e213b97c70690502f82ef8d328b88295319",
+    "entries": [
+      {
+        "id": "skill/code-review",
+        "path": "skills/code-review/SKILL.md"
+      }
+    ]
   }
 }
