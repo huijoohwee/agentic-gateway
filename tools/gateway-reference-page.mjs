@@ -6,11 +6,23 @@ export const MAX_PROFILE_FACTS = 32;
 
 const FACT_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ROUTE_PATTERN = /^[a-z0-9-]+$/;
+const BASE_PATH_PATTERN = /^\/(?:[a-z0-9-]+\/)*$/u;
+
+function localRoute(basePath, route) {
+  if (typeof basePath !== 'string' || !BASE_PATH_PATTERN.test(basePath)) {
+    throw new TypeError('Invalid basePath');
+  }
+  return basePath === '/' ? route : basePath + route.slice(1);
+}
 
 export function renderReferenceBrowserHtml(entries, {
   designCatalogUrl,
   selectionTargetAttribute = SELECTION_TARGET_ATTRIBUTE,
+  basePath = '/',
 } = {}) {
+  if (typeof basePath !== 'string' || !BASE_PATH_PATTERN.test(basePath)) {
+    throw new TypeError('Invalid basePath');
+  }
   if (designCatalogUrl !== undefined && designCatalogUrl !== null) {
     if (typeof designCatalogUrl !== 'string' || !designCatalogUrl || /["<>\\\s\x00-\x1f\x7f]/.test(designCatalogUrl)) {
       throw new TypeError('Invalid designCatalogUrl');
@@ -28,19 +40,19 @@ export function renderReferenceBrowserHtml(entries, {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f172a">
 <title>Gateway references</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/icon-any.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/shared/base.css">
-<link rel="stylesheet" href="/reference-view.css">
-<script type="module" src="/reference-view.mjs"></script>
+<link rel="manifest" href="${localRoute(basePath, '/manifest.webmanifest')}">
+<link rel="icon" href="${localRoute(basePath, '/icons/icon-any.svg')}" type="image/svg+xml">
+<link rel="stylesheet" href="${localRoute(basePath, '/shared/base.css')}">
+<link rel="stylesheet" href="${localRoute(basePath, '/reference-view.css')}">
+<script type="module" src="${localRoute(basePath, '/reference-view.mjs')}"></script>
 </head>
 <body>
 <main>
 <h1>Gateway references</h1>
 <nav aria-label="Reference resources">
-<a href="/references/index.json">Reference index</a>
-<a href="/references/browse.json">Catalog data</a>
-<a href="/references/pin.json">Index pin</a>${designLink}
+<a href="${localRoute(basePath, '/references/index.json')}">Reference index</a>
+<a href="${localRoute(basePath, '/references/browse.json')}">Catalog data</a>
+<a href="${localRoute(basePath, '/references/pin.json')}">Index pin</a>${designLink}
 </nav>
 <section id="gateway-reference-browser" aria-labelledby="reference-heading"
   ${selectionTargetAttribute}="gateway-reference-browser">
