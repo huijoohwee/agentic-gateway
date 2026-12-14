@@ -61,10 +61,11 @@ test('the local app blueprint is a generic typed authoring prompt, not a build o
   assert.equal(entry.metadata.mcp_token, '/canvas.project');
   assert.ok(Buffer.byteLength(entry.prompt, 'utf8') <= 1000);
   assert.match(entry.prompt, /agentic-graph\/app-builder-spec\/v1/u);
-  assert.match(entry.prompt, /authentication: device-local; database: indexeddb; backend: local-worker/u);
-  assert.match(entry.prompt, /selected source as read-only evidence/u);
-  assert.match(entry.prompt, /preserve vocabulary\/invariants/u);
+  assert.match(entry.prompt, /authentication: device-local[\s\S]+database: indexeddb[\s\S]+backend: local-worker/u);
+  assert.match(entry.prompt, /Use selected source read-only/u);
+  assert.match(entry.prompt, /Preserve terms\/invariants/u);
   assert.match(entry.prompt, /one local workflow improvement/u);
+  assert.match(entry.prompt, /```app-spec[\s\S]+schema: agentic-graph\/app-builder-spec\/v1[\s\S]+backend: local-worker[\s\S]+entity:/u);
   assert.doesNotMatch(entry.prompt, /msme-launch|\/Users\/|https?:\/\//u);
 });
 

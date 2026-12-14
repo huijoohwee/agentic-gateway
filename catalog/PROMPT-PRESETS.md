@@ -129,9 +129,17 @@ prompt_presets:
     prompt: |-
       /canvas.project @source.frontmatter @source.body @canvas #canvas #frontmatter #runtime-ready
 
-      Use selected source as read-only evidence. For existing projects, preserve vocabulary/invariants; propose one local workflow improvement and mark unknowns. Draft a local-first app brief and editable flow. Keep project fields out of shared code.
+      Use selected source read-only. Preserve terms/invariants; propose one local workflow improvement and mark unknowns. Keep project fields out of shared code.
 
-      Return an app-spec: one entity, 1–6 typed fields, schema agentic-graph/app-builder-spec/v1; authentication: device-local; database: indexeddb; backend: local-worker. No hosting, secrets, network, arbitrary code, payment or deploy. Review before build.
+      Put this fenced `app-spec` YAML block in the brief (one entity, 1–6 fields; types: text/date/number/boolean/choice):
+      ```app-spec
+      schema: agentic-graph/app-builder-spec/v1
+      authentication: device-local
+      database: indexeddb
+      backend: local-worker
+      entity: {name: Item, fields: [{key: name, label: Name, type: text, required: true}]}
+      ```
+      No hosting, secrets, network, arbitrary code, payment or deploy; review before build.
 
       ---
       title: App flow
