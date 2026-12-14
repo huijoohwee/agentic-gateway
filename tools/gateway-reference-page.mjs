@@ -28,12 +28,8 @@ export function renderReferenceBrowserHtml(entries, {
       throw new TypeError('Invalid designCatalogUrl');
     }
   }
-  const rows = entries.map(({ id, owner, revision, path }) => {
-    const href = basePath === '/'
-      ? 'https://github.com/huijoohwee/' + owner + '/blob/' + revision + '/' + path
-      : basePath + '?ref=' + encodeURIComponent(id);
-    return '<li><a href="' + href + '">' + id + '</a> · ' + owner + '</li>';
-  });
+  const rows = entries.map(({ id, owner, revision, path }) =>
+    '<li><a href="https://github.com/huijoohwee/' + owner + '/blob/' + revision + '/' + path + '">' + id + '</a> · ' + owner + '</li>');
   const designLink = designCatalogUrl
     ? '\n<a href="' + designCatalogUrl + '">Design token catalog</a>'
     : '';
