@@ -1,0 +1,21 @@
+/canvas.project @source.body @canvas @skill:web-app #canvas #no-hardcode
+
+/skill.load @skill:web-app; read selected source + `skills/msme-launch/SKILL.md`. Keep consent, no rankings, URA/SODL credit, offline; use fiction. Mark gaps. Draft a local full-stack app from the request:
+```app-spec
+schema: agentic-graph/app-builder-spec/v1
+authentication: device-local
+database: indexeddb
+backend: local-worker
+entity: {name: Task, fields: [{key: title, label: Title, type: text, required: true}]}
+```
+Replace sample values from the request; never hardcode. No founder/ledger data, source edits, remote services, hosting or deployment. Require free hard-$0; stop otherwise. Preview, review diff; ask before export. If asked, `/skill.load @skill:code-review` reviews it.
+
+---
+title: MSME workflow
+flow:
+  nodes:
+    - {id: source, label: Source, type: Concept}
+    - {id: app, label: Local prototype, type: Concept}
+  edges:
+    - {id: e1, source: source, target: app, label: informs}
+---
