@@ -152,6 +152,39 @@ prompt_presets:
           - {id: e1, source: source, target: task, label: guides}
           - {id: e2, source: task, target: save, label: saves}
       ---
+  - id: "msme-launch-local-app"
+    label: "MSME Launch Local App"
+    slash_command: "/msme-launch-local-app-prompt-preset"
+    runtime_command: "/canvas.project"
+    description: "Blueprint one privacy-preserving device-local workflow from selected MSME Launch source."
+    activation: "source-backed-canvas"
+    authoring_starter: true
+    invocation_modes: ["native-chat-response", "mcp-invocation"]
+    chat_route: "active native shared runtime"
+    mcp_tool: "agentic-graph.agentic_canvas_os.docs.invoke"
+    mcp_token: "/canvas.project"
+    prompt: |-
+      /canvas.project @source.body @canvas @skill:web-app #canvas #no-hardcode
+
+      /skill.load @skill:web-app; read selected source + `skills/msme-launch/SKILL.md`. Keep consent, no rankings, URA/SODL credit, offline; use fiction. Mark gaps. Draft a local full-stack app from the request:
+      ```app-spec
+      schema: agentic-graph/app-builder-spec/v1
+      authentication: device-local
+      database: indexeddb
+      backend: local-worker
+      entity: {name: Task, fields: [{key: title, label: Title, type: text, required: true}]}
+      ```
+      Replace sample values from the request; never hardcode. No founder/ledger data, source edits, remote services, hosting or deployment. Require free hard-$0; stop otherwise. Preview, review diff; ask before export. If asked, `/skill.load @skill:code-review` reviews it.
+
+      ---
+      title: MSME workflow
+      flow:
+        nodes:
+          - {id: source, label: Source, type: Concept}
+          - {id: app, label: Local prototype, type: Concept}
+        edges:
+          - {id: e1, source: source, target: app, label: informs}
+      ---
   - id: "canvas-decision"
     label: "Decision map"
     slash_command: "/canvas-decision-prompt-preset"
@@ -519,6 +552,7 @@ Every `slash_command` is a catalog-owned selection alias matching `/*-prompt-pre
 | Preset | Preset invocation | Runtime route | Load behavior | Send behavior |
 | --- | --- | --- | --- | --- |
 | Local App Blueprint | `/local-app-blueprint-prompt-preset` | `/canvas.project` | Select user-owned source, then review the typed brief and editable map before building. | Existing Chat-to-diagram route; execution stays in Graph's separate local builder. |
+| MSME Launch Local App | `/msme-launch-local-app-prompt-preset` | `/canvas.project` | Load the selected project source with the on-demand `web-app` skill. | Draft and preview a local full-stack app; retain MSME privacy, consent, attribution and offline constraints. |
 | Programmatic Drone Flight | `/programmatic-drone-flight-prompt-preset` | `/python.learning` | Demo opens a fresh local Python drone example without executing; selection loads the native inspection prompt. | Run and simulated GameXR execution remain explicit; shared Canvas replays observations only. |
 | Physics Playground | `/xr-physics-prompt-preset` | `/xr.physics` | Load the native controller invocation; Home previews the existing source-authored XR world. Demo opens the corresponding demo document and example Chat thread. | Native physics execution remains owned by the existing XR controller runtime. |
 | Video Agent | `/video-prompt-preset` | `/video-agent` | Load the centralized prompt after validating the authored video Canvas and script source. | Activate the committed Canvas and hand it to the shared Run all owner. |

@@ -42,7 +42,7 @@ test('missing pins, stale content and ambiguous aliases fail before body selecti
 test('authoring starters select locally and carry editable native flow source', async () => {
   const catalog = await openPresetCatalog(text, pin);
   const starters = catalog.list().filter(entry => entry.authoring_starter);
-  assert.equal(starters.length, 5);
+  assert.equal(starters.length, 6);
   for (const entry of starters) {
     const selected = await catalog.select(entry.id, hash =>
       readFile(new URL('../catalog/bodies/' + hash + '.txt', import.meta.url), 'utf8'));
@@ -67,6 +67,26 @@ test('the local app blueprint is a generic typed authoring prompt, not a build o
   assert.match(entry.prompt, /one local workflow improvement/u);
   assert.match(entry.prompt, /```app-spec[\s\S]+schema: agentic-graph\/app-builder-spec\/v1[\s\S]+backend: local-worker[\s\S]+entity:/u);
   assert.doesNotMatch(entry.prompt, /msme-launch|\/Users\/|https?:\/\//u);
+});
+
+test('the MSME Launch preset invokes local web-app guidance and preserves project boundaries', async () => {
+  const catalog = await openPresetCatalog(text, pin);
+  const entry = await catalog.select('msme-launch-local-app', hash =>
+    readFile(new URL('../catalog/bodies/' + hash + '.txt', import.meta.url), 'utf8'));
+  assert.equal(entry.metadata.slash_command, '/msme-launch-local-app-prompt-preset');
+  assert.equal(entry.metadata.runtime_command, '/canvas.project');
+  assert.equal(entry.metadata.mcp_token, '/canvas.project');
+  assert.ok(Buffer.byteLength(entry.prompt, 'utf8') <= 1000);
+  assert.match(entry.prompt, /@skill:web-app/u);
+  assert.match(entry.prompt, /\/skill\.load @skill:web-app/u);
+  assert.match(entry.prompt, /local full-stack app/u);
+  assert.match(entry.prompt, /skills\/msme-launch\/SKILL\.md/u);
+  assert.match(entry.prompt, /agentic-graph\/app-builder-spec\/v1/u);
+  assert.match(entry.prompt, /authentication: device-local[\s\S]+database: indexeddb[\s\S]+backend: local-worker/u);
+  assert.match(entry.prompt, /founder\/ledger data[\s\S]+remote services[\s\S]+hard-\$0/u);
+  assert.match(entry.prompt, /never hardcode/u);
+  assert.match(entry.prompt, /\/skill\.load @skill:code-review/u);
+  assert.doesNotMatch(entry.prompt, /\/Users\/|https?:\/\/|founder@example\.com/u);
 });
 
 test('MV3 extension preflight and Chrome Web Store v2 release presets select verified <=1KB bodies and bind resolver entries', async () => {
