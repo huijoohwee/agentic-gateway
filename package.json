@@ -325,6 +325,7 @@
   ],
   "scripts": {
     "dev": "node tools/dev.mjs",
+    "pages:build": "node tools/build-pages.mjs",
     "dev:cloudflare": "node tools/build-cloudflare-assets.mjs dev",
     "build:cloudflare": "node tools/build-cloudflare-assets.mjs build",
     "github-mcp": "node tools/github-mcp-run.mjs",

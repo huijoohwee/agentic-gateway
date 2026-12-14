@@ -1,14 +1,14 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.1.0"
-revision: "1.1.0"
-prd_revision: "1.1.0"
-tad_revision: "1.1.0"
-adr_revision: "1.1.0"
-mvp_revision: "1.1.0"
-gtm_revision: "1.1.0"
-date: "2026-12-11"
+version: "1.2.0"
+revision: "1.2.0"
+prd_revision: "1.2.0"
+tad_revision: "1.2.0"
+adr_revision: "1.2.0"
+mvp_revision: "1.2.0"
+gtm_revision: "1.2.0"
+date: "2026-12-14"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
@@ -33,17 +33,21 @@ surfaces:
 
 **0:** An operator/integrator requests reusable, economical acquisition across local analytical consumers. Separate integrations risk repeated acquisition, inconsistent scalar handling and confusion between discovery and permission. The request is scoped problem evidence; frequency, time lost, willingness to pay and market demand remain unvalidated.
 
-**1:** Deliver a locally runnable Cloudflare Worker target, two source-grounded specifications, and an exact deployment gate for the Gateway browser, MCP, health, and WhatsApp webhook surfaces. Preserve existing Node local-server behavior and separate local runtime readiness from live Cloudflare/Meta proof. “Publish” means source integration through the repository workflow; it does not mean production deployment.
+**1:** Deliver a locally runnable Cloudflare Worker target, two source-grounded specifications, a static Pages projection of the reference browser at `/agentic-gateway/`, and an exact deployment gate for Worker MCP, health, and WhatsApp webhook surfaces. Preserve existing Node local-server behavior and separate local runtime readiness from live Cloudflare/Meta proof. “Publish” means source integration through the repository workflow; it does not mean production deployment.
 
 **Ranked next outcome:** Make the candidate's usable scope and limits independently reviewable. Riskiest uncertainty: confusing a passing synthetic adapter with a qualified live integration. Cheapest sufficient method: native source inspection, reuse exact unchanged implementation evidence, documentation/diagram checks and independent review. Threshold: four Must features traced to checks, 16 domain dispositions, no invented delivery or live-provider claims; window: this increment. Stop on unadmitted paths, changed evidence bytes, or two alignment cycles without blocker reduction; at most three cycles.
 
-**Authority:** Two specifications, the shared WhatsApp MCP registry, a Cloudflare Worker adapter/build path, and a guarded Cloudflare workflow. This scope allows source publication through the repository release workflow; it does not authorize live provider calls, credential setup, production deployment, account permission changes, or consumer dependency adoption. No GCP or Cloud Run path is in scope. The WhatsApp connector/webhook owners remain unchanged; no database or agent loop is added.
+**Authority:** Two specifications, the shared WhatsApp MCP registry, a Cloudflare Worker adapter/build path, the static Pages exporter, a guarded Cloudflare workflow, and Graph-owned route/header/artifact integration. This scope allows source publication through the repository release workflow; it does not authorize live provider calls, credential setup, production deployment, account permission changes, or consumer dependency adoption. No GCP or Cloud Run path is in scope. The WhatsApp connector/webhook owners remain unchanged; no database or agent loop is added.
 
 **Bounds:** Both documents, Worker/config/build helpers, workflow, and focused existing workflow contract stay below 600 lines and 500,000 bytes per file. Runtime behavior has no new package dependency; exact FOSS `cf`, Vite, and Cloudflare Vite plugin versions are development-only. Asset staging is allowlisted and each file is below 500,000 bytes. External service spend cap $0; no live calls or deploys are authorized here. Authoring tokens, labor and electricity are unmetered, not zero.
 
 ### Revision delta — 2026-12-11
 
 This revision replaces the Cloud Run deployment path with a Cloudflare Worker adapter, bounded asset staging, local `cf` build/dev commands, and a fail-closed manual deployment workflow. It keeps the WhatsApp Cloud tools, webhook, and local Node server, while explicitly requiring Cloudflare Free-plan/$0/quota evidence and real Meta secrets before remote proof. The unrelated provider route changes stay with their owning lanes.
+
+### Revision delta — 2026-12-14
+
+Add an allowlisted static Pages export of the existing reference browser at `/agentic-gateway/`. Reuse the Gateway renderer, pinned reference catalogs, PWA helpers, and FOSS browser-view dependencies; keep links, manifest scope, service-worker precache, and offline fallback inside the subpath. Graph owns the public route, enforced response headers, and production mirror artifact allowlist. The projection is read-only: it does not expose MCP, health, webhook, provider calls, or writable operations, and it does not create or deploy a Worker. Record the exact Gateway commit and per-file hashes. Pages deployment and live verification remain separately gated by current $0/provider proof, an exact rollback target, and candidate-bound release authority.
 
 ## PRD
 
@@ -57,10 +61,11 @@ This revision replaces the Cloud Run deployment path with a Cloudflare Worker ad
 | F2 explicit read/reuse / Must | PAIN2: repeated acquisition is a scoped operator concern · “Acquire once, refresh deliberately” · hidden calls and stale identity undermine trust · bound read/cache/refresh/clear · expose freshness and refusal | Reuse existing host authority and optional adapters; no scheduler or write path; V2–V3 |
 | F3 neutral scalar projection / Must | PAIN3: consumer-specific transformations can drift · “Reuse the same accepted values” · format round-trips lose identity/types · share scalar projection, retain provenance · declare display losses | Extend existing projection owner, not three consumer connectors; V4–V5 |
 | F4 capability/authority separation / Must | PAIN4: a discoverable route may look executable · “Inspect before granting effects” · stale pins or metadata mistaken for permission · preserve current resolver/catalog gates and packaging · refuse unknown or unauthorized dispatch | Reuse native discovery, verified selection and tool registry; V6–V7 |
+| F5 static reference delivery / Must | P5: the local reference browser has no static production projection · “Browse pinned references at the public route” · root-absolute assets or unbound source bytes break delivery · export the existing read-only browser under `/agentic-gateway/` with exact source/file hashes · no server or provider effects | Reuse the Gateway renderer, pinned catalog and Graph mirror owner; V9 |
 
 F1 story: As an occasional operator, I want an offline file handoff so that I can use records without configuring a service. F2: As a recurring integrator, I want deliberate bounded refresh so that accepted data is reusable without hidden requests. F3: As an analyst, I want stable scalar values and provenance so that local consumers agree. F4: As a host operator, I want discovery separate from invocation so that inspection grants no effect authority.
 
-All four pains are request-grounded, not measured economic pain. This increment is bounded technical learning, not a validated product baseline. Should: timed clean-environment onboarding. Could: qualified richer types after measured need. Won't this increment: universal writable sync, whole-suite coverage, auto-pagination for unknown protocols, identity switching, live authentication, new UI/tool routes, full-text conversion, continuous polling, payment execution or consumer repair.
+These scoped pains are request-grounded, not measured economic pain. This increment is bounded technical learning, not a validated product baseline. Should: timed clean-environment onboarding. Could: qualified richer types after measured need. Won't this increment: universal writable sync, whole-suite coverage, auto-pagination for unknown protocols, identity switching, live authentication, new UI/tool routes beyond the static F5 reference page, full-text conversion, continuous polling, payment execution or consumer repair.
 
 ### Acceptance criteria and success metrics
 
@@ -85,13 +90,14 @@ All four pains are request-grounded, not measured economic pain. This increment 
 | Remote acquisition count | Unmeasured user workflow | One explicit acquisition reused locally; cache hit adds 0 | Synthetic lifecycle checks only |
 | Serving-model tokens | 0 in selected discovery/read/projection design | 0 per operation | No model invoked by selected paths |
 | Monthly/12-month TCO | Unknown labor/device cost | $0 incremental provider spend or deny | No paid effects; no total-cost claim |
+| V9 / F5 | Given a clean committed Gateway source revision, when the static exporter runs, then the read-only page, pinned catalogs, PWA assets and license notices are emitted under `/agentic-gateway/` with per-file SHA-256 and all files below 500,000 bytes | No root-origin app asset URL, network/provider call, Worker route, or deployment claim; verify with the source build and bounded local HTTP/browser readback |
 | ROI, every Must / Should | Impact, reach and labor not measured | `(impact × reach) / (build + TCO + token cost)` after pilot | Not computable; G2, no invented score |
 
-Reach: core inspection/projection can run locally/offline; acquiring new remote records cannot. The existing browser is a separate presentation of native capabilities, not a credential store. Mobile/browser and accessibility acceptance are unverified for the new adapters because no UI was added. Host-side credentials must never enter browser bundles.
+Reach: core inspection/projection can run locally/offline; acquiring new remote records cannot. The existing browser is a separate presentation of native capabilities, not a credential store. The static browser projection reuses the existing UI; mobile usability and accessibility for the public route remain unverified pending browser readback. Host-side credentials must never enter browser bundles.
 
 ## TAD — reference implementation
 
-**Join:** `portable-capability-gateway@1.0.0`; implements F1–F4/V1–V7 through T1–T7. From pinned capability metadata or a host-bound provider read to a bounded native result and explicit local projections. This is a headless gateway, not the owner of every consumer's storage or business permission.
+**Join:** `portable-capability-gateway@1.0.0`; implements F1–F5/V1–V7/V9 through T1–T8. From pinned capability metadata or a host-bound provider read to a bounded native result and explicit local projections. This is a headless gateway, not the owner of every consumer's storage or business permission.
 
 ### Component inventory and ecosystem
 
@@ -106,6 +112,8 @@ Exact source base `B0` and candidate `K0` resolve in Grounding; source paths are
 | T5 neutral projection | `connectors/record-snapshot.mjs`: `RECORD_LIMITS`, `validateRecordSnapshot`, `projectRecordSnapshot`; private `projectScalarRows` | Extend owner; consumers share scalar mapping, not provider acquisition semantics | V4–V5 / E2–E4 / dev-proven |
 | T6 local transfer | `transfer/record-export.mjs`: `serializeRecordView`, `downloadRecordView`; existing browser-file helpers | Reuse; operator accepts local files and controls retention; CSV/JSON/Markdown only, not an XLSX serializer | V1, V4 / E1–E3 / dev-proven |
 | T7 consumer handoff | Existing Base relational, Sheets relational/typed-cell, Graph document contracts at SRC2–SRC4 | Reuse without pin changes; consumers own local persistence and presentation; assurance role checks fidelity | V5 / E4 / dev-proven for selected rehearsal only |
+
+| T8 static Pages export | `tools/build-pages.mjs`: allowlisted export, source revision and per-file hashes; Graph route/header/artifact owner | Reuse one read-only projection at `/agentic-gateway/`; no API, provider call, Worker deployment, or consumer pin; Pages release requires separate authority and rollback evidence | V9 / local artifact and smoke readback only |
 
 Prospective buyer pays for saved integration effort only under a future offer; no payer transaction exists. Support owner is Integration Engineering; source ACL/billing/retention decisions belong to the operator/provider, not the gateway. No legal certification follows from a grant or test. Product domain object: a pinned capability/result and, for this slice, a scoped record query window. Four experience-rubric ratings are unassessed; no numeric or contiguous maturity level is claimed. Blocking evidence is a clean observed user journey, not another module.
 
@@ -428,15 +436,16 @@ SRC7 sources: [Notion overview](https://developers.notion.com/guides/mcp/overvie
 
 ## Execution planning record — reference implementation
 
-**Join:** `portable-capability-gateway@1.0.0`; updated_date 2026-12-11. This authoring increment refreshes DOC1 and adds the companion WhatsApp Cloud artifact plus its shared MCP registry integration. Historical K0 evidence remains input only and does not grant current implementation or release authority.
+**Join:** `portable-capability-gateway@1.0.0`; updated_date 2026-12-14. This increment adds the static Pages projection while retaining the Worker, WhatsApp and source-release boundaries. Historical K0 evidence remains input only and does not grant current implementation or release authority.
 
 ### 2026-12-07
 
 | PRD-TAD-ADR-MVP-GTM | CID | RAO | Updated Date |
 |---|---|---|---|
 | `portable-capability-gateway@1.0.0` | C: K0/E0 and SRC0 source rules are inspected · I: Make local capabilities and gaps reviewable · D: Reconcile one admitted specification against exact source and offline evidence without changing implementation or external state | R: Integration Engineering · A: Integration Engineering reconciles the Gateway specification · O: One bounded joined document with criterion/evidence links · check: E1 and E5 | 2026-12-11 |
+| `portable-capability-gateway@1.2.0` | C: the existing browser has pinned reference data and no production static route · I: serve the same read-only browser from `/agentic-gateway/` · D: export committed Gateway assets with an exact source and file manifest, then register the route in Graph's existing mirror owner | R: Integration Engineering · A: Gateway owns static bytes, Graph owns routes and headers, Pages owner controls deployment · O: source candidate and bounded artifact readback · check: V9 and exact protected CI | 2026-12-14 |
 
-Historical DOC1 evidence maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review and owner checks evaluate the surfaced outcome; the writer does not create release authority. The cited native readmission digests and unchanged HEAD B0 belong to the historical 23-path K0 audit. They do not describe this lane's current scope, which refreshes DOC1 and adds the WhatsApp companion artifact plus shared MCP registry/test changes.
+Historical DOC1 evidence maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review and owner checks evaluate the surfaced outcome; the writer does not create release authority. The cited native readmission digests and unchanged HEAD B0 belong to the historical 23-path K0 audit. This increment's scope is the static Pages projection and its Graph-owned route, header, and mirror allowlist integration.
 
 ## Evidence — reference implementation
 

@@ -26,7 +26,7 @@ const columns = [
 ];
 const [{ entries }, { descriptions, records }] = await Promise.all(
   ['index.json', 'browse.json'].map(async name => {
-    const response = await fetch('/references/' + name);
+    const response = await fetch(new URL('./references/' + name, import.meta.url));
     if (!response.ok) throw new Error('Could not load Gateway references: ' + name);
     return response.json();
   }),
@@ -200,8 +200,8 @@ fallback.hidden = true;
 
 if (document.querySelector('link[rel="manifest"]')) {
   Promise.allSettled([
-    import('/transfer/record-export.mjs'),
-    import('/connectors/web-app-capabilities.mjs'),
+    import(new URL('./transfer/record-export.mjs', import.meta.url)),
+    import(new URL('./connectors/web-app-capabilities.mjs', import.meta.url)),
   ]).then(([exportMod, capMod]) => {
     const items = [];
     if (exportMod.status === 'fulfilled') {
@@ -235,6 +235,7 @@ if (document.querySelector('link[rel="manifest"]')) {
     }
   });
   if (window.isSecureContext && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    const scriptUrl = new URL('./sw.js', import.meta.url);
+    navigator.serviceWorker.register(scriptUrl, { scope: new URL('./', import.meta.url).pathname }).catch(() => {});
   }
 }
