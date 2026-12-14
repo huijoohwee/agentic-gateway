@@ -42,7 +42,7 @@ test('missing pins, stale content and ambiguous aliases fail before body selecti
 test('authoring starters select locally and carry editable native flow source', async () => {
   const catalog = await openPresetCatalog(text, pin);
   const starters = catalog.list().filter(entry => entry.authoring_starter);
-  assert.equal(starters.length, 4);
+  assert.equal(starters.length, 5);
   for (const entry of starters) {
     const selected = await catalog.select(entry.id, hash =>
       readFile(new URL('../catalog/bodies/' + hash + '.txt', import.meta.url), 'utf8'));
@@ -50,6 +50,22 @@ test('authoring starters select locally and carry editable native flow source', 
     assert.ok(selected.prompt.startsWith(entry.runtime_command + ' '));
     assert.match(selected.prompt, /\n---\n[\s\S]+\nflow:\n {2}nodes:\n[\s\S]+\n {2}edges:\n/);
   }
+});
+
+test('the local app blueprint is a generic typed authoring prompt, not a build or apply command', async () => {
+  const catalog = await openPresetCatalog(text, pin);
+  const entry = await catalog.select('local-app-blueprint', hash =>
+    readFile(new URL('../catalog/bodies/' + hash + '.txt', import.meta.url), 'utf8'));
+  assert.equal(entry.metadata.slash_command, '/local-app-blueprint-prompt-preset');
+  assert.equal(entry.metadata.runtime_command, '/canvas.project');
+  assert.equal(entry.metadata.mcp_token, '/canvas.project');
+  assert.ok(Buffer.byteLength(entry.prompt, 'utf8') <= 1000);
+  assert.match(entry.prompt, /agentic-graph\/app-builder-spec\/v1/u);
+  assert.match(entry.prompt, /authentication: device-local; database: indexeddb; backend: local-worker/u);
+  assert.match(entry.prompt, /selected source as read-only evidence/u);
+  assert.match(entry.prompt, /preserve vocabulary\/invariants/u);
+  assert.match(entry.prompt, /one local workflow improvement/u);
+  assert.doesNotMatch(entry.prompt, /msme-launch|\/Users\/|https?:\/\//u);
 });
 
 test('MV3 extension preflight and Chrome Web Store v2 release presets select verified <=1KB bodies and bind resolver entries', async () => {

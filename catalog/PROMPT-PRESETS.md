@@ -115,6 +115,35 @@ prompt_presets:
       ---
 
       Trace one request through the client, service and store.
+  - id: "local-app-blueprint"
+    label: "Local App Blueprint"
+    slash_command: "/local-app-blueprint-prompt-preset"
+    runtime_command: "/canvas.project"
+    description: "Draft a typed local app brief and editable flow from selected project evidence."
+    activation: "source-backed-canvas"
+    authoring_starter: true
+    invocation_modes: ["native-chat-response", "mcp-invocation"]
+    chat_route: "active native shared runtime"
+    mcp_tool: "agentic-graph.agentic_canvas_os.docs.invoke"
+    mcp_token: "/canvas.project"
+    prompt: |-
+      /canvas.project @source.frontmatter @source.body @canvas #canvas #frontmatter #runtime-ready
+
+      Use selected source as read-only evidence. For existing projects, preserve vocabulary/invariants; propose one local workflow improvement and mark unknowns. Draft a local-first app brief and editable flow. Keep project fields out of shared code.
+
+      Return an app-spec: one entity, 1–6 typed fields, schema agentic-graph/app-builder-spec/v1; authentication: device-local; database: indexeddb; backend: local-worker. No hosting, secrets, network, arbitrary code, payment or deploy. Review before build.
+
+      ---
+      title: App flow
+      flow:
+        nodes:
+          - {id: source, label: Source, type: Concept}
+          - {id: task, label: Task, type: Concept}
+          - {id: save, label: Save locally, type: Concept}
+        edges:
+          - {id: e1, source: source, target: task, label: guides}
+          - {id: e2, source: task, target: save, label: saves}
+      ---
   - id: "canvas-decision"
     label: "Decision map"
     slash_command: "/canvas-decision-prompt-preset"
@@ -481,6 +510,7 @@ Every `slash_command` is a catalog-owned selection alias matching `/*-prompt-pre
 
 | Preset | Preset invocation | Runtime route | Load behavior | Send behavior |
 | --- | --- | --- | --- | --- |
+| Local App Blueprint | `/local-app-blueprint-prompt-preset` | `/canvas.project` | Select user-owned source, then review the typed brief and editable map before building. | Existing Chat-to-diagram route; execution stays in Graph's separate local builder. |
 | Programmatic Drone Flight | `/programmatic-drone-flight-prompt-preset` | `/python.learning` | Demo opens a fresh local Python drone example without executing; selection loads the native inspection prompt. | Run and simulated GameXR execution remain explicit; shared Canvas replays observations only. |
 | Physics Playground | `/xr-physics-prompt-preset` | `/xr.physics` | Load the native controller invocation; Home previews the existing source-authored XR world. Demo opens the corresponding demo document and example Chat thread. | Native physics execution remains owned by the existing XR controller runtime. |
 | Video Agent | `/video-prompt-preset` | `/video-agent` | Load the centralized prompt after validating the authored video Canvas and script source. | Activate the committed Canvas and hand it to the shared Run all owner. |
