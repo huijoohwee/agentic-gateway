@@ -108,7 +108,12 @@ export async function buildPages({ outputDir }) {
     await addFile(root, fileMap, relativePath, await fs.readFile(path.join(ROOT, sourcePath)));
   }
   for (const [relativePath, sourcePath] of await packageAssets()) {
-    await addFile(root, fileMap, relativePath, await fs.readFile(sourcePath));
+    let bytes = await fs.readFile(sourcePath);
+    if (relativePath === 'shared/base.js') {
+      // Drop blank wrapper lines from the upstream bundle without touching code or license notices.
+      bytes = Buffer.from(bytes.toString('utf8').split(/\r?\n/u).filter(line => line.trim()).join('\n') + '\n');
+    }
+    await addFile(root, fileMap, relativePath, bytes);
   }
 
   const files = [...fileMap].map(([relativePath, bytes]) => ({
