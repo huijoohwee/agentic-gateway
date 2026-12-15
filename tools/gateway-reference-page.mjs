@@ -75,6 +75,7 @@ export function renderReferenceBrowserHtml(entries, {
 <input id="reference-search" type="search" maxlength="128" placeholder="Name, token, or description">
 </label>
 </div>
+<p id="shared-reference" hidden aria-live="polite">Shared link: <a id="shared-reference-link"></a></p>
 <section id="reference-toolbar" aria-label="Reference view controls"
   ${selectionTargetAttribute}="gateway-reference-views"></section>
 <p id="reference-selection"><span aria-live="polite">Select a reference to see its pinned source.</span>
