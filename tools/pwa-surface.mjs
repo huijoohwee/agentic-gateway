@@ -55,12 +55,38 @@ export const GATEWAY_WEB_MANIFEST_SPEC = Object.freeze({
   launch_handler: { client_mode: 'navigate-existing' },
 });
 
-export function buildGatewayWebManifest({ baseUrl = 'http://127.0.0.1:4178/manifest.webmanifest' } = {}) {
-  const report = validateWebAppManifest(GATEWAY_WEB_MANIFEST_SPEC, { baseUrl });
+function withBasePath(basePath, route) {
+  if (typeof basePath !== 'string' || !/^\/(?:[a-z0-9-]+\/)*$/u.test(basePath)) {
+    throw new TypeError('Invalid basePath');
+  }
+  return basePath === '/' ? route : basePath + route.slice(1);
+}
+
+function webManifestForBasePath(basePath) {
+  return {
+    ...GATEWAY_WEB_MANIFEST_SPEC,
+    id: basePath,
+    start_url: basePath,
+    scope: basePath,
+    icons: GATEWAY_WEB_MANIFEST_SPEC.icons.map(icon => ({ ...icon, src: withBasePath(basePath, icon.src) })),
+    shortcuts: GATEWAY_WEB_MANIFEST_SPEC.shortcuts.map(shortcut => ({
+      ...shortcut,
+      url: withBasePath(basePath, shortcut.url.split('?')[0]) + shortcut.url.slice(shortcut.url.indexOf('?')),
+    })),
+    share_target: { ...GATEWAY_WEB_MANIFEST_SPEC.share_target, action: basePath },
+  };
+}
+
+export function buildGatewayWebManifest({
+  baseUrl = 'http://127.0.0.1:4178/manifest.webmanifest',
+  basePath = '/',
+} = {}) {
+  const spec = webManifestForBasePath(basePath);
+  const report = validateWebAppManifest(spec, { baseUrl });
   if (!report.ok || !report.installable) {
     throw new Error('Invalid Gateway Web App Manifest: ' + report.errors.join(', '));
   }
-  return serializeWebAppManifest(GATEWAY_WEB_MANIFEST_SPEC, { baseUrl });
+  return serializeWebAppManifest(spec, { baseUrl });
 }
 
 export const GATEWAY_PRECACHE_PATHS = Object.freeze([
@@ -83,13 +109,15 @@ export const GATEWAY_PRECACHE_PATHS = Object.freeze([
   '/references/browse.json',
 ]);
 
-export function buildGatewayServiceWorker({ cacheVersion }) {
+export function buildGatewayServiceWorker({ cacheVersion, basePath = '/' }) {
   if (typeof cacheVersion !== 'string' || !/^[a-zA-Z0-9._-]{1,80}$/.test(cacheVersion)) {
     throw new TypeError('Invalid Service Worker cacheVersion');
   }
-  const urlsJson = JSON.stringify(GATEWAY_PRECACHE_PATHS);
+  const appRoot = withBasePath(basePath, '/');
+  const urlsJson = JSON.stringify(GATEWAY_PRECACHE_PATHS.map(path => withBasePath(basePath, path)));
   return `// Generated deterministic offline Service Worker for Agentic Gateway references.
 const CACHE_NAME = 'gateway-references-${cacheVersion}';
+const APP_ROOT = ${JSON.stringify(appRoot)};
 const PRECACHE_URLS = ${urlsJson};
 
 self.addEventListener('install', event => {
@@ -117,7 +145,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  const cacheKey = url.pathname === '/' ? '/' : url.pathname;
+  const cacheKey = url.pathname === APP_ROOT.slice(0, -1) ? APP_ROOT : url.pathname;
   event.respondWith((async () => {
     try {
       const live = await fetch(request);
@@ -130,7 +158,7 @@ self.addEventListener('fetch', event => {
       const cached = await caches.match(cacheKey);
       if (cached) return cached;
       if (request.mode === 'navigate') {
-        const root = await caches.match('/');
+        const root = await caches.match(APP_ROOT);
         if (root) return root;
       }
       return new Response('Offline resource unavailable', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

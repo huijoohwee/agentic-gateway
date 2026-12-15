@@ -7,12 +7,14 @@ const toolbar = section.querySelector('#reference-toolbar');
 const view = section.querySelector('#reference-view');
 const category = section.querySelector('#reference-category');
 const search = section.querySelector('#reference-search');
+const sharedReference = section.querySelector('#shared-reference');
+const sharedReferenceLink = sharedReference.querySelector('a');
 const selection = section.querySelector('#reference-selection');
 const source = selection.querySelector('a');
 const selectedTitle = selection.querySelector('span');
 const details = section.querySelector('#reference-details');
 const detailBody = details.querySelector('pre');
-const sourceLinks = new Map([...fallback.querySelectorAll('a')].map(link => [link.textContent, link.href]));
+const sourceLinks = new Map();
 
 const VALID_LAYOUTS = new Set(['table', 'multiDimensional', 'kanban']);
 const VALID_ORIENTATIONS = new Set(['rows', 'columns']);
@@ -26,12 +28,16 @@ const columns = [
 ];
 const [{ entries }, { descriptions, records }] = await Promise.all(
   ['index.json', 'browse.json'].map(async name => {
-    const response = await fetch('/references/' + name);
+    const response = await fetch(new URL('./references/' + name, import.meta.url));
     if (!response.ok) throw new Error('Could not load Gateway references: ' + name);
     return response.json();
   }),
 );
 const owners = new Map(entries.map(({ id, owner }) => [id, owner]));
+for (const { id, owner, revision, path } of entries) {
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+  sourceLinks.set(id, `https://github.com/huijoohwee/${encodeURIComponent(owner)}/blob/${revision}/${encodedPath}`);
+}
 const inventory = [
   ...entries.map(({ id, kind, version }) => ({
     id, name: id, kind, referenceId: id, summary: [version, descriptions[id]].filter(Boolean).join(' · '),
@@ -152,6 +158,17 @@ function hydrateFromUrl() {
   if (kindParam && VALID_CATEGORIES.has(kindParam)) category.value = kindParam;
   const queryParam = (params.get('q') ?? params.get('text') ?? '').trim().slice(0, 128);
   if (queryParam) search.value = queryParam;
+  const sharedUrl = params.get('url');
+  if (sharedUrl) {
+    try {
+      const target = new URL(sharedUrl);
+      if (['http:', 'https:'].includes(target.protocol) && !target.username && !target.password) {
+        sharedReferenceLink.href = target.href;
+        sharedReferenceLink.textContent = params.get('title')?.trim().slice(0, 128) || target.hostname;
+        sharedReference.hidden = false;
+      }
+    } catch { /* Malformed shared URLs stay hidden. */ }
+  }
   const layoutParam = params.get('layout');
   if (layoutParam && VALID_LAYOUTS.has(layoutParam)) layout = layoutParam;
   const orientationParam = params.get('orientation');
@@ -200,8 +217,8 @@ fallback.hidden = true;
 
 if (document.querySelector('link[rel="manifest"]')) {
   Promise.allSettled([
-    import('/transfer/record-export.mjs'),
-    import('/connectors/web-app-capabilities.mjs'),
+    import(new URL('./transfer/record-export.mjs', import.meta.url)),
+    import(new URL('./connectors/web-app-capabilities.mjs', import.meta.url)),
   ]).then(([exportMod, capMod]) => {
     const items = [];
     if (exportMod.status === 'fulfilled') {
@@ -235,6 +252,7 @@ if (document.querySelector('link[rel="manifest"]')) {
     }
   });
   if (window.isSecureContext && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    const scriptUrl = new URL('./sw.js', import.meta.url);
+    navigator.serviceWorker.register(scriptUrl, { scope: new URL('./', import.meta.url).pathname }).catch(() => {});
   }
 }
