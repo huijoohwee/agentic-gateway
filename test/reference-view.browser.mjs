@@ -140,6 +140,20 @@ test('shared reference views support desktop and mobile annotation, deep links, 
         assert.equal(await page.locator('#reference-selection span').textContent(), 'skill/canvas');
         assert.ok((await source.getAttribute('href')).endsWith('/skills/canvas/SKILL.md'));
 
+        // URL-only Web Share Target payloads remain visible as safe outbound links.
+        const sharedUrl = 'https://example.com/shared';
+        const unsafeTitle = '<img src=x onerror=alert(1)>';
+        await page.goto(url + '?url=' + encodeURIComponent(sharedUrl) + '&title=' + encodeURIComponent(unsafeTitle));
+        const sharedReference = page.locator('#shared-reference');
+        const sharedReferenceLink = sharedReference.locator('a');
+        assert.equal(await sharedReference.isVisible(), true);
+        assert.equal(await sharedReferenceLink.getAttribute('href'), sharedUrl);
+        assert.equal(await sharedReferenceLink.textContent(), unsafeTitle);
+        assert.equal(await sharedReference.locator('img').count(), 0);
+
+        await page.goto(url + '?url=' + encodeURIComponent('javascript:alert(1)'));
+        assert.equal(await page.locator('#shared-reference').isVisible(), false);
+
         // Toolbar export popover, input-mode tracking, and Service Worker precache verification
         const exportBtn = page.getByRole('button', { name: 'Export view' });
         await exportBtn.waitFor();
