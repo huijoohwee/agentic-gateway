@@ -247,8 +247,28 @@
     ]
   },
   "agentic-skills": {
-    "revision": "e7553e213b97c70690502f82ef8d328b88295319",
+    "revision": "1a5d559025ec909f16d62cbe486be3fca9339ba5",
     "entries": [
+      {
+        "id": "skill/build-prd-agentic",
+        "path": "skills/build-prd-agentic/SKILL.md"
+      },
+      {
+        "id": "skill/build-prd-core",
+        "path": "skills/build-prd-core/SKILL.md"
+      },
+      {
+        "id": "skill/build-prd-hackathon",
+        "path": "skills/build-prd-hackathon/SKILL.md"
+      },
+      {
+        "id": "skill/build-prd-platform",
+        "path": "skills/build-prd-platform/SKILL.md"
+      },
+      {
+        "id": "skill/build-prd-product",
+        "path": "skills/build-prd-product/SKILL.md"
+      },
       {
         "id": "skill/code-review",
         "path": "skills/code-review/SKILL.md"
