@@ -12,10 +12,12 @@ const open = async entries => {
   return openReferenceIndex(text, {indexDigest: hash(text)});
 };
 
-test('packaged references cover all five kinds, with immutable owner pins and owner route status', async () => {
+test('packaged references use known kinds, immutable owner pins and owner route status', async () => {
   const catalog = await openReferenceIndex(index, pin);
   const rows = catalog.list();
-  assert.deepEqual(new Set(rows.map(r => r.kind)), new Set(['schema', 'skill', 'command-catalog', 'route-dictionary', 'guideline']));
+  assert.ok(rows.every(r => ['schema', 'skill', 'agent', 'command-catalog', 'route-dictionary', 'guideline'].includes(r.kind)));
+  assert.ok(['schema', 'skill', 'command-catalog', 'route-dictionary', 'guideline'].every(kind =>
+    rows.some(row => row.kind === kind)));
   assert.deepEqual(rows.find(r => r.id === 'guideline/prd-tad-adr-mvp-gtm').routes,
     [{token: '/prd-tad.create', status: 'metadata-only'}]);
   const commands = rows.find(r => r.kind === 'command-catalog').routes;
@@ -60,6 +62,19 @@ test('rejects stale pins, duplicate IDs, alias collisions, body content and inva
   for (const patch of [{body: 'owner content'}, {revision: 'main'}, {path: '../outside'}, {routes: [{token: '/x', status: 'invocable'}]}]) {
     await assert.rejects(open([{...row, ...patch}]), {code: 'invalid_reference'});
   }
+});
+
+test('accepts a digest-pinned provider-neutral agent reference', async () => {
+  const body = '---\nname: "reviewer"\ndescription: "Read-only reviewer role."\n---\n';
+  const row = { id: 'agent/reviewer', kind: 'agent', owner: 'agentic-skills', path: 'agents/reviewer/AGENT.md',
+    revisionKind: 'git-commit', revision: 'a'.repeat(40), digest: hash(body), version: null, aliases: [], routes: [] };
+  const catalog = await open([row]);
+  const selected = await catalog.select(row.id, reference => {
+    assert.equal(reference.revision, row.revision);
+    return body;
+  });
+  assert.deepEqual(selected.metadata, row);
+  assert.equal(new TextDecoder().decode(selected.bytes), body);
 });
 
 test('select honors pre-aborted and in-flight AbortSignal without masking AbortError as owner_unavailable', async () => {

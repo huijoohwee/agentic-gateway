@@ -1,27 +1,31 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const ownerName = 'agentic-skills';
 const revisionPattern = /^[a-f0-9]{40}$/u;
-const skillIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const contentIdPattern = /^[a-z][a-z0-9-]{0,62}$/u;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const exactKeys = (value, fields) => isRecord(value) && Object.keys(value).sort().join() === [...fields].sort().join();
 
-export function updateAgenticSkillsPin({ owners, catalog, revision, readSource }) {
+export function updateAgenticSkillsPin({ owners, catalog, agentsCatalog = null, revision, readSource }) {
   if (!isRecord(owners) || !revisionPattern.test(revision ?? '') || typeof readSource !== 'function') {
     throw new TypeError('A valid owners object, source revision, and source reader are required');
   }
-  if (catalog?.schema !== 'agentic-skills/catalog/v1' || !Array.isArray(catalog.skills)) {
+  if (!exactKeys(catalog, ['schema', 'version', 'skills']) || catalog.schema !== 'agentic-skills/catalog/v1'
+    || !/^\d+\.\d+\.\d+$/u.test(catalog.version ?? '') || !Array.isArray(catalog.skills) || !catalog.skills.length) {
     throw new TypeError('Unsupported agentic-skills catalog');
   }
   const ids = new Set(), paths = new Set();
-  const entries = catalog.skills.map(skill => {
-    const { id, path, sizeBytes, sha256 } = skill ?? {};
-    if (!skillIdPattern.test(id ?? '') || path !== `skills/${id}/SKILL.md`
+  const skills = catalog.skills.map(skill => {
+    const { id, description, path, sizeBytes, sha256 } = skill ?? {};
+    if (!contentIdPattern.test(id ?? '') || path !== `skills/${id}/SKILL.md`
+      || !exactKeys(skill, ['id', 'description', 'path', 'sizeBytes', 'sha256'])
+      || typeof description !== 'string' || !description.trim()
       || ids.has(id) || paths.has(path) || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1
       || sizeBytes >= 8192 || !/^[a-f0-9]{64}$/u.test(sha256 ?? '')) {
       throw new TypeError(`Invalid or duplicate catalog skill: ${id ?? '<missing>'}`);
@@ -34,7 +38,35 @@ export function updateAgenticSkillsPin({ owners, catalog, revision, readSource }
     }
     return { id: `skill/${id}`, path };
   });
-  return { ...owners, [ownerName]: { revision, entries } };
+  const knownSkills = new Set(catalog.skills.map(skill => skill.id));
+  const agents = agentsCatalog === null ? [] : (() => {
+    if (!exactKeys(agentsCatalog, ['schema', 'version', 'agents']) || agentsCatalog.schema !== 'agentic-skills/agents/v1'
+      || !/^\d+\.\d+\.\d+$/u.test(agentsCatalog.version ?? '') || !Array.isArray(agentsCatalog.agents)
+      || !agentsCatalog.agents.length) {
+      throw new TypeError('Unsupported agentic-skills agent catalog');
+    }
+    const agentIds = new Set(), agentPaths = new Set();
+    return agentsCatalog.agents.map(agent => {
+      const { id, description, path, sizeBytes, sha256, skills: skillIds } = agent ?? {};
+      if (!contentIdPattern.test(id ?? '') || path !== `agents/${id}/AGENT.md`
+        || !exactKeys(agent, ['id', 'description', 'path', 'sizeBytes', 'sha256', 'skills'])
+        || typeof description !== 'string' || !description.trim()
+        || agentIds.has(id) || agentPaths.has(path) || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1
+        || sizeBytes >= 8192 || !/^[a-f0-9]{64}$/u.test(sha256 ?? '')
+        || !Array.isArray(skillIds) || new Set(skillIds).size !== skillIds.length
+        || skillIds.some(skillId => !knownSkills.has(skillId))) {
+        throw new TypeError(`Invalid or duplicate catalog agent: ${id ?? '<missing>'}`);
+      }
+      agentIds.add(id);
+      agentPaths.add(path);
+      const bytes = readSource(path);
+      if (!Buffer.isBuffer(bytes) || bytes.length !== sizeBytes || digest(bytes) !== sha256) {
+        throw new Error(`Source bytes do not match the agent catalog: ${path}`);
+      }
+      return { id: `agent/${id}`, path };
+    });
+  })();
+  return { ...owners, [ownerName]: { revision, entries: [...skills, ...agents] } };
 }
 
 function git(repository, ...args) {
@@ -42,24 +74,46 @@ function git(repository, ...args) {
 }
 
 function sourceObject(repository, revision, path) {
+  const mode = git(repository, 'ls-tree', '--format=%(objectmode) %(objecttype)', revision, '--', path).toString().trim();
+  if (mode !== '100644 blob') throw new Error(`Pinned source must be a regular Git file: ${path}`);
   return git(repository, 'show', `${revision}:${path}`);
 }
 
 export function refreshFromGit({ gatewayRoot, sourceRepository, revision }) {
   if (!revisionPattern.test(revision ?? '')) throw new TypeError('revision must be a full commit SHA');
-  const verified = git(sourceRepository, 'rev-parse', '--verify', `${revision}^{commit}`).toString().trim();
+  const sourceRoot = realpathSync(sourceRepository);
+  const top = realpathSync(git(sourceRoot, 'rev-parse', '--show-toplevel').toString().trim());
+  if (top !== sourceRoot) throw new Error('Source repository must be a canonical checkout root');
+  const origin = git(sourceRoot, 'config', '--get', 'remote.origin.url').toString().trim()
+    .replace(/^git@github\.com:/u, 'github.com/').replace(/^https:\/\/github\.com\//u, 'github.com/')
+    .replace(/\.git$/u, '').toLowerCase();
+  if (origin !== 'github.com/huijoohwee/agentic-skills') throw new Error('Source repository identity is not agentic-skills');
+  const verified = git(sourceRoot, 'rev-parse', '--verify', `${revision}^{commit}`).toString().trim();
   if (verified !== revision) throw new Error('Source revision did not resolve exactly');
   try {
-    git(sourceRepository, 'merge-base', '--is-ancestor', revision, 'HEAD');
+    git(sourceRoot, 'merge-base', '--is-ancestor', revision, 'HEAD');
   } catch {
-    throw new Error('Source revision is not in the checked out protected Skills history');
+    throw new Error('Source revision is not in the checked out protected portable-content history');
   }
-  const catalog = JSON.parse(sourceObject(sourceRepository, revision, 'catalog/skills.json').toString('utf8'));
+  const parseCanonicalCatalog = (path, bytes) => {
+    const value = JSON.parse(bytes.toString('utf8'));
+    if (!Buffer.from(`${JSON.stringify(value, null, 2)}\n`, 'utf8').equals(bytes)) {
+      throw new Error(`Pinned catalog is not canonical JSON: ${path}`);
+    }
+    return value;
+  };
+  const catalog = parseCanonicalCatalog('catalog/skills.json', sourceObject(sourceRoot, revision, 'catalog/skills.json'));
+  const agentCatalogMode = git(sourceRoot, 'ls-tree', '--format=%(objectmode) %(objecttype)', revision,
+    '--', 'catalog/agents.json').toString().trim();
+  const agentsCatalog = agentCatalogMode === '' ? null
+    : agentCatalogMode === '100644 blob'
+      ? parseCanonicalCatalog('catalog/agents.json', sourceObject(sourceRoot, revision, 'catalog/agents.json'))
+      : (() => { throw new Error('Pinned agent catalog must be a regular Git file'); })();
   const ownersPath = resolve(gatewayRoot, 'references/owners.json');
   const priorText = readFileSync(ownersPath, 'utf8');
   const owners = JSON.parse(priorText);
-  const updated = updateAgenticSkillsPin({ owners, catalog, revision,
-    readSource: path => sourceObject(sourceRepository, revision, path) });
+  const updated = updateAgenticSkillsPin({ owners, catalog, agentsCatalog, revision,
+    readSource: path => sourceObject(sourceRoot, revision, path) });
   const nextText = JSON.stringify(updated, null, 2) + '\n';
   if (nextText !== priorText) writeFileSync(ownersPath, nextText);
   return { changed: nextText !== priorText, count: updated[ownerName].entries.length, revision };
@@ -75,7 +129,7 @@ function main() {
   }
   const gatewayRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
   const result = refreshFromGit({ gatewayRoot, sourceRepository: resolve(values['source-repo']), revision: values.revision });
-  console.log(`${result.changed ? 'Updated' : 'Already current'} ${result.count} agentic-skills reference(s) at ${result.revision}`);
+  console.log(`${result.changed ? 'Updated' : 'Already current'} ${result.count} portable reference(s) at ${result.revision}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
