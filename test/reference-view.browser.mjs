@@ -146,6 +146,7 @@ test('shared reference views support desktop and mobile annotation, deep links, 
         await page.goto(url + '?url=' + encodeURIComponent(sharedUrl) + '&title=' + encodeURIComponent(unsafeTitle));
         const sharedReference = page.locator('#shared-reference');
         const sharedReferenceLink = sharedReference.locator('a');
+        await sharedReference.waitFor({ state: 'visible' });
         assert.equal(await sharedReference.isVisible(), true);
         assert.equal(await sharedReferenceLink.getAttribute('href'), sharedUrl);
         assert.equal(await sharedReferenceLink.textContent(), unsafeTitle);
