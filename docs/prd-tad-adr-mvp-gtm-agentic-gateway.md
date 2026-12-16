@@ -1,13 +1,13 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.3.0"
-revision: "1.3.0"
-prd_revision: "1.3.0"
-tad_revision: "1.3.0"
-adr_revision: "1.3.0"
-mvp_revision: "1.3.0"
-gtm_revision: "1.3.0"
+version: "1.3.1"
+revision: "1.3.1"
+prd_revision: "1.3.1"
+tad_revision: "1.3.1"
+adr_revision: "1.3.1"
+mvp_revision: "1.3.1"
+gtm_revision: "1.3.1"
 date: "2026-12-16"
 lang: "en-US"
 frontmatter_contract: "required"
@@ -51,9 +51,9 @@ Add a read-only Pages export at `/agentic-gateway/` using the existing renderer,
 
 ### Revision delta — 2026-12-16
 
-Add a protected-source refresh for portable Skills references. After exact `agentic-skills` main checks pass, validate the pinned catalog and file digests, update only Gateway's Skills owner projection, then run existing reference/Gateway gates. Skill bodies are not copied; pull requests skip refresh. This is projection plumbing, not reusable skill content.
+On protected Skills `main` pushes, `validate.yml` waits for `check` and `test`, compares the exact content revision with Gateway's pin, and skips if current. On change, it validates catalog digests, updates `owners.json`, rebuilds/checks the generated index, pin, browse and README from pinned Git objects, then opens a source PR. Pull requests skip refresh. Publishing needs a Gateway token with Contents and Pull requests write access; HTTP 403 fails `gateway-refresh` and blocks END. After the reviewed exact-head merge to Gateway `main`, rerun the Skills workflow; `check`, `test` and `gateway-refresh` must pass on the same source SHA and attempt. Deployment stays separate.
 
-Shared-skill disposition: no-change — Gateway refresh plumbing changed; no reusable skill content changed.
+Gateway retains catalog IDs, paths, revisions and digests only; skill bodies stay in Skills. Shared-skill disposition: updated — `skills/adlc-closeout/SKILL.md` at protected revision `a088ae2dadec1f77b260d27b73e6a29662c42251`; Gateway consumes generated metadata only.
 
 ## PRD
 
@@ -453,6 +453,7 @@ SRC7: [Notion](https://developers.notion.com/guides/mcp/overview.md), [client](h
 | `portable-capability-gateway@1.0.0` | C: K0/E0 and SRC0 source rules are inspected · I: Make local capabilities and gaps reviewable · D: Reconcile one admitted specification against exact source and offline evidence without changing implementation or external state | R: Integration Engineering · A: Integration Engineering reconciles the Gateway specification · O: One bounded joined document with criterion/evidence links · check: E1 and E5 | 2026-12-11 |
 | `portable-capability-gateway@1.2.0` | C: the existing browser has pinned reference data and no production static route · I: serve the same read-only browser from `/agentic-gateway/` · D: export committed Gateway assets with an exact source and file manifest, then register the route in Graph's existing mirror owner | R: Integration Engineering · A: Gateway owns static bytes, Graph owns routes and headers, Pages owner controls deployment · O: source candidate and bounded artifact readback · check: V9 and exact protected CI | 2026-12-14 |
 | `portable-capability-gateway@1.3.0` | C: Skills refs need checked protected-source refresh · I: keep Gateway's projection exact and reviewable · D: verify the full Skills SHA and catalog digests, then update only its owner entry · R: Integration Engineering · A: Gateway owns the projection · O: tested refresh path; no skill bodies, authority or deploy · check: V10 and Gateway gates | 2026-12-16 |
+| `portable-capability-gateway@1.3.1` | C: Skills edits need refreshed Gateway refs · I: gate END on the exact-source run · D: validate, project, PR and verify protected merge · R: Integration Engineering · A: Skills owns content; Gateway owns refs · O: metadata and refresh receipt, no body or deploy · check: check/test/gateway-refresh and Gateway gates | 2026-12-16 |
 
 Historical DOC1 maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review and owner checks evaluate outcomes; the writer grants no release authority. Old digests and B0 belong to the historical 23-path K0 audit. Recent increments cover the static Pages projection and Graph route/header/allowlist, then protected-source reference refresh.
 
