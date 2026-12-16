@@ -1,13 +1,13 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.3.1"
-revision: "1.3.1"
-prd_revision: "1.3.1"
-tad_revision: "1.3.1"
-adr_revision: "1.3.1"
-mvp_revision: "1.3.1"
-gtm_revision: "1.3.1"
+version: "1.3.2"
+revision: "1.3.2"
+prd_revision: "1.3.2"
+tad_revision: "1.3.2"
+adr_revision: "1.3.2"
+mvp_revision: "1.3.2"
+gtm_revision: "1.3.2"
 date: "2026-12-16"
 lang: "en-US"
 frontmatter_contract: "required"
@@ -51,9 +51,11 @@ Add a read-only Pages export at `/agentic-gateway/` using the existing renderer,
 
 ### Revision delta — 2026-12-16
 
-On protected Skills `main` pushes, `validate.yml` waits for `check` and `test`, compares the exact content revision with Gateway's pin, and skips if current. On change, it validates catalog digests, updates `owners.json`, rebuilds/checks the generated index, pin, browse and README from pinned Git objects, then opens a source PR. Pull requests skip refresh. Publishing needs a Gateway token with Contents and Pull requests write access; HTTP 403 fails `gateway-refresh` and blocks END. After the reviewed exact-head merge to Gateway `main`, rerun the Skills workflow; `check`, `test` and `gateway-refresh` must pass on the same source SHA and attempt. Deployment stays separate.
+Protected Skills `main` runs `validate.yml`: `check`/`test`, exact SHA pin comparison, then skip if current. On drift it checks catalog digests, updates `owners.json`/projections from pinned Git objects and opens a Gateway PR. Pull requests skip. Publishing needs Gateway Contents/Pull requests write; HTTP 403 blocks `gateway-refresh` and END. After exact merge, rerun validation; `check`, `test` and `gateway-refresh` must pass on one SHA/attempt. END requires one standalone `updated — skills/<slug>/SKILL.md` or `no-change — <reason>` line. Deployment stays separate.
 
-Gateway retains catalog IDs, paths, revisions and digests only; skill bodies stay in Skills. Shared-skill disposition: updated — `skills/adlc-closeout/SKILL.md` at protected revision `a088ae2dadec1f77b260d27b73e6a29662c42251`; Gateway consumes generated metadata only.
+Gateway retains catalog IDs, paths, revisions and digests only; skill bodies stay in Skills.
+
+Shared-skill disposition: updated — skills/adlc-closeout/SKILL.md at protected revision a088ae2dadec1f77b260d27b73e6a29662c42251; Gateway stores generated metadata only.
 
 ## PRD
 
@@ -85,7 +87,7 @@ These scoped pains are request-grounded, not measured economic pain. This increm
 | V6 / F4 | Given manifest pins, references and host facts, when discovered or selected, then native resolver/reference/preset tests pass | Discovery grants no invocation; metadata fallback is not verified body selection; E2 |
 | V7 / F4 | Given the exact candidate and this document, when owner, scope and document checks run, then tests pass and prior implementation bytes remain unchanged | Canonical checkout read-only; one admitted new file; E1, E2, E5 |
 | V8 / follow-on | Given a clean approved environment, when a new operator performs each journey, then steps and elapsed time meet the targets below | Unsatisfied; no Phase 3 sign-off; G1 |
-| V10 / F4 | Given a checked protected Skills commit, when portable references refresh, then exact catalog-listed paths and digests update only Gateway's Skills owner; check refresh tests and `npm run references:check` | No body copy, invocation authority, downstream pin or deployment; zero external calls |
+| V10 / F4 | Given a checked Skills commit, when portable refs refresh, exact catalog paths and digests update Gateway's Skills owner; END records one standalone path or reason; check refresh tests and `npm run references:check` | No body copy, invocation authority, downstream pin, deployment or external calls |
 
 | Metric | Baseline | Target / observation window | Actual |
 |---|---|---|---|
@@ -454,6 +456,7 @@ SRC7: [Notion](https://developers.notion.com/guides/mcp/overview.md), [client](h
 | `portable-capability-gateway@1.2.0` | C: the existing browser has pinned reference data and no production static route · I: serve the same read-only browser from `/agentic-gateway/` · D: export committed Gateway assets with an exact source and file manifest, then register the route in Graph's existing mirror owner | R: Integration Engineering · A: Gateway owns static bytes, Graph owns routes and headers, Pages owner controls deployment · O: source candidate and bounded artifact readback · check: V9 and exact protected CI | 2026-12-14 |
 | `portable-capability-gateway@1.3.0` | C: Skills refs need checked protected-source refresh · I: keep Gateway's projection exact and reviewable · D: verify the full Skills SHA and catalog digests, then update only its owner entry · R: Integration Engineering · A: Gateway owns the projection · O: tested refresh path; no skill bodies, authority or deploy · check: V10 and Gateway gates | 2026-12-16 |
 | `portable-capability-gateway@1.3.1` | C: Skills edits need refreshed Gateway refs · I: gate END on the exact-source run · D: validate, project, PR and verify protected merge · R: Integration Engineering · A: Skills owns content; Gateway owns refs · O: metadata and refresh receipt, no body or deploy · check: check/test/gateway-refresh and Gateway gates | 2026-12-16 |
+| `portable-capability-gateway@1.3.2` | C: END format · I: keep refresh proof · D: one standalone path/reason · R: Integration Engineering · A: Skills owns content; Gateway refs · O: proof · check: END | 2026-12-16 |
 
 Historical DOC1 maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review and owner checks evaluate outcomes; the writer grants no release authority. Old digests and B0 belong to the historical 23-path K0 audit. Recent increments cover the static Pages projection and Graph route/header/allowlist, then protected-source reference refresh.
 
