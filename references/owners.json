@@ -247,7 +247,7 @@
     ]
   },
   "agentic-skills": {
-    "revision": "a088ae2dadec1f77b260d27b73e6a29662c42251",
+    "revision": "d63025ea9c734012bc6240fe0c86376f2177edd7",
     "entries": [
       {
         "id": "skill/adlc-closeout",
@@ -276,6 +276,10 @@
       {
         "id": "skill/code-review",
         "path": "skills/code-review/SKILL.md"
+      },
+      {
+        "id": "agent/code-reviewer",
+        "path": "agents/code-reviewer/AGENT.md"
       }
     ]
   }
