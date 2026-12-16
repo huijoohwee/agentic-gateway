@@ -1,14 +1,14 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.2.0"
-revision: "1.2.0"
-prd_revision: "1.2.0"
-tad_revision: "1.2.0"
-adr_revision: "1.2.0"
-mvp_revision: "1.2.0"
-gtm_revision: "1.2.0"
-date: "2026-12-14"
+version: "1.3.0"
+revision: "1.3.0"
+prd_revision: "1.3.0"
+tad_revision: "1.3.0"
+adr_revision: "1.3.0"
+mvp_revision: "1.3.0"
+gtm_revision: "1.3.0"
+date: "2026-12-16"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
@@ -47,7 +47,13 @@ This revision replaces the Cloud Run deployment path with a Cloudflare Worker ad
 
 ### Revision delta — 2026-12-14
 
-Add an allowlisted static Pages export of the existing reference browser at `/agentic-gateway/`. Reuse the Gateway renderer, pinned reference catalogs, PWA helpers, and FOSS browser-view dependencies; keep links, manifest scope, service-worker precache, and offline fallback inside the subpath. Graph owns the public route, enforced response headers, and production mirror artifact allowlist. The projection is read-only: it does not expose MCP, health, webhook, provider calls, or writable operations, and it does not create or deploy a Worker. Record the exact Gateway commit and per-file hashes. Pages deployment and live verification remain separately gated by current $0/provider proof, an exact rollback target, and candidate-bound release authority.
+Add a read-only Pages export at `/agentic-gateway/` using the existing renderer, pinned catalogs and PWA helpers; keep its assets and offline scope inside the subpath. Graph owns route, headers and mirror allowlist. Export exact source/file hashes. No MCP, health, webhook, provider, writable or Worker effects; deployment still needs current $0/provider proof, rollback target and candidate-bound authority.
+
+### Revision delta — 2026-12-16
+
+Add a protected-source refresh for portable Skills references. After exact `agentic-skills` main checks pass, validate the pinned catalog and file digests, update only Gateway's Skills owner projection, then run existing reference/Gateway gates. Skill bodies are not copied; pull requests skip refresh. This is projection plumbing, not reusable skill content.
+
+Shared-skill disposition: no-change — Gateway refresh plumbing changed; no reusable skill content changed.
 
 ## PRD
 
@@ -79,6 +85,7 @@ These scoped pains are request-grounded, not measured economic pain. This increm
 | V6 / F4 | Given manifest pins, references and host facts, when discovered or selected, then native resolver/reference/preset tests pass | Discovery grants no invocation; metadata fallback is not verified body selection; E2 |
 | V7 / F4 | Given the exact candidate and this document, when owner, scope and document checks run, then tests pass and prior implementation bytes remain unchanged | Canonical checkout read-only; one admitted new file; E1, E2, E5 |
 | V8 / follow-on | Given a clean approved environment, when a new operator performs each journey, then steps and elapsed time meet the targets below | Unsatisfied; no Phase 3 sign-off; G1 |
+| V10 / F4 | Given a checked protected Skills commit, when portable references refresh, then exact catalog-listed paths and digests update only Gateway's Skills owner; check refresh tests and `npm run references:check` | No body copy, invocation authority, downstream pin or deployment; zero external calls |
 
 | Metric | Baseline | Target / observation window | Actual |
 |---|---|---|---|
@@ -106,7 +113,7 @@ Exact source base `B0` and candidate `K0` resolve in Grounding; source paths are
 | ID / owner capability | Native source / inspected symbol | Decision / users and trust boundary | VCC / evidence / local rung |
 |---|---|---|---|
 | T1 capability resolver | `resolver.mjs`: `validateManifest`, `createResolver` | Reuse; developer/agent discovers, host authorizes native binding; no new owner registry | V6 / E2 / dev-proven |
-| T2 pinned content | `references.mjs`: `openReferenceIndex`; `presets.mjs`: `openPresetCatalog` | Reuse; owner supplies exact bytes; digest-checked body selection distinct from metadata listing | V6 / E2 / dev-proven |
+| T2 pinned content | `references.mjs`: `openReferenceIndex`; `presets.mjs`: `openPresetCatalog` | Reuse; exact owner bytes; digest-checked selection distinct from metadata listing | V6,V10 / E2 / dev-proven |
 | T3 federation and server | `provider-profiles.mjs`; `mcp/tools.mjs`: `createGatewayToolRegistry`; `mcp/server.mjs`: `createGatewayMcpServer` | Retain discovery-first/native handlers; existing stdio, HTTP and WebMCP adapters consume registry; no new record tool | V6–V7 / E2 / dev-proven |
 | T4 bounded record readers | `connectors/lark-base.mjs`: `createLarkBaseClient`; `connectors/notion.mjs`: `createNotionClient`; `connectors/airtable.mjs`: `createAirtableClient` | Optional host-bound clients; remote provider owns source records; operator owns identity, ACL and hard-$0 proof | V2–V3 / E2 / dev-proven |
 | T5 neutral projection | `connectors/record-snapshot.mjs`: `RECORD_LIMITS`, `validateRecordSnapshot`, `projectRecordSnapshot`; private `projectScalarRows` | Extend owner; consumers share scalar mapping, not provider acquisition semantics | V4–V5 / E2–E4 / dev-proven |
@@ -114,12 +121,13 @@ Exact source base `B0` and candidate `K0` resolve in Grounding; source paths are
 | T7 consumer handoff | Existing Base relational, Sheets relational/typed-cell, Graph document contracts at SRC2–SRC4 | Reuse without pin changes; consumers own local persistence and presentation; assurance role checks fidelity | V5 / E4 / dev-proven for selected rehearsal only |
 
 | T8 static Pages export | `tools/build-pages.mjs`: allowlisted export, source revision and per-file hashes; Graph route/header/artifact owner | Reuse one read-only projection at `/agentic-gateway/`; no API, provider call, Worker deployment, or consumer pin; Pages release requires separate authority and rollback evidence | V9 / local artifact and smoke readback only |
+| T9 portable Skills refresh | `tools/refresh-agentic-skills.mjs`; `references.mjs` | Project only catalog-listed IDs/paths from an exact checked protected source revision; no skill bodies or invocation authority | V10 / refresh tests and reference gate / candidate-only |
 
 Prospective buyer pays for saved integration effort only under a future offer; no payer transaction exists. Support owner is Integration Engineering; source ACL/billing/retention decisions belong to the operator/provider, not the gateway. No legal certification follows from a grant or test. Product domain object: a pinned capability/result and, for this slice, a scoped record query window. Four experience-rubric ratings are unassessed; no numeric or contiguous maturity level is claimed. Blocking evidence is a clean observed user journey, not another module.
 
 ### Existing breadth is not a new readiness claim
 
-Existing modules include open-data catalogs/HTTP/analytics, spatial and developer connectors, creative/audio connectors, market replay and commerce descriptors. Their source inventory is in [entry documentation](../README.md#provider-connectors--transfer-modules), [protocol guide](MCP.md), [open-data guide](open-data.md) and [commerce protocol boundary](protocol-interoperability.md). This increment adds shared MCP exposure for the existing WhatsApp Cloud contract; it does not requalify every provider or claim that discovery is live availability or settlement proof. The WhatsApp companion document records the send guard and remaining production authority gap.
+Existing breadth (open-data, spatial/developer, creative/audio, market replay and commerce) is inventoried in [README](../README.md#provider-connectors--transfer-modules), [MCP](MCP.md), [open-data](open-data.md) and [interoperability](protocol-interoperability.md). This increment exposes the existing WhatsApp Cloud contract over MCP; it does not requalify providers or equate discovery with live availability or settlement. The WhatsApp companion records its send guard and remaining production authority gap.
 
 At this revision's base, the hosted gateway binds `cloudflare`, `supabase` and `google-maps`. A separate owner lane is updating the hosted-Supabase route; that change is not part of this catalog lane. Generic public data remains on the bounded open-data HTTP client; provider-specific effect rules, allowlists and protocol contracts stay with their owners. Existing public server supports its documented `2026-07-28` and `2025-11-25` eras; the new private outbound client supports its separate explicit `2026-07-28` / `2025-06-18` branches. These version sets must not be conflated.
 
@@ -145,9 +153,9 @@ A trusted host constructs the fixed endpoint/source/collection/principal binding
 
 Construction performs no I/O. First read acquires and publishes only a validated deeply frozen window; subsequent ordinary reads return the same per-client cache. Explicit refresh reacquires. Failed refresh preserves the prior value; concurrent refresh or clear during acquisition refuses; cache reads during refresh may return the accepted prior value. Clear affects local volatile state only. No TTL, timer, retry, polling, auth discovery/refresh, cross-principal cache or persistence. Discard bound client/cache on identity or permission change; expose `fetchedAt` to consumers.
 
-Transport: fixed provider endpoint; POST only; redirects rejected; no credentials from ambient browser state; bounded JSON/SSE decoding, matching request IDs, no terminal-status ambiguity or resource-URL following. Legacy initialization, initialized notification and tool call each require a fresh reservation; session ID is scoped to one run. No fallback negotiation, GET listener, reconnection or DELETE cleanup. Deadline/abort/expiry covers reservation, fetch and body; late bodies are canceled. Provider failures expose redacted `READONLY_MCP_*`; record validation uses `RECORD_*`; native path retains `LARK_DATABASE_*` and deliberate legacy error mapping. These families are intentionally not forced into one compatibility fiction.
+Transport fixes endpoint; POST only, rejects redirects, browser ambient credentials and resource-URL following; bounded JSON/SSE requires matching IDs and terminal status. Initialization, notification and call each use a fresh reservation and run-scoped session. No fallback, GET, reconnect or DELETE. Deadlines/abort/expiry cover reservation, fetch and body, canceling late results. Errors stay redacted by family: READONLY_MCP_*, RECORD_*, and native LARK_DATABASE_* mapping, kept distinct.
 
-Threat scenarios covered by E2/E3: malformed or oversized JSON, accessor/prototype/sparse structures, shared-subtree expansion, invalid grants, wrong identity binding, expired reservation, redirects, cancellation, concurrent acquisition, inconsistent selected fields/keys, hidden transport imports, scalar coercion and credential/error leakage. Residual risks: external contract changes, remote non-atomicity, stale cache after revocation, host dishonesty, provider retention/jurisdiction and consumer import limits. Unknown authority/cost blocks the dependent live call; local accepted snapshot remains the zero-spend fallback.
+E2/E3 cover malformed/oversized JSON; accessor, prototype, sparse and shared-subtree data; invalid/mismatched grants; expiry, redirects, cancellation and concurrency; field/key inconsistency; hidden transport imports, coercion and credential/error leakage. Residual risks: external contract change, remote non-atomicity, stale cache after revocation, host dishonesty, provider retention/jurisdiction and consumer limits. Unknown authority/cost blocks live calls; accepted local snapshots remain the zero-spend fallback.
 
 ### Invocation register and developer path
 
@@ -159,7 +167,7 @@ Threat scenarios covered by E2/E3: malformed or oversized JSON, accessor/prototy
 | T4 / optional readers | Public package subpath factories, `read`, `clear`; read-only | Host binding → accepted window; new HTTP/UI/MCP/WebMCP/slash/hash/at wrappers unsupported because not implemented |
 | T5–T6 / projection and transfer | Pure package functions; optional host-directed local download | Window → table/cells/view, view → CSV/JSON/Markdown; no source acquisition or mutation |
 
-Developer path: inspect native inventory → import optional public subpath → rehearse with synthetic injected host → separately qualify current principal/schema/protocol/$0 evidence → invoke only with fresh authority → inspect timestamp/continuation/errors → explicitly refresh or clear → triage owner contract drift → retire binding and reviewed pins if incompatible. Events/webhooks/reconciliation scheduling are unsupported; reconciliation means an operator compares saved identity/provenance, not automatic write-back. Existing skills orchestrate native handlers; they confer no permission and add no record route here.
+Developer path: inspect inventory → import optional subpath → rehearse with injected host → qualify principal/schema/protocol/$0 → invoke with fresh authority → inspect timestamp/continuation/errors → refresh/clear → triage drift and retire incompatible pins. No events, webhook scheduling or automatic write-back; operators compare saved identity/provenance. Skills orchestrate handlers but grant no permission or record route.
 
 ### Shared utility and dependency order
 
@@ -325,7 +333,7 @@ Evidence: E2 preserves legacy/native accepted/rejected inputs, bytes/bounds and 
 
 ### ADR-3: Discovery-first federation, not a universal proxy
 
-Discovery-first/native handlers pass cost, ownership and effect-separation constraints; direct local calls remain a valid FOSS alternative for one consumer. A unified arbitrary-endpoint/tool proxy fails authority and minimum-scope constraints: it would broaden credential routing, tool semantics and policy beyond inspected contracts. Existing stdio/HTTP/WebMCP server adapters retain one tool registry; optional record clients remain public package subpaths, not secretly federated tools. Discovery-first outranks the proxy for current multi-transport reuse; direct calls and federation remain incomparable for one versus many consumers. No contested choice requires a new argumentation controller. Revisit when measured route duplication justifies a separately scoped adapter using the same handlers.
+Chosen: discovery-first/native handlers over an arbitrary endpoint/tool proxy, which broadens authority beyond reviewed contracts. Stdio/HTTP/WebMCP share one registry; record clients stay public subpaths. Direct calls suit one consumer; discovery-first suits multi-transport reuse, and one-vs-many options are incomparable. Skills refs update only from exact checked protected-main SHA/catalog digests; projection grants no invocation authority. Revisit only if measured duplication warrants a scoped adapter; no new argumentation controller is needed.
 
 | TCO dimension | Local export/typed files | Device/self-managed on-demand host | Managed continuous service |
 |---|---|---|---|
@@ -337,14 +345,14 @@ Discovery-first/native handlers pass cost, ownership and effect-separation const
 
 ## MVP
 
-**Join:** `portable-capability-gateway@1.0.0`; projects F1–F4, V1–V7, T1–T7 and ADR-1–ADR-3. Smallest evidenced slice: existing discovery preserved, occasional export policy, optional bounded read clients, neutral scalar projection and synthetic local consumer rehearsal. V8 is a tracked clean-environment prerequisite for Phase 3 sign-off, not silently satisfied by unit-test duration.
+**Join:** `portable-capability-gateway@1.3.0`; projects F1–F5, V1–V7/V9–V10, T1–T9 and ADR-1–ADR-3. The slice preserves discovery, file-first use, bounded reads, scalar projection, synthetic consumer rehearsal and exact checked-source refresh. V8 remains a clean-environment Phase 3 prerequisite; tests do not satisfy it.
 
 | Feature | Criteria / design / decision | Evidence / local rung | Delivered rung |
 |---|---|---|---|
 | F1 | V1 / T6 / ADR-1 | E1 entry policy / dev-proven | undocumented |
 | F2 | V2–V3 / T4 / ADR-1, ADR-2 | E2 bounded lifecycle/security / dev-proven | undocumented |
 | F3 | V4–V5 / T5–T7 / ADR-2 | E2–E4 values/types with disclosed losses / dev-proven | undocumented |
-| F4 | V6–V7 / T1–T3 / ADR-3 | E1–E2, E5 preservation/scope / dev-proven | undocumented |
+| F4 | V6–V7,V10 / T1–T3,T9 / ADR-3 | E1–E2, E5 and refresh tests / candidate-only | undocumented |
 
 ### Demo skeleton
 
@@ -384,7 +392,7 @@ Constraints → arguments → outranking: a zero-spend local assistance experime
 
 Discovery assumptions: A1 repeated handoff effort is meaningful (source: operator request, 2026-12-07, unvalidated economically); A2 local reuse reduces effort (source: synthetic request-count evidence, not labor measurement); A3 a buyer might pay for setup (source: hypothesis, unverified); A4 runtime serving-model cost is zero in selected paths (source: native source/tests); A5 provider/ops total cost remains unknown (live qualification absent). Financial sketch is incomplete: no TAM/SAM/SOM, two-method sizing, unit economics, statements, cash runway or scenario outputs are fabricated.
 
-Before an authorized pilot, Product must pre-register the learning record in the existing venture owner: hypothesis, same-journey baseline, operator steps/time, failed/repeated actions, support minutes and acceptance threshold. Proposed threshold: ≥2/3 operators finish the agreed journey unaided, and recurring participants show a measured reduction in transfer effort over two weeks. Continue only on that evidence; otherwise improve file handoff or stop advanced scope. Offer response, collected payment, fulfillment and repeat demand are separate future observations. This paragraph is a proposed experiment, not a completed or retroactively registered one.
+Before a pilot, Product must register a venture-owner hypothesis: same-journey baseline, steps/time, failures/repeats, support minutes and threshold. Proposed: ≥2/3 operators finish unaided and recurring users reduce transfer effort over two weeks. Continue only on evidence; otherwise improve file handoff or stop advanced scope. Offer, payment, fulfillment and repeat demand remain separate; this experiment is proposed, not performed or registered.
 
 Operations: Integration Engineering supports schema/protocol drift and local recovery; operator controls source permissions and saved-file retention. Capacity beyond this local slice is unmeasured. No hiring, legal entity, funding or capital transaction is required now; distribution, provider terms, IP/data jurisdiction and contractual obligations need owner review before an actual offer/deployment. Cache ends at clear/client disposal/process end; saved files obey operator policy. No compliance certification, outreach or sales promise is authorized.
 
@@ -430,13 +438,13 @@ Coverage: **16/16 dispositioned; 10/14 applicable domains covered; 4 deferred; 2
 | SRC6 preceding native handoff | `portable-table-handoff@1.0.1`, [specialized specification](prd-tad-adr-mvp-gtm-lark-suites.md), SHA-256 `0de65eecff6cea780b477618adbe84488bcdf8c9bf6943d3fd2d0e376d470b35` | Retained unchanged; owns narrower native-reader rationale and historical evidence; this join owns the cross-provider gateway slice, not a supersession |
 | SRC7 external protocol references | Notion/Airtable public docs retrieved 2026-12-07; explicit tool/protocol/output limitations below | Conceptual/wire grounding only; no tenant read, current ACL or live compatibility proof |
 
-Current consumer pins inspected: Sheets → Gateway `cdb000925729a729732206a32de36e6bc7db011c`; Graph → Gateway `8a6c280a80c4afaa0ee13c8bcc6e27759d3d7b48`, Graph → Base views `3fbde9cd40ada9f6bca9b0b3c12136a3f3b0ced5`. None names K0, which is uncommitted and cannot be an immutable downstream dependency. No pin/lock was changed. Worksheet cells have an independent 512-row limit including header; relational `addTable` does not populate worksheet cells. The historical preformed-workbook validation gap has not been requalified as closed here.
+Consumer pins: Sheets → Gateway `cdb000925729a729732206a32de36e6bc7db011c`; Graph → Gateway `8a6c280a80c4afaa0ee13c8bcc6e27759d3d7b48`, Graph → Base views `3fbde9cd40ada9f6bca9b0b3c12136a3f3b0ced5`. None names uncommitted K0; no pins/locks changed. Worksheet cells cap at 512 rows including header; relational addTable does not fill cells. The prior preformed-workbook validation gap remains open.
 
-SRC7 sources: [Notion overview](https://developers.notion.com/guides/mcp/overview.md), [Notion client protocol](https://developers.notion.com/guides/mcp/build-mcp-client.md), [Notion database tools](https://developers.notion.com/guides/mcp/tools-databases-reference.md), [Airtable MCP getting started](https://airtable.com/developers/agents/mcp/getting-started), [Airtable tool catalog](https://airtable.com/developers/agents/mcp/tools.json). Inspected source implements fixed tool names/arguments; output decoding and Airtable protocol remain mandatory host-reviewed seams. No external SDK, source prose/assets, tenant record or credential was copied into the implementation.
+SRC7: [Notion](https://developers.notion.com/guides/mcp/overview.md), [client](https://developers.notion.com/guides/mcp/build-mcp-client.md), [database tools](https://developers.notion.com/guides/mcp/tools-databases-reference.md), [Airtable setup](https://airtable.com/developers/agents/mcp/getting-started), [tools](https://airtable.com/developers/agents/mcp/tools.json). Source uses fixed names/arguments; output decoding and Airtable protocol remain host-reviewed. No SDK, source content, tenant record or credential was copied.
 
 ## Execution planning record — reference implementation
 
-**Join:** `portable-capability-gateway@1.0.0`; updated_date 2026-12-14. This increment adds the static Pages projection while retaining the Worker, WhatsApp and source-release boundaries. Historical K0 evidence remains input only and does not grant current implementation or release authority.
+**Join:** `portable-capability-gateway@1.0.0`; updated_date 2026-12-16. This increment adds checked-source reference refresh while retaining provider, Worker and deployment boundaries. Historical K0 evidence grants no current implementation or release authority.
 
 ### 2026-12-07
 
@@ -444,8 +452,9 @@ SRC7 sources: [Notion overview](https://developers.notion.com/guides/mcp/overvie
 |---|---|---|---|
 | `portable-capability-gateway@1.0.0` | C: K0/E0 and SRC0 source rules are inspected · I: Make local capabilities and gaps reviewable · D: Reconcile one admitted specification against exact source and offline evidence without changing implementation or external state | R: Integration Engineering · A: Integration Engineering reconciles the Gateway specification · O: One bounded joined document with criterion/evidence links · check: E1 and E5 | 2026-12-11 |
 | `portable-capability-gateway@1.2.0` | C: the existing browser has pinned reference data and no production static route · I: serve the same read-only browser from `/agentic-gateway/` · D: export committed Gateway assets with an exact source and file manifest, then register the route in Graph's existing mirror owner | R: Integration Engineering · A: Gateway owns static bytes, Graph owns routes and headers, Pages owner controls deployment · O: source candidate and bounded artifact readback · check: V9 and exact protected CI | 2026-12-14 |
+| `portable-capability-gateway@1.3.0` | C: Skills refs need checked protected-source refresh · I: keep Gateway's projection exact and reviewable · D: verify the full Skills SHA and catalog digests, then update only its owner entry · R: Integration Engineering · A: Gateway owns the projection · O: tested refresh path; no skill bodies, authority or deploy · check: V10 and Gateway gates | 2026-12-16 |
 
-Historical DOC1 evidence maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review and owner checks evaluate the surfaced outcome; the writer does not create release authority. The cited native readmission digests and unchanged HEAD B0 belong to the historical 23-path K0 audit. This increment's scope is the static Pages projection and its Graph-owned route, header, and mirror allowlist integration.
+Historical DOC1 maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review and owner checks evaluate outcomes; the writer grants no release authority. Old digests and B0 belong to the historical 23-path K0 audit. Recent increments cover the static Pages projection and Graph route/header/allowlist, then protected-source reference refresh.
 
 ## Evidence — reference implementation
 
@@ -463,7 +472,7 @@ Historical DOC1 evidence maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independen
 | E7 / V3–V7 local runtime | Prior `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` and scratch server/webhook/MCP rehearsal | Historical full suite passed 559/559, 0 failed/skipped; rehearsal covers `/mcp`, `/healthz`, `/readyz`, Reference Browser, signed webhook challenge/POST, invalid-signature rejection and guarded call behavior. It does not verify Cloudflare production |
 | E8 / Cloudflare local build | `npm exec --yes --package=node@22.23.0 -- node tools/build-cloudflare-assets.mjs build` | Passed locally with `cf 1.1.0`: seven Worker JavaScript chunks, largest 419,021 bytes (<500,000-byte limit); the build does not upload. Account plan, production Worker, billing, GitHub Actions secrets, and Meta authority remain independently unverified |
 
-E6 native check: `node "$GRAPH_CANONICAL_ROOT/node_modules/tsx/dist/cli.mjs" --tsconfig "$GRAPH_ROOT/canvas/tsconfig.json" "$EVIDENCE_ROOT/projection-check.mts"`, with roots and validation guard injected, records `projection-result.json`. Static preparation: `node "$STATIC_RENDER_SCRIPT" "$GATEWAY_ROOT/docs/prd-tad-adr-mvp-gtm-agentic-gateway.md" "$MERMAID_ROOT" "$EVIDENCE_ROOT/preview"`; a loopback-only preview and in-app browser inspection produced `render-proof.json` and `diagrams.png`. Source-diagram hashes bind both proofs without relying on screenshot text extraction. This is not integrated Graph UI acceptance.
+E6 runs projection-check.mts through Graph's installed tsx with injected roots/guard. The static renderer prepares diagrams; loopback browser review records render-proof.json and diagrams.png, bound by source hashes. This is not integrated Graph UI acceptance.
 
 E2's named suites include resolver, references, presets, provider connectors, MCP transport/security/packaging, transfer, native reader/legacy projection, provider-records, record-snapshot and readonly-mcp. They establish bounded contract behavior, not current live provider tools. E7 records the earlier local runtime rehearsal and current-lane registry test separately; neither substitutes for a remote deployment receipt. E0 records independent code review corrections: native reservation receiver preservation and bounded shared-subtree traversal, each followed by regression tests.
 
@@ -487,10 +496,10 @@ Open typed findings tracked for the bounded authoring review (rule text retained
 | unimplemented-guideline | major | time-to-value#2 — "Validate TTV on a clean environment before Phase 3 sign-off" | PRD V8 / G1 | "Unmeasured / V8" | Locally reproducible check: record clean operator steps and elapsed time against each target |
 | missing-economics-metric | major | shared-utilities-and-invocation-reuse#7 — "GTM measures integration time, failed/repeated actions and support cost for the same buyer journey before/after reuse" | GTM / G2 | "support minutes and acceptance threshold" | Locally reproducible check: measure the same approved journey before/after reuse and record labor/TCO inputs |
 
-Observed bounded rule coverage: parent artifact-bearing 9/11 linked with proof, diagram identity/inventory 2/2, canvas projection/render 2/2, union 13/15; advisory sample 0. Sampled parent anchors: frontmatter#1 and #4 (full anchor `markdown-yaml-frontmatter-enforcement`), artifact-continuity-authoring-seam#1, #3 and #5; pain-point-to-feature-mapping#1; demo-skeleton#1; shared-utilities-and-invocation-reuse#2 and #7; lane-topology--deploy-boundary#2; time-to-value#2. Diagram anchors: diagram-identity-contract#1 and #3. Canvas anchors: render-target-contract#3 and dual-target-portability#6. The two open obligations are G1/G2. These are a declared bounded sample, not total guideline counts; E5 retains exact rule text, artifact links, the observed ratio and findings. No full conformance verdict is made.
+Bounded guideline sample: parent artifact-bearing 9/11, diagram 2/2, Canvas 2/2, union 13/15; advisory sample 0. Anchors: frontmatter#1/#4 (markdown-yaml-frontmatter-enforcement); artifact-continuity-authoring-seam#1/#3/#5; pain-point-to-feature-mapping#1; demo-skeleton#1; shared-utilities-and-invocation-reuse#2/#7; lane-topology--deploy-boundary#2; time-to-value#2; diagram-identity-contract#1/#3; render-target-contract#3; dual-target-portability#6. G1/G2 remain open. E5 retains rules, links, ratios and findings. This is a sample, not full conformance.
 
-Final bounded open counts: blocker 0, major 2, minor 0. Independent initial review found four additional majors and one minor; all five were corrected, followed by deterministic correction checks. Native renderer resolution and ordinary-node/cluster counts were also corrected during checking. The independent reviewer did not perform a second full semantic audit. E5 records deterministic six-field findings, counts (including zero for types with no observed finding), scope and unsampled domains; zero observed is not proof that an unsampled rule was checked. There is no prior version of this document to compare; compare review iterations and preserve K0 rather than rewriting historical receipts.
+Bounded open counts: 0 blockers, 2 majors, 0 minors. Independent review's four majors and one minor were corrected and checked; renderer/node counts were corrected too. No second full semantic audit occurred. E5 records findings, counts, scope and unsampled domains; zero observed is not proof of coverage. No prior document revision exists; preserve K0 and compare iterations.
 
-Cost receipt: new provider requests/writes 0, paid external service effects 0, new runtime dependencies/modules 0, always-load delta 0. Local diagram ingest/render uses zero serving-model calls/tokens. New evidence lives outside the repository; test fixtures remain synthetic under `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1`, supplemented by targeted locator/credential-pattern checks, shared MCP CLI invocation, and local signed webhook proofs, not treated as a magic scanner. Check durations and document bytes are recorded in E5/E7. Total authoring model tokens, guideline-load tokens, wall time, labor/electricity and compliance with advisory caps are unmetered; do not infer a $0 total-TCO claim.
+Cost receipt: 0 provider requests/writes, paid effects, runtime dependencies/modules or always-load delta; diagram work used 0 serving-model calls/tokens. Evidence stays outside the repo. Fixtures are synthetic under AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1, with targeted locator/credential checks, MCP CLI and signed-webhook proofs; no magic scanner is claimed. E5/E7 record durations/bytes. Authoring tokens, wall time, labor, electricity and advisory-cap compliance are unmetered; total TCO is not $0.
 
-Successor Context: Integration Engineering retains a locally runtime-ready candidate, two specifications, a Cloudflare Worker adapter, and a guarded manual workflow. Source publication, deployment, live WhatsApp calls, and write-back are separate effects. Cloudflare MCP is connected, but the account has no `agentic-gateway` Worker, current script usage is Standard, billing-read is denied, and repository/Meta production secrets are absent. Recheck only after verified Workers Free/$0/quota evidence, exact GitHub and Cloudflare deploy credentials, rollback target, and Meta secrets are present; clean-user value and economics also remain unmeasured.
+Successor Context: Integration Engineering retains the local candidate, two specs, Worker adapter and guarded manual workflow. Source publication, deployment, live WhatsApp and write-back are separate. Cloudflare MCP is connected; no Gateway Worker exists, script usage is Standard, billing-read is denied, and repo/Meta deploy secrets are absent. Recheck after Workers Free/$0/quota proof, exact credentials, rollback target and Meta secrets; user value and economics remain unmeasured.

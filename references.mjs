@@ -1,7 +1,7 @@
 // The host chooses the trusted index pin and supplies bytes for one selected owner reference.
 import { sha256Text } from './presets.mjs';
 
-const idPattern = /^(guideline|schema|route-dictionary|command-catalog|skill)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const idPattern = /^(guideline|schema|route-dictionary|command-catalog|skill|agent)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const hex = /^[a-f0-9]{64}$/;
 const fields = ['id', 'kind', 'owner', 'path', 'revisionKind', 'revision', 'digest', 'version', 'aliases', 'routes'];
 const statuses = new Set(['metadata-only', 'runtime-declared']);
