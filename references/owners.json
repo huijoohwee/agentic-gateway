@@ -247,8 +247,12 @@
     ]
   },
   "agentic-skills": {
-    "revision": "1a5d559025ec909f16d62cbe486be3fca9339ba5",
+    "revision": "a088ae2dadec1f77b260d27b73e6a29662c42251",
     "entries": [
+      {
+        "id": "skill/adlc-closeout",
+        "path": "skills/adlc-closeout/SKILL.md"
+      },
       {
         "id": "skill/build-prd-agentic",
         "path": "skills/build-prd-agentic/SKILL.md"
