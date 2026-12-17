@@ -1,23 +1,23 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway Alibaba Cloud Core"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.0.0"
-revision: "1.0.0"
-prd_revision: "1.0.0"
+version: "1.1.0"
+revision: "1.1.0"
+prd_revision: "1.1.0"
 tad_revision: "1.0.0"
 adr_revision: "1.0.0"
-mvp_revision: "1.0.0"
+mvp_revision: "1.1.0"
 gtm_revision: "1.0.0"
 date: "2026-12-17"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
 continuity_id: "portable-capability-gateway-alibaba-cloud-core"
-local_rung: "undocumented"
+local_rung: "dev-proven"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--alibaba-cloud-core-connector"
+worktree_id: "device-0232231d4a19--alibaba-cloud-core-dev-proven-doc"
 agent_id: "integration-engineer"
 ---
 
@@ -25,13 +25,13 @@ agent_id: "integration-engineer"
 
 ## Context and authority
 
-**Join:** `portable-capability-gateway-alibaba-cloud-core@1.0.0`. All five section roles consume this one revision. This document specifies one bounded connector slice inside `agentic-gateway`: a host-bound Alibaba Cloud CLI capability exposed through the shared MCP registry with Tier 1 offline inspection and Tier 2 fail-closed read-only invocation. Provider and plugin names appear only as this reference implementation; the surrounding Gateway transport, registry, and tier contracts remain provider-neutral. No generic multi-cloud abstraction is claimed.
+**Join:** `portable-capability-gateway-alibaba-cloud-core@1.1.0`. All five section roles consume this one revision. Revision 1.1.0 records the Phase B implementation receipts (E4–E6); the implementation lane consumed the baselined `@1.0.0` specification unchanged. This document specifies one bounded connector slice inside `agentic-gateway`: a host-bound Alibaba Cloud CLI capability exposed through the shared MCP registry with Tier 1 offline inspection and Tier 2 fail-closed read-only invocation. Provider and plugin names appear only as this reference implementation; the surrounding Gateway transport, registry, and tier contracts remain provider-neutral. No generic multi-cloud abstraction is claimed.
 
 **0:** An operator using the Alibaba Cloud Core plugin (reference implementation: `alibabacloud-core@qoder-marketplace`, ten authoring skills, no bundled MCP server) can get CLI guidance and command suggestions, but has no Gateway-owned, inspectable, credential-safe invocation path comparable to the existing WhatsApp Cloud and Lark CLI connectors. Problem evidence is this operator request and the observed integration duplication across prior connector lanes; it is not market demand. Pain remains `unvalidated` economically.
 
 **1:** One joined record that grounds the reuse surfaces, specifies the connector contract, tier gating, and fail-closed boundaries, and defines the smallest evidenced MVP slice with named checks. Target outcome: an operator can inspect an exact `aliyun` CLI command offline and, under explicit Tier 2 authority, dispatch one allowlisted read-only call with a typed result and cost log. Acceptance is V1–V5 below; observation period is the implementation lane plus one operator rehearsal.
 
-**Authority:** Local source inspection and bounded authoring only. This lane writes one document. No live Alibaba Cloud call, no credential binding, no deployment, and no chargeable operation is authorized by this artifact. `local_rung` and `delivered_rung` both remain `undocumented` until Evidence References exist.
+**Authority:** Local source inspection and bounded authoring only. This lane writes one document. No live Alibaba Cloud call, no credential binding, no deployment, and no chargeable operation is authorized by this artifact. `local_rung` advances to `dev-proven` on the Phase B Evidence References (E4–E6); `delivered_rung` remains `undocumented` until remote receipts exist.
 
 ## PRD
 
@@ -70,11 +70,11 @@ Pain evidence: operator request plus prior connector-lane duplication (scoped pr
 
 | VCC | Measurable end state | Check | Current state |
 |---|---|---|---|
-| V1 | `describe` lists the bounded tool contracts with no network and no credential read | `node --test test/alibaba-cloud-core.test.mjs` (describe suite) | Not yet evidenced |
-| V2 | `build_command` projects exact `aliyun` argv from typed args and rejects secret-bearing arguments | Same file, build suite | Not yet evidenced |
-| V3 | Shared registry lists describe/build at Tier 1 and exposes `call` only under Tier 2 | `node --test test/alibaba-cloud-core-mcp.test.mjs` plus `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` | Not yet evidenced |
-| V4 | Live call refuses before exec on missing Tier 2, allowlist miss, missing `confirmCall`, or unavailable CLI/identity; errors are typed | Mocked-exec suite in `test/alibaba-cloud-core.test.mjs` | Not yet evidenced |
-| V5 | Account-alias resolution refuses unknown aliases; assume path requires an explicit account identifier | Same file, multi-account suite | Not yet evidenced |
+| V1 | `describe` lists the bounded tool contracts with no network and no credential read | `node --test test/alibaba-cloud-core.test.mjs` (describe suite) | dev-proven (E4–E6) at `f4554455` |
+| V2 | `build_command` projects exact `aliyun` argv from typed args and rejects secret-bearing arguments | Same file, build suite | dev-proven (E4–E6) at `f4554455` |
+| V3 | Shared registry lists describe/build at Tier 1 and exposes `call` only under Tier 2 | `node --test test/alibaba-cloud-core-mcp.test.mjs` plus `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` | dev-proven (E4–E6) at `f4554455` |
+| V4 | Live call refuses before exec on missing Tier 2, allowlist miss, missing `confirmCall`, or unavailable CLI/identity; errors are typed | Mocked-exec suite in `test/alibaba-cloud-core.test.mjs` | dev-proven (E4–E6) at `f4554455`; mocked exec only |
+| V5 | Account-alias resolution refuses unknown aliases; assume path requires an explicit account identifier | Same file, multi-account suite | dev-proven (E4–E6) at `f4554455` |
 | V6 | One live read-only call against an operator-configured `aliyun` CLI returns a typed result and cost log | Operator rehearsal receipt, exact revision named | Not yet evidenced; requires operator authority |
 
 ## TAD
@@ -261,7 +261,7 @@ Sum of bounds = 300 s, within the 5-minute feature budget. Reveal anchors to V1/
 
 ### Current rung
 
-- **Local rung:** `undocumented` — no implementation exists yet; V1–V5 checks are named but unrun.
+- **Local rung:** `dev-proven` — V1–V5 evidenced by mocked-exec suites and green CI at integrated revision `f4554455` (E4–E6). Not runtime-ready: no operator live rehearsal (V6) exists.
 - **Delivered rung:** `undocumented` — no deployment, no live provider receipt.
 
 ## GTM
@@ -304,17 +304,17 @@ Explicitly deferred (PAG-070): this is an internal interoperability slice with n
 | C05 | covered | TAD / System Architect | D1, D2, inventory, boundaries | Implementation lane grounding |
 | C06 | covered | TAD boundaries / System Architect | Secret-leak and spend threat cases; typed fallback | V4 mocked refusal suite |
 | C07 | covered | ADR-1..3 / System Architect | Alternatives, consequences, revisit triggers | Any contract change |
-| C08 | covered | MVP / Integration Engineering | Slice defined; evidence gap explicit (all VCCs unrun) | V1–V5 receipts |
+| C08 | covered | MVP / Integration Engineering | V1–V5 receipts exist (E4–E6); V6 gap explicit | V6 operator rehearsal receipt |
 | C09 | deferred | GTM / Product Manager | No channel yet | First external user |
 | C10 | covered | TAD lanes / Integration Engineering | Lane workflow, refusal receipts as incident surface | END receipt |
 | C11 | not-applicable | Operator (reviewer) | Solo-operator internal slice; no entity/hiring change | New external obligation |
 | C12 | deferred | GTM / Product Manager | Serving cost = host CLI, $0 runtime; no unit economics | Monetization revisit |
 | C13 | not-applicable | Operator (reviewer) | Bootstrap; no capital ask | Funding decision |
-| C14 | covered | Context + lanes / Integration Engineering | Scope, bounds, checks named; receipts pending (gap) | LAND/END receipts |
+| C14 | covered | Context + lanes / Integration Engineering | Scope, bounds, checks named; Phase B LAND/END receipts exist (E5–E6) | Phase C receipts |
 | C15 | deferred | GTM / Product Manager | No audience projection requested | Deck/plan request |
-| C16 | covered | Roadmap + gaps / Integration Engineering | Thresholds, successor trigger named | Phase B entry |
+| C16 | covered | Roadmap + gaps / Integration Engineering | Thresholds, successor trigger named; Phase B exited on E4–E6 | Phase C entry |
 
-Counts: 16/16 dispositioned; covered 10; deferred 4 (C02, C09, C12, C15); not-applicable 2 (C11, C13). Covered applicable domains: 10/14. A linked heading alone proves no VCC; all VCCs remain unevidenced.
+Counts: 16/16 dispositioned; covered 10; deferred 4 (C02, C09, C12, C15); not-applicable 2 (C11, C13). Covered applicable domains: 10/14. A linked heading alone proves no VCC; V1–V5 are evidenced (E4–E6); V6 remains unevidenced.
 
 ## Evidence
 
@@ -323,24 +323,27 @@ Counts: 16/16 dispositioned; covered 10; deferred 4 (C02, C09, C12, C15); not-ap
 | E1 | Source inspection at `agentic-gateway` main `d5bf08c`: `connectors/lark-cli.mjs`, `connectors/whatsapp-cloud.mjs`, `mcp/tools.mjs` (Tier 2 gate via `AGENTIC_GATEWAY_ENABLE_TIER2`), `mcp/tools-messaging.mjs` | Confirms reuse surfaces: injectable exec bridge, tier annotations, registry composition |
 | E2 | Session plugin manifest: `alibabacloud-core@qoder-marketplace` exposes ten skills and no bundled MCP server | Confirms the plugin is authoring guidance; execution surface is the host `aliyun` CLI or an operator-configured MCP Core server |
 | E3 | `docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md` at the same revision | Confirms the joined-record precedent and rung-split discipline |
+| E4 | Lane-local full suite `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` at lane head `68fb9f47d209a8387a6dfd3139759aa2e9cdf1b8` (worktree `device-0232231d4a19--alibaba-cloud-core-mvp`): 536 tests, 536 pass, 0 fail, 0 skipped; includes `test/alibaba-cloud-core.test.mjs` (10 tests) and `test/alibaba-cloud-core-mcp.test.mjs` (7 tests) | V1–V5 proven with injectable mocked `execFileImpl`; zero live dispatch, zero credential read |
+| E5 | PR #129 Integration Gate green (run `49939808879`, job `153924595655`) at exact head `68fb9f47d209a8387a6dfd3139759aa2e9cdf1b8`; squash-merged to protected `main` as `f45544550dbd1f758d97fe686d4fecd899d3919a` | V1–V5 receipts integrated at revision `f4554455`; 11 changed paths match the merged tree exactly |
+| E6 | Protected-push Integration run `49940041513` green at `f45544550dbd1f758d97fe686d4fecd899d3919a`; agentic-os dev-release receipt `ready:true`, lane END `workspaceClosed:true` | Integrated revision re-proven on `main`; Phase B lane closed with merge, sync, and cleanup receipts |
 
-No implementation or runtime evidence exists yet; this record is specification only.
+No live runtime or delivered evidence exists yet; V6 and any delivered claim wait on operator authority.
 
 ## Readiness, gaps, and next action
 
 ### Readiness statement
 
-This slice is **specified, not implemented**: both rungs are `undocumented`. The reuse surfaces are grounded (E1–E3); no VCC has an Evidence Reference yet.
+This slice is **dev-proven locally**: `local_rung` is `dev-proven` on E4–E6 at integrated revision `f45544550dbd1f758d97fe686d4fecd899d3919a`; `delivered_rung` remains `undocumented`. V1–V5 are proven with mocked exec and green CI; V6 (one live read-only operator rehearsal) is not yet evidenced, so this record is not runtime-ready and makes no delivered claim.
 
 ### Open gaps
 
 | Gap | Local rung | Delivered rung | Missing evidence |
 |---|---|---|---|
-| G1 connector implementation | undocumented | undocumented | V1–V5 check receipts in a successor lane |
+| G1 connector implementation | dev-proven | undocumented | Closed locally by E4–E6 (V1–V5 at `f4554455`); delivered receipt still missing |
 | G2 operator CLI authority | undocumented | undocumented | Host `aliyun` CLI configured; account identity and read-only authority for V6 |
 | G3 chargeable-gate design | undocumented | undocumented | Cost-estimate source and confirmation contract before any write expansion |
 | G4 economic validation | undocumented | undocumented | TTV validation, support cost, WTP evidence |
 
 ### Next bounded action
 
-Open a successor implementation lane consuming `portable-capability-gateway-alibaba-cloud-core@1.0.0`, scoped to the connector, tool specs, and tests only, with V1–V5 as bounded RAO Steps. V6 waits on operator authority; no chargeable operation is authorized at any rung before G3 closes.
+Phase C: obtain operator authority for one live read-only rehearsal (V6) against the integrated connector at `f4554455` or later, then record the rehearsal receipt in a successor revision of this document. V6 waits on operator authority; no chargeable operation is authorized at any rung before G3 closes.
