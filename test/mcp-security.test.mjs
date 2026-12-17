@@ -81,6 +81,7 @@ test('portable library and connector modules have zero external npm or node:* im
   const isNodeOnlyMjs = rel => rel === 'connectors/github-mcp.mjs'
     || rel === 'connectors/lark-cli.mjs'
     || rel === 'connectors/alibaba-cloud-core.mjs'
+    || rel === 'connectors/alibaba-cloud-core-mcp.mjs'
     || (rel.startsWith('mcp/') && rel !== 'mcp/webmcp.mjs');
   const files = walkRepo().filter(file => {
     const rel = relative(repoRoot, file).replaceAll('\\', '/');

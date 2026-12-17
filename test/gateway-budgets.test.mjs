@@ -20,6 +20,8 @@ const COMPACT_CATALOGS = new Set([
   'catalog/index.json',
 ]);
 const INTERNAL_CONNECTOR_HELPERS = new Set([
+  'alibaba-cloud-core-backend.mjs',
+  'alibaba-cloud-core-mcp.mjs',
   'hosted-mcp.mjs',
   'lark-base-database-wire.mjs',
   'readonly-mcp.mjs',
