@@ -1,13 +1,13 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway Alibaba Cloud Core"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.4.0"
-revision: "1.4.0"
-prd_revision: "1.2.0"
-tad_revision: "1.0.0"
+version: "1.5.0"
+revision: "1.5.0"
+prd_revision: "1.3.0"
+tad_revision: "1.1.0"
 adr_revision: "1.0.0"
 mvp_revision: "1.3.0"
-gtm_revision: "1.0.0"
+gtm_revision: "1.1.0"
 date: "2026-12-17"
 lang: "en-US"
 frontmatter_contract: "required"
@@ -17,7 +17,7 @@ local_rung: "runtime-ready"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--alibaba-cloud-core-g3-proofs-doc"
+worktree_id: "device-0232231d4a19--alibaba-cloud-core-mcp-core-roadmap-doc"
 agent_id: "integration-engineer"
 ---
 
@@ -25,13 +25,13 @@ agent_id: "integration-engineer"
 
 ## Context and authority
 
-**Join:** `portable-capability-gateway-alibaba-cloud-core@1.4.0`. All five section roles consume this one revision. Revision 1.1.0 recorded the Phase B implementation receipts (E4–E6); revision 1.2.0 recorded the Phase C live read-only rehearsal receipt (E7); revision 1.3.0 recorded G3 design-level closure on the baselined chargeable-gate design record (E8); revision 1.4.0 records the G3 implementation proofs (E9): the chargeable gate is implemented and G3-V1–V5 are proven with mocked exec at `68ab56a4`, advancing the G3 gap row to `dev-proven` while the connector's read-only rungs stay unchanged. The implementation lane consumed the baselined `@1.0.0` specification unchanged. This document specifies one bounded connector slice inside `agentic-gateway`: a host-bound Alibaba Cloud CLI capability exposed through the shared MCP registry with Tier 1 offline inspection and Tier 2 fail-closed read-only invocation. Provider and plugin names appear only as this reference implementation; the surrounding Gateway transport, registry, and tier contracts remain provider-neutral. No generic multi-cloud abstraction is claimed.
+**Join:** `portable-capability-gateway-alibaba-cloud-core@1.5.0`. All five section roles consume this one revision. Revision 1.1.0 recorded the Phase B implementation receipts (E4–E6); revision 1.2.0 recorded the Phase C live read-only rehearsal receipt (E7); revision 1.3.0 recorded G3 design-level closure on the baselined chargeable-gate design record (E8); revision 1.4.0 records the G3 implementation proofs (E9): the chargeable gate is implemented and G3-V1–V5 are proven with mocked exec at `68ab56a4`, advancing the G3 gap row to `dev-proven` while the connector's read-only rungs stay unchanged. Revision 1.5.0 plans the MCP Core execution-backend integration as a future roadmap increment (F6, G5, Phase E): the plugin's bundled remote MCP Core server (`CallCLI`/`RunScript`/`RunIaC`/`GetTask`) is recorded as a planned alternative/complement to the host CLI bridge, with named VCCs and related-repository reuse, but it stays `undocumented` and demand-gated — no rung advances and no implementation or MCP Core dispatch is authorized. The implementation lane consumed the baselined `@1.0.0` specification unchanged. This document specifies one bounded connector slice inside `agentic-gateway`: a host-bound Alibaba Cloud CLI capability exposed through the shared MCP registry with Tier 1 offline inspection and Tier 2 fail-closed read-only invocation. Provider and plugin names appear only as this reference implementation; the surrounding Gateway transport, registry, and tier contracts remain provider-neutral. No generic multi-cloud abstraction is claimed.
 
-**0:** An operator using the Alibaba Cloud Core plugin (reference implementation: `alibabacloud-core@qoder-marketplace`, ten authoring skills, no bundled MCP server) can get CLI guidance and command suggestions, but has no Gateway-owned, inspectable, credential-safe invocation path comparable to the existing WhatsApp Cloud and Lark CLI connectors. Problem evidence is this operator request and the observed integration duplication across prior connector lanes; it is not market demand. Pain remains `unvalidated` economically.
+**0:** An operator using the Alibaba Cloud Core plugin (reference implementation: `alibabacloud-core@qoder-marketplace` 1.0.37, ten authoring skills plus a bundled constrained MCP Core server — `alibabacloud.mcp-proxy` over stdio, exposing the `AlibabaCloud___*` OpenAPI tools) can get CLI guidance and command suggestions, but has no Gateway-owned, inspectable, credential-safe invocation path comparable to the existing WhatsApp Cloud and Lark CLI connectors. Problem evidence is this operator request and the observed integration duplication across prior connector lanes; it is not market demand. Pain remains `unvalidated` economically.
 
 **1:** One joined record that grounds the reuse surfaces, specifies the connector contract, tier gating, and fail-closed boundaries, and defines the smallest evidenced MVP slice with named checks. Target outcome: an operator can inspect an exact `aliyun` CLI command offline and, under explicit Tier 2 authority, dispatch one allowlisted read-only call with a typed result and cost log. Acceptance is V1–V5 below; observation period is the implementation lane plus one operator rehearsal.
 
-**Authority:** Local source inspection and bounded authoring only. This lane writes one document. No live Alibaba Cloud call, no credential binding, no deployment, and no chargeable operation is authorized by this artifact; the single authorized live rehearsal was executed and receipted in the separate Phase C lane (E7). `local_rung` advances to `runtime-ready` on the Phase B and Phase C Evidence References (E4–E7); `delivered_rung` remains `undocumented` until remote receipts exist. The chargeable-gate capability's rung is tracked separately in the G3 gap row (`dev-proven` on E9, mocked exec only); no live chargeable dispatch is proven or authorized by this revision.
+**Authority:** Local source inspection and bounded authoring only. This lane writes one document. No live Alibaba Cloud call, no credential binding, no deployment, and no chargeable operation is authorized by this artifact; the single authorized live rehearsal was executed and receipted in the separate Phase C lane (E7). `local_rung` advances to `runtime-ready` on the Phase B and Phase C Evidence References (E4–E7); `delivered_rung` remains `undocumented` until remote receipts exist. The chargeable-gate capability's rung is tracked separately in the G3 gap row (`dev-proven` on E9, mocked exec only); no live chargeable dispatch is proven or authorized by this revision. The MCP Core execution backend is a planned future increment (F6, G5, Phase E), tracked at `undocumented`; no MCP Core connection, credential binding, or remote dispatch is proven or authorized by this revision.
 
 ## PRD
 
@@ -46,8 +46,9 @@ Target operator: an integration owner who already runs Gateway transports and ho
 | F3 fail-closed live-call gate | Must | As a host owner, I want live calls restricted to a read-only allowlist with explicit confirmation so no chargeable or write operation dispatches by default | Missing Tier 2 authority, allowlist miss, or missing confirmation returns a typed refusal before exec |
 | F4 typed harness envelope | Must | As an operator, I want typed inputs, typed outputs, an emitted cost log, and a stated fallback for every invocation | Timeout, buffer cap, and typed error codes match the existing CLI-bridge contract |
 | F5 multi-account resolution | Should | As an operator with a Resource Directory, I want explicit account-alias resolution and assume-role selection so queries target the intended member account | Unknown alias refuses; assume path requires an explicit account identifier |
+| F6 MCP Core execution backend (future) | Should | As an operator, I want a Gateway-owned path to the plugin's bundled remote MCP Core server (`CallCLI`/`RunScript`/`RunIaC`/`GetTask`) so multi-call and IaC workflows are reachable through the shared registry without hand-rolled CLI chaining | A future increment specifies a backend abstraction, a new ADR plus credential-boundary review, and tier/gate contracts proven with mocked MCP transport; `undocumented` until evidenced (Phase E) |
 
-Won't (this increment): Terraform/RunIaC generation or import, RunScript Python generation, write or chargeable operations, credential storage or rotation, a new remote deployment surface, and skill discovery. These are recorded, not silently dropped.
+Won't (this MVP increment): Terraform/RunIaC generation or import, RunScript Python generation, write or chargeable operations beyond the G3 gate, credential storage or rotation, a new remote deployment surface, and skill discovery. These are recorded, not silently dropped. The MCP Core execution backend (`CallCLI`/`RunScript`/`RunIaC`/`GetTask`) is now recorded as a planned future increment (F6, Phase E) rather than an implicit exclusion; it remains out of scope for the current MVP and requires a new ADR plus a credential-boundary review before any implementation, because the MCP Core server is remote and handles credentials server-side (unlike the host CLI bridge of ADR-2).
 
 ### Pain-point-to-feature mapping
 
@@ -76,6 +77,7 @@ Pain evidence: operator request plus prior connector-lane duplication (scoped pr
 | V4 | Live call refuses before exec on missing Tier 2, allowlist miss, missing `confirmCall`, or unavailable CLI/identity; errors are typed | Mocked-exec suite in `test/alibaba-cloud-core.test.mjs` | dev-proven (E4–E6) at `f4554455`; mocked exec only |
 | V5 | Account-alias resolution refuses unknown aliases; assume path requires an explicit account identifier | Same file, multi-account suite | dev-proven (E4–E6) at `f4554455` |
 | V6 | One live read-only call against an operator-configured `aliyun` CLI returns a typed result and cost log | Operator rehearsal receipt, exact revision named | Evidenced (E7) at connector revision `16ec1668`; receipt merged at `7893dc1e` |
+| V7 | A future MCP Core backend exposes bounded MCP Core tools through the shared registry under explicit tier gating, with a typed refusal before any remote dispatch and a new ADR + credential-boundary review on record | Future implementation lane: mocked-MCP-transport suite plus registry test; live MCP Core rehearsal only under separate operator connection authority | undocumented (planned, Phase E); no implementation authorized by this revision |
 
 ## TAD
 
@@ -91,6 +93,7 @@ Shape vocabulary for all diagrams: rectangle = service/component, rounded = exte
 | Tests | `test/alibaba-cloud-core.test.mjs`, `test/alibaba-cloud-core-mcp.test.mjs` | New; node --test pattern reused | V1–V5 with injectable `execFileImpl`, no live dispatch |
 | Lane lifecycle | `agentic-os` (node_modules dependency) | Reuse unchanged | START/LAND/END, checks, receipts |
 | Portable skill projection | `agentic-skills` catalog via existing Gateway refresh flow | Reuse; deferred (Should) | Optional projection of plugin guidance skills; no second skill owner |
+| MCP Core backend adapter (planned, Phase E) | future `connectors/alibaba-cloud-core-mcp.mjs` + a backend abstraction in `agentic-gateway` | New; not in MVP | Bridge the plugin's bundled remote MCP Core server (`CallCLI`/`RunScript`/`RunIaC`/`GetTask`) behind the same shared registry; requires a new ADR + credential-boundary review and mocked-transport proof before any live dispatch |
 
 One owning component per capability; no second registry, store, or ledger is introduced.
 
@@ -179,6 +182,7 @@ The loop bound is structural: one request → at most one dispatch → one proje
 - Credentials remain host-owned in the `aliyun` CLI profile store; caller arguments never carry secret material; the bridge never reads profile files.
 - Live dispatch is fail-closed: Tier 2 must be explicitly enabled, the tool must be on the read-only allowlist, and `confirmCall` must be true. Any miss returns a typed refusal before exec.
 - Write, chargeable, Terraform/RunIaC, and RunScript operations are refused in this increment. A future chargeable gate must require a recorded cost estimate plus explicit confirmation; the plugin's cost-estimation guidance is authoring input, not a provider-backed $0 billing cap.
+- The MCP Core execution backend (remote `CallCLI`/`RunScript`/`RunIaC`/`GetTask`) is a planned future increment (F6, Phase E), not part of this MVP. It differs fundamentally from the host CLI bridge (ADR-2): the MCP Core server is remote and handles credentials server-side, and `RunIaC`/`RunScript` can provision or mutate multi-resource stacks. Adopting it therefore requires a new ADR and a credential-boundary review before any implementation, plus the same fail-closed tier gating and a recorded cost estimate for any chargeable stack. No MCP Core connection or dispatch is authorized by this revision.
 - $0 FOSS runtime bounds apply: <600 lines per file, <500 kB per chunk; no new paid dependency.
 - This authoring lane makes no live cloud call. Local runtime readiness and delivered production proof remain separate rungs.
 
@@ -209,10 +213,10 @@ No `/`, `#`, or `@` route is added by this slice; federation stays on the existi
 
 | Repo | Join | Change |
 |---|---|---|
-| agentic-gateway | Sole owner of connector, tool specs, tests | This record + successor implementation lane |
+| agentic-gateway | Sole owner of connector, tool specs, tests | This record + successor implementation lane; future MCP Core backend adapter + backend abstraction (Phase E, F6) |
 | agentic-os | Lifecycle governance via existing `node_modules/agentic-os` | None; reuse START/LAND/END and checks |
-| agentic-skills | Portable skill catalog; existing refresh flow | None now; optional Should projection later, single owner preserved |
-| agentic-base | Settings host adapter is the future credential-binding UI surface | None; named as a gap, not a dependency of the MVP |
+| agentic-skills | Portable skill catalog; existing refresh flow | None now; optional Should projection later, single owner preserved; future projection of `mcp-core-best-practices` guidance (Phase E) |
+| agentic-base | Settings host adapter is the future credential-binding UI surface | None; named as a gap, not a dependency of the MVP; future MCP Core connection-config surface (Phase E), still operator-owned credentials |
 
 ## ADR
 
@@ -292,6 +296,7 @@ Explicitly deferred (PAG-070): this is an internal interoperability slice with n
 | B: connector MVP (V1–V5) | Same pain / 1 | lark-cli bridge + tier gating / connector, specs, tests / Integration Engineering | A baselined / V1–V5 evidence references | ≤ 4 h active; ≤ 60 k tokens; $0; <600 L/file | Two failed fixes of one check → clean-context restart; allowlist regression blocks lane |
 | C: live read-only proof (V6) | Same pain / 1 | B receipt / rehearsal receipt / operator | External wait: operator-configured `aliyun` CLI + account authority; recheck on operator confirmation | ≤ 30 min active; read-only; $0 target, no billing claim | No authority → stay at B rung; no chargeable call ever |
 | D: Should extensions (multi-account depth, skill projection) | Hypothesis / 2 | F5 + agentic-skills refresh / delta per extension / Integration Engineering | B accepted + named demand signal / new VCCs per extension | Re-estimated at entry | Won't items stay Won't until a new increment records them |
+| E: MCP Core execution-backend integration (F6, future) | Hypothesis / 2 | Host CLI bridge + shared registry + plugin `mcp-core-best-practices` guidance / backend abstraction + MCP Core adapter + new ADR + credential-boundary review / Integration Engineering | B accepted + G3 gate proven + named demand signal / V7 plus new VCCs per backend tool | Re-estimated at entry; operator MCP Core connection authority required; progression explore → validate → codify → restrict (discovery/docs read-only first, then `CallCLI`, then `RunScript`, then `RunIaC` stacks); $0 offline inspection preserved | New ADR + credential-boundary review gate any implementation; mocked-MCP-transport proof before any live dispatch; chargeable stacks reuse the G3 recorded-estimate gate; no live MCP Core call without separate operator authority |
 
 ## Coverage record (C01–C16)
 
@@ -304,7 +309,7 @@ Explicitly deferred (PAG-070): this is an internal interoperability slice with n
 | C05 | covered | TAD / System Architect | D1, D2, inventory, boundaries | Implementation lane grounding |
 | C06 | covered | TAD boundaries / System Architect | Secret-leak and spend threat cases; typed fallback | V4 mocked refusal suite |
 | C07 | covered | ADR-1..3 / System Architect | Alternatives, consequences, revisit triggers | Any contract change |
-| C08 | covered | MVP / Integration Engineering | V1–V6 receipts exist (E4–E7); G3 design baselined (E8); G3-V1–V5 implementation proofs exist (E9); delivered gap explicit | G3-V6 live rehearsal (explicit spend authority); delivered receipts |
+| C08 | covered | MVP / Integration Engineering | V1–V6 receipts exist (E4–E7); G3 design baselined (E8); G3-V1–V5 implementation proofs exist (E9); MCP Core backend planned (F6, Phase E); delivered gap explicit | G3-V6 live rehearsal (explicit spend authority); Phase E MCP Core backend (future); delivered receipts |
 | C09 | deferred | GTM / Product Manager | No channel yet | First external user |
 | C10 | covered | TAD lanes / Integration Engineering | Lane workflow, refusal receipts as incident surface | END receipt |
 | C11 | not-applicable | Operator (reviewer) | Solo-operator internal slice; no entity/hiring change | New external obligation |
@@ -312,16 +317,16 @@ Explicitly deferred (PAG-070): this is an internal interoperability slice with n
 | C13 | not-applicable | Operator (reviewer) | Bootstrap; no capital ask | Funding decision |
 | C14 | covered | Context + lanes / Integration Engineering | Scope, bounds, checks named; Phase B and Phase C LAND/END receipts exist (E5–E7) | Phase D receipts |
 | C15 | deferred | GTM / Product Manager | No audience projection requested | Deck/plan request |
-| C16 | covered | Roadmap + gaps / Integration Engineering | Thresholds, successor trigger named; Phases B and C exited on E4–E7 | Phase D entry |
+| C16 | covered | Roadmap + gaps / Integration Engineering | Thresholds, successor trigger named; Phases B and C exited on E4–E7; Phase E (MCP Core backend) planned | Phase D/E entry |
 
-Counts: 16/16 dispositioned; covered 10; deferred 4 (C02, C09, C12, C15); not-applicable 2 (C11, C13). Covered applicable domains: 10/14. A linked heading alone proves no VCC; V1–V6 are evidenced (E4–E7) and G3-V1–V5 are evidenced (E9); delivered claims remain unevidenced.
+Counts: 16/16 dispositioned; covered 10; deferred 4 (C02, C09, C12, C15); not-applicable 2 (C11, C13). Covered applicable domains: 10/14. A linked heading alone proves no VCC; V1–V6 are evidenced (E4–E7) and G3-V1–V5 are evidenced (E9); V7 (MCP Core backend) is planned and `undocumented` (Phase E); delivered claims remain unevidenced.
 
 ## Evidence
 
 | ID | Evidence | Result |
 |---|---|---|
 | E1 | Source inspection at `agentic-gateway` main `d5bf08c`: `connectors/lark-cli.mjs`, `connectors/whatsapp-cloud.mjs`, `mcp/tools.mjs` (Tier 2 gate via `AGENTIC_GATEWAY_ENABLE_TIER2`), `mcp/tools-messaging.mjs` | Confirms reuse surfaces: injectable exec bridge, tier annotations, registry composition |
-| E2 | Session plugin manifest: `alibabacloud-core@qoder-marketplace` exposes ten skills and no bundled MCP server | Confirms the plugin is authoring guidance; execution surface is the host `aliyun` CLI or an operator-configured MCP Core server |
+| E2 | Session plugin manifest inspected at `alibabacloud-core@qoder-marketplace` 1.0.37: ten authoring skills plus a bundled constrained MCP Core server (`mcp.json`: `alibabacloud-core`, stdio, `uvx alibabacloud.mcp-proxy@latest`) exposing the `AlibabaCloud___*` OpenAPI tools (`SearchApis`/`GetApiDefinition`/`ListApis`/`ListProducts`/`ListProductRegions`/`GenerateCLICommand`/`CallCLI`/`RunScript`/`GetTask`/`RunIaC`/`GetPresignedUrl`/`SearchDocuments`/`GetDocument`/`GetDocumentTree`/`GrepDocuments`) | Confirms the plugin ships both authoring guidance and a remote MCP Core execution surface; the current MVP still bridges only the host `aliyun` CLI (ADR-2), and the MCP Core backend is the planned future increment (F6, Phase E) |
 | E3 | `docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md` at the same revision | Confirms the joined-record precedent and rung-split discipline |
 | E4 | Lane-local full suite `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` at lane head `68fb9f47d209a8387a6dfd3139759aa2e9cdf1b8` (worktree `device-0232231d4a19--alibaba-cloud-core-mvp`): 536 tests, 536 pass, 0 fail, 0 skipped; includes `test/alibaba-cloud-core.test.mjs` (10 tests) and `test/alibaba-cloud-core-mcp.test.mjs` (7 tests) | V1–V5 proven with injectable mocked `execFileImpl`; zero live dispatch, zero credential read |
 | E5 | PR #129 Integration Gate green (run `49939808879`, job `153924595655`) at exact head `68fb9f47d209a8387a6dfd3139759aa2e9cdf1b8`; squash-merged to protected `main` as `f45544550dbd1f758d97fe686d4fecd899d3919a` | V1–V5 receipts integrated at revision `f4554455`; 11 changed paths match the merged tree exactly |
@@ -336,7 +341,7 @@ No delivered evidence exists yet; any delivered claim waits on remote receipts. 
 
 ### Readiness statement
 
-This slice is **runtime-ready locally, read-only only**: `local_rung` is `runtime-ready` on E4–E7 — V1–V5 proven with mocked exec and green CI at `f4554455`, V6 proven by one operator-authorized live read-only rehearsal at connector revision `16ec1668` (receipt merged at `7893dc1e1fd9d0f683e5a6c078853986f30727f9`). `delivered_rung` remains `undocumented`: no deployment or remote receipt exists. The G3 chargeable gate is implemented and `dev-proven` with mocked exec at `68ab56a4` (E9, G3-V1–V5); it stays fail-closed, and no live chargeable operation is proven or authorized before G3-V6 is evidenced under separate, explicit operator spend authority.
+This slice is **runtime-ready locally, read-only only**: `local_rung` is `runtime-ready` on E4–E7 — V1–V5 proven with mocked exec and green CI at `f4554455`, V6 proven by one operator-authorized live read-only rehearsal at connector revision `16ec1668` (receipt merged at `7893dc1e1fd9d0f683e5a6c078853986f30727f9`). `delivered_rung` remains `undocumented`: no deployment or remote receipt exists. The G3 chargeable gate is implemented and `dev-proven` with mocked exec at `68ab56a4` (E9, G3-V1–V5); it stays fail-closed, and no live chargeable operation is proven or authorized before G3-V6 is evidenced under separate, explicit operator spend authority. The MCP Core execution backend is a planned future increment (F6, G5, Phase E) at `undocumented`; it requires a new ADR plus credential-boundary review and mocked-transport proof before any implementation, and no MCP Core connection or dispatch is proven or authorized by this revision.
 
 ### Open gaps
 
@@ -346,7 +351,8 @@ This slice is **runtime-ready locally, read-only only**: `local_rung` is `runtim
 | G2 operator CLI authority | runtime-ready | undocumented | Closed locally by E7 (host `aliyun-cli` 3.6.6, operator-configured profile, one live read-only rehearsal); delivered receipt still missing |
 | G3 chargeable gate | dev-proven | undocumented | Design closed by E8 (`daae0738`); G3-V1–V5 proven with mocked exec at `68ab56a4` (E9); G3-V6 live chargeable rehearsal and explicit operator spend authority still missing; delivered receipt still missing |
 | G4 economic validation | undocumented | undocumented | TTV validation, support cost, WTP evidence |
+| G5 MCP Core execution backend | undocumented | undocumented | Planned future increment (F6, Phase E); needs a new ADR + credential-boundary review, a backend abstraction + MCP Core adapter, mocked-MCP-transport proof (V7), and operator MCP Core connection authority; chargeable stacks reuse the G3 recorded-estimate gate; no implementation authorized by this revision |
 
 ### Next bounded action
 
-Phase C is complete (E7), G3 is closed at the design level (E8), and the G3 implementation lane proved G3-V1–V5 with mocked exec at `68ab56a4` (E9). Next bounded action: G3-V6 — one operator-authorized live chargeable rehearsal (quote equals order amount, costLog + OrderId + reconciliation entry) — only under separate, explicit operator spend authority; never implied by the design or the implementation proofs. Phase D Should extensions only on a named demand signal. Any delivered-rung claim requires a separate operator-instructed delivery lane with remote receipts; none is authorized by this revision.
+Phase C is complete (E7), G3 is closed at the design level (E8), and the G3 implementation lane proved G3-V1–V5 with mocked exec at `68ab56a4` (E9). Next bounded action: G3-V6 — one operator-authorized live chargeable rehearsal (quote equals order amount, costLog + OrderId + reconciliation entry) — only under separate, explicit operator spend authority; never implied by the design or the implementation proofs. Phase D Should extensions only on a named demand signal. Phase E (MCP Core execution backend, F6) is a future, demand-gated increment that first requires a new ADR plus a credential-boundary review (the MCP Core server is remote and server-side-credentialed, unlike the host CLI bridge); it is not authorized by this revision. Any delivered-rung claim requires a separate operator-instructed delivery lane with remote receipts; none is authorized by this revision.
