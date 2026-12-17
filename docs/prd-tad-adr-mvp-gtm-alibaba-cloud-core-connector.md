@@ -1,0 +1,346 @@
+---
+title: "Capability gateway — reference implementation: agentic-gateway Alibaba Cloud Core"
+doc_type: "PRD-TAD-ADR-MVP-GTM"
+version: "1.0.0"
+revision: "1.0.0"
+prd_revision: "1.0.0"
+tad_revision: "1.0.0"
+adr_revision: "1.0.0"
+mvp_revision: "1.0.0"
+gtm_revision: "1.0.0"
+date: "2026-12-17"
+lang: "en-US"
+frontmatter_contract: "required"
+owner: "Integration Engineering"
+continuity_id: "portable-capability-gateway-alibaba-cloud-core"
+local_rung: "undocumented"
+delivered_rung: "undocumented"
+lane: "authoring"
+universal_scope: false
+worktree_id: "device-0232231d4a19--alibaba-cloud-core-connector"
+agent_id: "integration-engineer"
+---
+
+# Capability gateway — reference implementation: agentic-gateway Alibaba Cloud Core
+
+## Context and authority
+
+**Join:** `portable-capability-gateway-alibaba-cloud-core@1.0.0`. All five section roles consume this one revision. This document specifies one bounded connector slice inside `agentic-gateway`: a host-bound Alibaba Cloud CLI capability exposed through the shared MCP registry with Tier 1 offline inspection and Tier 2 fail-closed read-only invocation. Provider and plugin names appear only as this reference implementation; the surrounding Gateway transport, registry, and tier contracts remain provider-neutral. No generic multi-cloud abstraction is claimed.
+
+**0:** An operator using the Alibaba Cloud Core plugin (reference implementation: `alibabacloud-core@qoder-marketplace`, ten authoring skills, no bundled MCP server) can get CLI guidance and command suggestions, but has no Gateway-owned, inspectable, credential-safe invocation path comparable to the existing WhatsApp Cloud and Lark CLI connectors. Problem evidence is this operator request and the observed integration duplication across prior connector lanes; it is not market demand. Pain remains `unvalidated` economically.
+
+**1:** One joined record that grounds the reuse surfaces, specifies the connector contract, tier gating, and fail-closed boundaries, and defines the smallest evidenced MVP slice with named checks. Target outcome: an operator can inspect an exact `aliyun` CLI command offline and, under explicit Tier 2 authority, dispatch one allowlisted read-only call with a typed result and cost log. Acceptance is V1–V5 below; observation period is the implementation lane plus one operator rehearsal.
+
+**Authority:** Local source inspection and bounded authoring only. This lane writes one document. No live Alibaba Cloud call, no credential binding, no deployment, and no chargeable operation is authorized by this artifact. `local_rung` and `delivered_rung` both remain `undocumented` until Evidence References exist.
+
+## PRD
+
+### Purpose, scope, and user stories
+
+Target operator: an integration owner who already runs Gateway transports and holds an Alibaba Cloud account. Target developer: a host owner who binds the `aliyun` CLI and credentials. Beneficiary: MCP clients that need safe inspection and bounded read-only cloud queries.
+
+| Feature | MoSCoW | User story | Acceptance intent |
+|---|---|---|---|
+| F1 offline describe/build | Must | As an operator, I want deterministic offline command building so I can inspect exact outbound `aliyun` argv without holding secrets or dispatching | Build path is inspectable, stable, and network-free |
+| F2 shared MCP registry exposure | Must | As a developer, I want `gateway.alibaba_cloud_core.describe` and `build_command` at Tier 1 and `call` at Tier 2 so the capability is reachable through existing Gateway discovery | Registry lists and executes the bounded tools under existing profile filtering |
+| F3 fail-closed live-call gate | Must | As a host owner, I want live calls restricted to a read-only allowlist with explicit confirmation so no chargeable or write operation dispatches by default | Missing Tier 2 authority, allowlist miss, or missing confirmation returns a typed refusal before exec |
+| F4 typed harness envelope | Must | As an operator, I want typed inputs, typed outputs, an emitted cost log, and a stated fallback for every invocation | Timeout, buffer cap, and typed error codes match the existing CLI-bridge contract |
+| F5 multi-account resolution | Should | As an operator with a Resource Directory, I want explicit account-alias resolution and assume-role selection so queries target the intended member account | Unknown alias refuses; assume path requires an explicit account identifier |
+
+Won't (this increment): Terraform/RunIaC generation or import, RunScript Python generation, write or chargeable operations, credential storage or rotation, a new remote deployment surface, and skill discovery. These are recorded, not silently dropped.
+
+### Pain-point-to-feature mapping
+
+| Feature | Pain point | Hook | Break | Fix | Close | Min-time-resource-max-value note |
+|---|---|---|---|---|---|---|
+| F1 | Hand-assembled `aliyun` commands fail on parameter syntax and cost retry cycles; plugin suggestions are not a Gateway-owned inspectable contract | "Inspect the exact command before anything runs" | Today no Gateway surface projects exact argv offline | Offline `describe`/`build_command` over a bounded contract table | Exact argv plus tool contract returned with zero dispatch | Reuse `connectors/lark-cli.mjs` bridge shape and `mcp/schemas.mjs` helpers; new delta is only the Alibaba Cloud contract table |
+| F3 | Agent-triggered cloud calls can spend money or mutate resources without cost authority | "No spend or mutation without an explicit gate" | Generic call surfaces can dispatch chargeable operations | Read-only allowlist + Tier 2 gate + `confirmCall` before exec | Typed refusal receipt precedes any exec; cost log emitted on success | Reuse existing Tier 1/Tier 2 gating in `mcp/tools.mjs`; new delta is the allowlist and refusal codes |
+
+Pain evidence: operator request plus prior connector-lane duplication (scoped problem evidence). WTP unmeasured; no `demand-proven` claim.
+
+### Success metrics and time-to-value
+
+| Metric | Target | Method |
+|---|---|---|
+| TTV | ≤ 10 minutes from clean lane checkout to first inspectable offline command on a host with the `aliyun` CLI installed | Estimate at Phase 0; validate on a clean environment before Phase 3 sign-off |
+| Inspection cost | 0 tokens and $0 for every describe/build/read route | Tier 1 offline path; registry test asserts no exec |
+| Dispatch safety | 0 chargeable or write dispatches without a future explicit gate | Allowlist test with mocked exec asserts refusal before exec |
+
+### Success criteria (VCCs)
+
+| VCC | Measurable end state | Check | Current state |
+|---|---|---|---|
+| V1 | `describe` lists the bounded tool contracts with no network and no credential read | `node --test test/alibaba-cloud-core.test.mjs` (describe suite) | Not yet evidenced |
+| V2 | `build_command` projects exact `aliyun` argv from typed args and rejects secret-bearing arguments | Same file, build suite | Not yet evidenced |
+| V3 | Shared registry lists describe/build at Tier 1 and exposes `call` only under Tier 2 | `node --test test/alibaba-cloud-core-mcp.test.mjs` plus `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` | Not yet evidenced |
+| V4 | Live call refuses before exec on missing Tier 2, allowlist miss, missing `confirmCall`, or unavailable CLI/identity; errors are typed | Mocked-exec suite in `test/alibaba-cloud-core.test.mjs` | Not yet evidenced |
+| V5 | Account-alias resolution refuses unknown aliases; assume path requires an explicit account identifier | Same file, multi-account suite | Not yet evidenced |
+| V6 | One live read-only call against an operator-configured `aliyun` CLI returns a typed result and cost log | Operator rehearsal receipt, exact revision named | Not yet evidenced; requires operator authority |
+
+## TAD
+
+### Architecture and component inventory
+
+Shape vocabulary for all diagrams: rectangle = service/component, rounded = external actor, diamond = decision, database = store, double edge = boundary gateway.
+
+| Component | File / owner | Reuse-or-new | Role |
+|---|---|---|---|
+| CLI bridge contract | `connectors/alibaba-cloud-core.mjs` + `.d.mts` (agentic-gateway) | New; pattern reused from `connectors/lark-cli.mjs` | Validate typed args, build argv, single dispatch via `execFile`, project JSON, emit cost log |
+| Cloud tool specs | `mcp/tools-cloud.mjs` (agentic-gateway) | New module; composed by existing `mcp/tools.mjs` like `mcp/tools-messaging.mjs` | `gateway.alibaba_cloud_core.describe`, `build_request`-style `build_command`, Tier 2 `call` |
+| Shared registry | `mcp/tools.mjs` (agentic-gateway) | Reuse unchanged contract | Tier gating (`AGENTIC_GATEWAY_ENABLE_TIER2=1`), profile filtering, annotations from `mcp/schemas.mjs` |
+| Tests | `test/alibaba-cloud-core.test.mjs`, `test/alibaba-cloud-core-mcp.test.mjs` | New; node --test pattern reused | V1–V5 with injectable `execFileImpl`, no live dispatch |
+| Lane lifecycle | `agentic-os` (node_modules dependency) | Reuse unchanged | START/LAND/END, checks, receipts |
+| Portable skill projection | `agentic-skills` catalog via existing Gateway refresh flow | Reuse; deferred (Should) | Optional projection of plugin guidance skills; no second skill owner |
+
+One owning component per capability; no second registry, store, or ledger is introduced.
+
+### Runtime topology
+
+**Diagram D1** · Class: Runtime topology · Notation: flowchart TB · Version: 1 — 2026-12-17
+**Caption**: Credentials never cross the operator-host boundary; the Gateway bridge passes argv only, and the Tier 2 gate is the single boundary gateway to live dispatch.
+
+```mermaid
+flowchart TB
+  subgraph caller_boundary["Caller boundary"]
+    client("MCP client<br/>(agent or operator)")
+  end
+  subgraph gateway_host["Gateway host boundary"]
+    http["server.mjs<br/>/mcp surface"]
+    registry["mcp/tools.mjs<br/>shared registry"]
+    cloudtools["mcp/tools-cloud.mjs<br/>cloud tool specs"]
+    bridge["connectors/alibaba-cloud-core.mjs<br/>typed CLI bridge"]
+  end
+  subgraph operator_host["Operator host boundary — credentials stay here"]
+    cli["aliyun CLI<br/>host binary"]
+    profiles[("CLI profile store<br/>host-owned credentials")]
+  end
+  subgraph provider_boundary["Provider boundary"]
+    api("Alibaba Cloud OpenAPI<br/>reference implementation")
+  end
+  client -->|"MCP request"| http
+  http --> registry
+  registry --> cloudtools
+  cloudtools ==>|"Tier 2 gate"| bridge
+  bridge -->|"execFile argv — no secrets in args"| cli
+  cli --> profiles
+  cli -->|"HTTPS"| api
+```
+
+| Node | Boundary | Role | Trust note |
+|---|---|---|---|
+| client | Caller | Issues MCP requests | Untrusted args; never carries secrets |
+| http | Gateway host | Serves `/mcp` | Existing transport, unchanged |
+| registry | Gateway host | Tier gating and profile filtering | Reused contract |
+| cloudtools | Gateway host | Bounded tool specs | New module, existing composition |
+| bridge | Gateway host | Typed argv build and single dispatch | New connector; no credential read |
+| cli | Operator host | Executes `aliyun` | Host-owned binary and identity |
+| profiles | Operator host | Credential store | Never read or projected by the bridge |
+| api | Provider | Fulfills read-only OpenAPI calls | Reached only by the CLI |
+
+### Orchestration / harness flow
+
+**Diagram D2** · Class: Orchestration / harness flow · Notation: flowchart LR · Version: 1 — 2026-12-17
+**Caption**: Every request terminates in either an offline projection or a typed refusal unless the Tier 2 gate, read-only allowlist, and explicit confirmation all pass; exactly one bounded dispatch is possible per call.
+
+```mermaid
+flowchart LR
+  req("Caller request") --> tier{"Tier gate"}
+  tier -->|"Tier 1"| build["Offline describe /<br/>build_command"]
+  build --> proj["Typed projection<br/>+ cost log"]
+  tier -->|"Tier 2 enabled"| allow{"Read-only allowlist<br/>+ confirmCall?"}
+  allow -->|"missing"| refuse["Typed refusal<br/>before exec"]
+  allow -->|"pass"| exec["Single CLI dispatch<br/>timeout + buffer cap"]
+  exec --> proj
+  proj --> out("Caller response")
+```
+
+| Stage | Owner | Bound | Failure mode |
+|---|---|---|---|
+| Tier gate | `mcp/tools.mjs` | Tier 2 off by default | `call` absent from listing |
+| Offline build | connector | 0 network, 0 credential reads | Typed validation error |
+| Allowlist + confirm | connector | Read-only tools only; `confirmCall === true` | Typed refusal before exec |
+| Dispatch | connector via `execFile` | One dispatch per call; timeout ≤ 300 s; maxBuffer 512 kB; no auto-retry | Typed `CLI_REQUEST_FAILED` / `INVALID_JSON` |
+| Projection | connector | Typed output + emitted cost log (duration, exit, bytes) | Fallback: refusal receipt, never partial silent success |
+
+The loop bound is structural: one request → at most one dispatch → one projection; there is no iterative agent loop inside the connector. A harness retrying on failure is bounded by the caller's own max-iteration budget and the two-failed-fixes restart rule.
+
+### Flow classification
+
+| Flow type | Disposition | Reason |
+|---|---|---|
+| User workflow | Not applicable | Single operator role; the request/response order is fully specified by D2; no multi-actor event sequence exists in this slice |
+| Workflow (system) | Covered by D2 | Tier gate → allowlist → dispatch order is the system workflow |
+| Data flow | Not applicable | No persistence or transformation pipeline; request/response projection is inline and specified by the D2 stage table and the bridge contract |
+| Orchestration / harness | D2 | AI control path from caller to dispatch to projection |
+| Topology | D1 | Four runtime boundaries with a credential trust boundary |
+
+### Boundaries
+
+- Credentials remain host-owned in the `aliyun` CLI profile store; caller arguments never carry secret material; the bridge never reads profile files.
+- Live dispatch is fail-closed: Tier 2 must be explicitly enabled, the tool must be on the read-only allowlist, and `confirmCall` must be true. Any miss returns a typed refusal before exec.
+- Write, chargeable, Terraform/RunIaC, and RunScript operations are refused in this increment. A future chargeable gate must require a recorded cost estimate plus explicit confirmation; the plugin's cost-estimation guidance is authoring input, not a provider-backed $0 billing cap.
+- $0 FOSS runtime bounds apply: <600 lines per file, <500 kB per chunk; no new paid dependency.
+- This authoring lane makes no live cloud call. Local runtime readiness and delivered production proof remain separate rungs.
+
+### Invocation Register
+
+| Route | Identity | Tier | Cost |
+|---|---|---|---|
+| MCP tool | `gateway.alibaba_cloud_core.describe` | 1 | 0 tokens, offline |
+| MCP tool | `gateway.alibaba_cloud_core.build_command` | 1 | 0 tokens, offline |
+| MCP tool | `gateway.alibaba_cloud_core.call` | 2, gated | Host CLI execution; read-only allowlist |
+
+No `/`, `#`, or `@` route is added by this slice; federation stays on the existing MCP surface.
+
+### Lanes and Deploy Boundary Register
+
+| Lane | Surface | State |
+|---|---|---|
+| authoring | This document and the future connector lane in `agentic-gateway` | Open; writes only reserved paths |
+| mirror | Protected `main` via reviewed PR and required CI | Closed to authoring commands |
+| delivery | Existing guarded Cloudflare Worker release path | Closed; no new remote surface in this increment |
+
+| Boundary | Gate | State |
+|---|---|---|
+| authoring → mirror | Named checks green at exact head, review, Integration Receipt | Closed until LAND/END receipts exist |
+| mirror → delivery | Operator instruction, exact protected revision, cost/quota authority, rollback target | Closed; no operator instruction exists |
+
+### Related repository integration
+
+| Repo | Join | Change |
+|---|---|---|
+| agentic-gateway | Sole owner of connector, tool specs, tests | This record + successor implementation lane |
+| agentic-os | Lifecycle governance via existing `node_modules/agentic-os` | None; reuse START/LAND/END and checks |
+| agentic-skills | Portable skill catalog; existing refresh flow | None now; optional Should projection later, single owner preserved |
+| agentic-base | Settings host adapter is the future credential-binding UI surface | None; named as a gap, not a dependency of the MVP |
+
+## ADR
+
+### ADR-1: Reuse the shared MCP registry and tier gating
+
+**Decision:** Compose a new `mcp/tools-cloud.mjs` module into the existing `mcp/tools.mjs` registry, mirroring `mcp/tools-messaging.mjs`.
+**Alternatives:** a standalone Alibaba Cloud MCP registry; a private non-shared invocation path.
+**Why:** Preserves interoperability, profile filtering, and Tier 2 semantics already proven by the WhatsApp and Lark slices; avoids a second invocation model (`duplicate-owner`).
+**Consequences:** The slice inherits transport semantics and gating unchanged. Revisit if the registry contract itself changes.
+
+### ADR-2: Host CLI bridge instead of a direct SDK or OpenAPI HTTP client
+
+**Decision:** Bridge the host `aliyun` CLI via injectable `execFile`, following `connectors/lark-cli.mjs`.
+**Alternatives:** typed product SDKs in-process; generic OpenAPI HTTP signing in the Worker.
+**Why:** Credentials stay in the host profile store, no new dependency or signing code enters the bundle, $0 runtime bounds hold, and the pattern is already test-proven. SDK/HTTP paths would pull credential handling and bundle weight into the Gateway.
+**Consequences:** A host with the configured CLI is required for live calls; the Worker-delivered surface keeps only the offline Tier 1 path unless a host bridge is present. Revisit if a delivered live-call requirement appears; that needs a new ADR and credential-boundary review.
+
+### ADR-3: Fail-closed read-only allowlist; chargeable gate deferred
+
+**Decision:** MVP dispatches only allowlisted read-only tools under Tier 2 plus `confirmCall`. Write/chargeable operations refuse outright; a future gate must pair a recorded cost estimate with explicit confirmation.
+**Alternatives:** open call surface with confirmation only; per-tool billing caps claimed from plugin guidance.
+**Why:** Plugin cost-estimation guidance is not provider-backed billing authority; an open surface risks spend without evidence (`unproven-claim`).
+**Consequences:** `local_rung` can advance on mocked and live read-only proof while `delivered_rung` stays `undocumented` until remote receipts exist. Recovery: any observed unsafe dispatch trips the allowlist test and blocks the lane.
+
+## MVP
+
+### Smallest complete slice
+
+1. Offline `describe` and `build_command` over a bounded read-only contract table (V1, V2).
+2. Shared registry exposure with Tier 1/Tier 2 split (V3).
+3. Fail-closed live gate with typed refusals and cost log, proven with mocked exec (V4).
+4. Explicit multi-account resolution refusals (V5, Should).
+5. One operator-rehearsed live read-only call (V6) — only after operator authority exists.
+
+### Demo beat table (F1/F3, budget 5 minutes)
+
+| Beat | Bound | Content |
+|---|---|---|
+| Hook | 30 s | "Inspect the exact cloud command before anything runs" |
+| Probe | 60 s | Show a hand-written CLI attempt failing on parameter syntax |
+| Reveal | 60 s | V1/V2: offline `build_command` returns exact argv, zero dispatch |
+| [domain action] | 90 s | Operator runs `gateway.alibaba_cloud_core.call` on an allowlisted read-only tool; show the cost log; then show a non-allowlisted tool refusing before exec (V4) |
+| Close | 60 s | Rung split: local proof vs delivered proof; no spend without a gate |
+
+Sum of bounds = 300 s, within the 5-minute feature budget. Reveal anchors to V1/V2; the domain action is the product's own MCP invocation, not a hardcoded channel.
+
+### Current rung
+
+- **Local rung:** `undocumented` — no implementation exists yet; V1–V5 checks are named but unrun.
+- **Delivered rung:** `undocumented` — no deployment, no live provider receipt.
+
+## GTM
+
+### Immediate value path
+
+Reduced integration effort for operators already using Gateway transports who want a credential-safe Alibaba Cloud read capability without a second runtime model. Not a market-validated product by itself.
+
+### Buyer and offer hypothesis
+
+| Dimension | Current state |
+|---|---|
+| Buyer | Hypothesized integration owner / technical operator |
+| Pain frequency | Observed technically (this request, prior lanes), not economically measured |
+| WTP | Unverified |
+| Delivery mode | Local host bridge; existing Cloudflare Free target for the offline surface only |
+| First-dollar path | Not evidenced in this revision |
+
+### Monetization
+
+Explicitly deferred (PAG-070): this is an internal interoperability slice with no monetization mechanism in this increment. `mechanism-proven` and `demand-validated` are both untracked; no first-dollar claim is made. Nearest hypothetical stream, if external demand appears: paid integration support for multi-cloud connector setups — ranked after any evidenced pain, not before.
+
+### Roadmap
+
+| Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
+|---|---|---|---|---|---|
+| A: baselined joined record (this lane) | Operator request / 1 | WhatsApp/Lark doc precedent / one doc / Integration Engineering | Lane admission / doc checks green at reviewed head | ≤ 1 h active; $0; ≤ 600 lines | If checks fail twice on the same cause, record learning, restart clean |
+| B: connector MVP (V1–V5) | Same pain / 1 | lark-cli bridge + tier gating / connector, specs, tests / Integration Engineering | A baselined / V1–V5 evidence references | ≤ 4 h active; ≤ 60 k tokens; $0; <600 L/file | Two failed fixes of one check → clean-context restart; allowlist regression blocks lane |
+| C: live read-only proof (V6) | Same pain / 1 | B receipt / rehearsal receipt / operator | External wait: operator-configured `aliyun` CLI + account authority; recheck on operator confirmation | ≤ 30 min active; read-only; $0 target, no billing claim | No authority → stay at B rung; no chargeable call ever |
+| D: Should extensions (multi-account depth, skill projection) | Hypothesis / 2 | F5 + agentic-skills refresh / delta per extension / Integration Engineering | B accepted + named demand signal / new VCCs per extension | Re-estimated at entry | Won't items stay Won't until a new increment records them |
+
+## Coverage record (C01–C16)
+
+| ID | Disposition | Source / owner | Evidence or gap | Next check |
+|---|---|---|---|---|
+| C01 | covered | PRD / Product Manager | Pain recorded, `unvalidated` economically | First external user signal |
+| C02 | deferred | GTM / Product Manager | No sizing; internal slice | Revisit at first external buyer signal |
+| C03 | covered | GTM + ADR-2 / Product Manager | Offer and alternatives recorded | MVP acceptance |
+| C04 | covered | PRD / Product Manager | Stories, VCCs, offline reach; TTV estimate | TTV clean-environment validation |
+| C05 | covered | TAD / System Architect | D1, D2, inventory, boundaries | Implementation lane grounding |
+| C06 | covered | TAD boundaries / System Architect | Secret-leak and spend threat cases; typed fallback | V4 mocked refusal suite |
+| C07 | covered | ADR-1..3 / System Architect | Alternatives, consequences, revisit triggers | Any contract change |
+| C08 | covered | MVP / Integration Engineering | Slice defined; evidence gap explicit (all VCCs unrun) | V1–V5 receipts |
+| C09 | deferred | GTM / Product Manager | No channel yet | First external user |
+| C10 | covered | TAD lanes / Integration Engineering | Lane workflow, refusal receipts as incident surface | END receipt |
+| C11 | not-applicable | Operator (reviewer) | Solo-operator internal slice; no entity/hiring change | New external obligation |
+| C12 | deferred | GTM / Product Manager | Serving cost = host CLI, $0 runtime; no unit economics | Monetization revisit |
+| C13 | not-applicable | Operator (reviewer) | Bootstrap; no capital ask | Funding decision |
+| C14 | covered | Context + lanes / Integration Engineering | Scope, bounds, checks named; receipts pending (gap) | LAND/END receipts |
+| C15 | deferred | GTM / Product Manager | No audience projection requested | Deck/plan request |
+| C16 | covered | Roadmap + gaps / Integration Engineering | Thresholds, successor trigger named | Phase B entry |
+
+Counts: 16/16 dispositioned; covered 10; deferred 4 (C02, C09, C12, C15); not-applicable 2 (C11, C13). Covered applicable domains: 10/14. A linked heading alone proves no VCC; all VCCs remain unevidenced.
+
+## Evidence
+
+| ID | Evidence | Result |
+|---|---|---|
+| E1 | Source inspection at `agentic-gateway` main `d5bf08c`: `connectors/lark-cli.mjs`, `connectors/whatsapp-cloud.mjs`, `mcp/tools.mjs` (Tier 2 gate via `AGENTIC_GATEWAY_ENABLE_TIER2`), `mcp/tools-messaging.mjs` | Confirms reuse surfaces: injectable exec bridge, tier annotations, registry composition |
+| E2 | Session plugin manifest: `alibabacloud-core@qoder-marketplace` exposes ten skills and no bundled MCP server | Confirms the plugin is authoring guidance; execution surface is the host `aliyun` CLI or an operator-configured MCP Core server |
+| E3 | `docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md` at the same revision | Confirms the joined-record precedent and rung-split discipline |
+
+No implementation or runtime evidence exists yet; this record is specification only.
+
+## Readiness, gaps, and next action
+
+### Readiness statement
+
+This slice is **specified, not implemented**: both rungs are `undocumented`. The reuse surfaces are grounded (E1–E3); no VCC has an Evidence Reference yet.
+
+### Open gaps
+
+| Gap | Local rung | Delivered rung | Missing evidence |
+|---|---|---|---|
+| G1 connector implementation | undocumented | undocumented | V1–V5 check receipts in a successor lane |
+| G2 operator CLI authority | undocumented | undocumented | Host `aliyun` CLI configured; account identity and read-only authority for V6 |
+| G3 chargeable-gate design | undocumented | undocumented | Cost-estimate source and confirmation contract before any write expansion |
+| G4 economic validation | undocumented | undocumented | TTV validation, support cost, WTP evidence |
+
+### Next bounded action
+
+Open a successor implementation lane consuming `portable-capability-gateway-alibaba-cloud-core@1.0.0`, scoped to the connector, tool specs, and tests only, with V1–V5 as bounded RAO Steps. V6 waits on operator authority; no chargeable operation is authorized at any rung before G3 closes.
