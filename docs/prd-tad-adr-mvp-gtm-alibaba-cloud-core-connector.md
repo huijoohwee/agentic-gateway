@@ -1,8 +1,8 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway Alibaba Cloud Core"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.2.0"
-revision: "1.2.0"
+version: "1.3.0"
+revision: "1.3.0"
 prd_revision: "1.2.0"
 tad_revision: "1.0.0"
 adr_revision: "1.0.0"
@@ -17,7 +17,7 @@ local_rung: "runtime-ready"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--alibaba-cloud-core-v6-doc-rung"
+worktree_id: "device-0232231d4a19--alibaba-cloud-core-g3-closure-doc"
 agent_id: "integration-engineer"
 ---
 
@@ -25,7 +25,7 @@ agent_id: "integration-engineer"
 
 ## Context and authority
 
-**Join:** `portable-capability-gateway-alibaba-cloud-core@1.2.0`. All five section roles consume this one revision. Revision 1.1.0 recorded the Phase B implementation receipts (E4–E6); revision 1.2.0 records the Phase C live read-only rehearsal receipt (E7). The implementation lane consumed the baselined `@1.0.0` specification unchanged. This document specifies one bounded connector slice inside `agentic-gateway`: a host-bound Alibaba Cloud CLI capability exposed through the shared MCP registry with Tier 1 offline inspection and Tier 2 fail-closed read-only invocation. Provider and plugin names appear only as this reference implementation; the surrounding Gateway transport, registry, and tier contracts remain provider-neutral. No generic multi-cloud abstraction is claimed.
+**Join:** `portable-capability-gateway-alibaba-cloud-core@1.3.0`. All five section roles consume this one revision. Revision 1.1.0 recorded the Phase B implementation receipts (E4–E6); revision 1.2.0 recorded the Phase C live read-only rehearsal receipt (E7); revision 1.3.0 records G3 design-level closure on the baselined chargeable-gate design record (E8). The implementation lane consumed the baselined `@1.0.0` specification unchanged. This document specifies one bounded connector slice inside `agentic-gateway`: a host-bound Alibaba Cloud CLI capability exposed through the shared MCP registry with Tier 1 offline inspection and Tier 2 fail-closed read-only invocation. Provider and plugin names appear only as this reference implementation; the surrounding Gateway transport, registry, and tier contracts remain provider-neutral. No generic multi-cloud abstraction is claimed.
 
 **0:** An operator using the Alibaba Cloud Core plugin (reference implementation: `alibabacloud-core@qoder-marketplace`, ten authoring skills, no bundled MCP server) can get CLI guidance and command suggestions, but has no Gateway-owned, inspectable, credential-safe invocation path comparable to the existing WhatsApp Cloud and Lark CLI connectors. Problem evidence is this operator request and the observed integration duplication across prior connector lanes; it is not market demand. Pain remains `unvalidated` economically.
 
@@ -304,7 +304,7 @@ Explicitly deferred (PAG-070): this is an internal interoperability slice with n
 | C05 | covered | TAD / System Architect | D1, D2, inventory, boundaries | Implementation lane grounding |
 | C06 | covered | TAD boundaries / System Architect | Secret-leak and spend threat cases; typed fallback | V4 mocked refusal suite |
 | C07 | covered | ADR-1..3 / System Architect | Alternatives, consequences, revisit triggers | Any contract change |
-| C08 | covered | MVP / Integration Engineering | V1–V6 receipts exist (E4–E7); delivered gap explicit | G3 gate design; delivered receipts |
+| C08 | covered | MVP / Integration Engineering | V1–V6 receipts exist (E4–E7); G3 design baselined (E8); delivered gap explicit | G3 implementation proofs (G3-V1–V5); delivered receipts |
 | C09 | deferred | GTM / Product Manager | No channel yet | First external user |
 | C10 | covered | TAD lanes / Integration Engineering | Lane workflow, refusal receipts as incident surface | END receipt |
 | C11 | not-applicable | Operator (reviewer) | Solo-operator internal slice; no entity/hiring change | New external obligation |
@@ -327,14 +327,15 @@ Counts: 16/16 dispositioned; covered 10; deferred 4 (C02, C09, C12, C15); not-ap
 | E5 | PR #129 Integration Gate green (run `49939808879`, job `153924595655`) at exact head `68fb9f47d209a8387a6dfd3139759aa2e9cdf1b8`; squash-merged to protected `main` as `f45544550dbd1f758d97fe686d4fecd899d3919a` | V1–V5 receipts integrated at revision `f4554455`; 11 changed paths match the merged tree exactly |
 | E6 | Protected-push Integration run `49940041513` green at `f45544550dbd1f758d97fe686d4fecd899d3919a`; agentic-os dev-release receipt `ready:true`, lane END `workspaceClosed:true` | Integrated revision re-proven on `main`; Phase B lane closed with merge, sync, and cleanup receipts |
 | E7 | `qualification/alibaba-cloud-core-v6-rehearsal.md` merged at `7893dc1e1fd9d0f683e5a6c078853986f30727f9` (PR #131): one confirmed `sts/GetCallerIdentity` dispatch via `callAlibabaCloudCoreTool` at connector revision `16ec1668`, host `aliyun-cli` 3.6.6, operator-configured default profile; costLog `{durationMs:236, stdoutBytes:209, exitCode:0, dispatched:true}`; result digest `sha256:73a02d59ff0e8d04cdf8ad908595d6b866cf2cd86238098cd6d1a3712d7aeb3c` (identity values redacted, public repo) | V6 proven: typed live read-only result plus emitted cost log; exactly one dispatch, credentials host-owned, G2 host-binding gap closed |
+| E8 | `docs/chargeable-gate-design-alibaba-cloud-core.md` merged at `daae0738d033de0a928fbc5f4a1535a09524adc7` (PR #133): decisions D1–D5 — provider-quote hierarchy (`--estimate-cost`, quote-only), digest-bound CostEstimateRecord (TTL ≤ 15 min, four cost natures, operator-supplied assumptions), one-confirmation-one-dispatch contract, single-step MVP scope, separate chargeable allowlist + gate ordering + typed refusals; G3-V1–V6 acceptance checks named but unrun | G3 closed at the design level: cost-estimate source and confirmation contract are baselined; the chargeable capability itself remains unimplemented and unproven |
 
-No delivered evidence exists yet; any delivered claim waits on remote receipts, and any write/chargeable expansion waits on G3.
+No delivered evidence exists yet; any delivered claim waits on remote receipts, and any write/chargeable expansion waits on G3 implementation proofs (G3-V1–V5) plus explicit operator spend authority (G3-V6).
 
 ## Readiness, gaps, and next action
 
 ### Readiness statement
 
-This slice is **runtime-ready locally, read-only only**: `local_rung` is `runtime-ready` on E4–E7 — V1–V5 proven with mocked exec and green CI at `f4554455`, V6 proven by one operator-authorized live read-only rehearsal at connector revision `16ec1668` (receipt merged at `7893dc1e1fd9d0f683e5a6c078853986f30727f9`). `delivered_rung` remains `undocumented`: no deployment or remote receipt exists, and no write or chargeable operation is proven or authorized before G3 closes.
+This slice is **runtime-ready locally, read-only only**: `local_rung` is `runtime-ready` on E4–E7 — V1–V5 proven with mocked exec and green CI at `f4554455`, V6 proven by one operator-authorized live read-only rehearsal at connector revision `16ec1668` (receipt merged at `7893dc1e1fd9d0f683e5a6c078853986f30727f9`). `delivered_rung` remains `undocumented`: no deployment or remote receipt exists. The G3 chargeable gate is baselined as a design (E8) but unimplemented: no write or chargeable operation is proven or authorized before G3-V1–V5 are evidenced and explicit operator spend authority exists.
 
 ### Open gaps
 
@@ -342,9 +343,9 @@ This slice is **runtime-ready locally, read-only only**: `local_rung` is `runtim
 |---|---|---|---|
 | G1 connector implementation | dev-proven | undocumented | Closed locally by E4–E6 (V1–V5 at `f4554455`); delivered receipt still missing |
 | G2 operator CLI authority | runtime-ready | undocumented | Closed locally by E7 (host `aliyun-cli` 3.6.6, operator-configured profile, one live read-only rehearsal); delivered receipt still missing |
-| G3 chargeable-gate design | undocumented | undocumented | Cost-estimate source and confirmation contract before any write expansion |
+| G3 chargeable-gate design | spec-complete | undocumented | Closed at design level by E8 (`daae0738`); implementation proofs G3-V1–V5 and explicit spend authority for G3-V6 still missing |
 | G4 economic validation | undocumented | undocumented | TTV validation, support cost, WTP evidence |
 
 ### Next bounded action
 
-Phase C is complete (E7). Next bounded action, in order: G3 chargeable-gate design (recorded cost estimate + explicit confirmation contract) before any write or chargeable expansion; Phase D Should extensions only on a named demand signal. Any delivered-rung claim requires a separate operator-instructed delivery lane with remote receipts; none is authorized by this revision.
+Phase C is complete (E7) and G3 is closed at the design level (E8). Next bounded action: a successor implementation lane consuming the chargeable-gate design at `daae0738`, proving G3-V1–V5 with mocked exec, scoped to the gate implementation and tests only. G3-V6 (one live chargeable rehearsal) requires separate, explicit operator spend authority — never implied by the design. Phase D Should extensions only on a named demand signal. Any delivered-rung claim requires a separate operator-instructed delivery lane with remote receipts; none is authorized by this revision.
