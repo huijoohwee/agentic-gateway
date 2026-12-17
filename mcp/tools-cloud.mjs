@@ -9,6 +9,12 @@ import {
   callAlibabaCloudCoreTool,
   callAlibabaCloudCoreChargeableTool,
 } from '../connectors/alibaba-cloud-core.mjs';
+import {
+  alibabaCloudCoreMcpTools,
+  alibabaCloudCoreMcpChargeableTools,
+  callAlibabaCloudCoreMcpTool,
+  callAlibabaCloudCoreMcpChargeableTool,
+} from '../connectors/alibaba-cloud-core-mcp.mjs';
 import { TIER1_ANNOTATIONS, TIER2_READ_ANNOTATIONS, createToolAnnotations } from './schemas.mjs';
 
 const PROFILE_SCHEMA = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]{1,64}$' });
@@ -136,6 +142,67 @@ export function buildAlibabaCloudCoreTier2Specs({ spec, obj, dynamicBag, ctx }) 
           connectorRevision: args.connectorRevision,
           env: ctx.env,
           ...(ctx.execFileImpl ? { execFileImpl: ctx.execFileImpl } : {}),
+          signal,
+        });
+      }),
+    ...buildAlibabaCloudCoreMcpTier2Specs({ spec, obj, dynamicBag, ctx }),
+  ];
+}
+
+// MCP Core execution backend (ADR-4). Read-only remote discovery/docs + read-only
+// CallCLI + GetTask ride the gated Tier 2 path (never the $0 offline Tier 1
+// surface); RunIaC apply/destroy reuse the G3 recorded-estimate + approval gate.
+// The backend is opt-in (AGENTIC_GATEWAY_ENABLE_MCP_CORE); the adapter's MCP
+// transport is injectable (mcpCallImpl) for mocked-transport proofs.
+export function buildAlibabaCloudCoreMcpTier2Specs({ spec, obj, dynamicBag, ctx }) {
+  return [
+    spec('gateway.alibaba_cloud_core_mcp.call', 'Call Read-Only MCP Core Tool',
+      'Invoke one allowlisted read-only remote MCP Core tool (discovery/docs, read-only CallCLI, or GetTask). Requires the MCP Core backend enabled and confirmCall=true; the adapter passes tool payloads only and never holds credentials. Write/chargeable tools refuse before dispatch.',
+      obj({
+        tool: { type: 'string', enum: [...alibabaCloudCoreMcpTools] },
+        arguments: dynamicBag,
+        confirmCall: { type: 'boolean' },
+      }, ['tool']), TIER2_READ_ANNOTATIONS, async (args, signal) => {
+        return callAlibabaCloudCoreMcpTool({
+          tool: args.tool,
+          arguments: args.arguments ?? {},
+          confirmCall: args.confirmCall,
+          enableMcpCore: ctx.enableMcpCore,
+          env: ctx.env,
+          ...(ctx.mcpCallImpl ? { mcpCallImpl: ctx.mcpCallImpl } : {}),
+          signal,
+        });
+      }),
+    spec('gateway.alibaba_cloud_core_mcp.call_chargeable', 'Call Chargeable MCP Core Tool (Gated)',
+      'Dispatch one allowlisted chargeable MCP Core tool (RunIaC) through the fail-closed gate: plan-before-apply (previousProcessId), a fresh digest-bound CostEstimateRecord for the exact payload, an explicit unexpired confirmation, and an explicit operator HITL approval. The adapter never auto-approves; one confirmation authorizes exactly one dispatch.',
+      obj({
+        tool: { type: 'string', enum: [...alibabaCloudCoreMcpChargeableTools] },
+        arguments: dynamicBag,
+        confirmCall: { type: 'boolean' },
+        estimateRecord: dynamicBag,
+        confirmation: obj({
+          estimateDigest: SHA256_SCHEMA,
+          confirmedAt: ISO_SCHEMA,
+          expiresAt: ISO_SCHEMA,
+        }, ['estimateDigest', 'confirmedAt', 'expiresAt']),
+        approval: obj({
+          approved: { type: 'boolean' },
+          approvalReqId: { type: 'string', minLength: 1, maxLength: 128 },
+          status: { type: 'string', enum: ['approved', 'rejected', 'expired'] },
+        }, ['approved', 'approvalReqId']),
+        connectorRevision: REVISION_SCHEMA,
+      }, ['tool']), CHARGEABLE_ANNOTATIONS, async (args, signal) => {
+        return callAlibabaCloudCoreMcpChargeableTool({
+          tool: args.tool,
+          arguments: args.arguments ?? {},
+          confirmCall: args.confirmCall,
+          enableMcpCore: ctx.enableMcpCore,
+          estimateRecord: args.estimateRecord,
+          confirmation: args.confirmation,
+          approval: args.approval,
+          connectorRevision: args.connectorRevision,
+          env: ctx.env,
+          ...(ctx.mcpCallImpl ? { mcpCallImpl: ctx.mcpCallImpl } : {}),
           signal,
         });
       }),
