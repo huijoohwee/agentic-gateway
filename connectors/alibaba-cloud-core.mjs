@@ -4,8 +4,13 @@
 // module admits typed caller arguments, builds exact offline argv, and dispatches
 // at most one allowlisted read-only call per invocation. Caller arguments never
 // carry secret material, and the bridge never reads the host profile store.
+//
+// The chargeable surface (G3) adds a fail-closed gate: a recorded provider quote,
+// an explicit digest-bound confirmation, and exactly one dispatch of one exact
+// argv. Quotes are estimates, never billing caps.
 
 import { execFile as nodeExecFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(nodeExecFile);
@@ -24,11 +29,21 @@ const SECRET_KEY_PATTERN = /(?:key|secret|token|password|credential)/i;
 const PROFILE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const ACCOUNT_ID_PATTERN = /^\d{1,32}$/;
 const REGION_PATTERN = /^[a-z][a-z0-9-]{1,63}$/;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const REVISION_PATTERN = /^[0-9a-f]{40}$/;
+const CURRENCY_PATTERN = /^[A-Z]{3}$/;
+const CONTEXT_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+const INSTANCE_ID_PATTERN = /^i-[a-z0-9]{6,64}$/;
+const INSTANCE_TYPE_PATTERN = /^ecs\.[a-z0-9.-]{3,64}$/;
+const MAX_ESTIMATE_TTL_MS = 900_000;
+const COST_NATURES = Object.freeze(['PAY_NOW', 'FUTURE', 'REFUND', 'FREE', 'NOT_QUOTABLE']);
 
 const PARAM_SPECS = Object.freeze({
   RegionId: Object.freeze({ kind: 'region', required: true }),
   PageSize: Object.freeze({ kind: 'int', required: false, min: 1, max: 100 }),
   PageNumber: Object.freeze({ kind: 'int', required: false, min: 1, max: 10_000 }),
+  InstanceId: Object.freeze({ kind: 'instanceId', required: true }),
+  InstanceType: Object.freeze({ kind: 'instanceType', required: true }),
 });
 
 const TOOL_CATALOG = Object.freeze({
@@ -49,6 +64,18 @@ const TOOL_CATALOG = Object.freeze({
 });
 
 export const alibabaCloudCoreTools = Object.freeze(Object.keys(TOOL_CATALOG));
+
+// Separate chargeable allowlist (design D5): the read-only catalog never admits
+// these tools. First single-step admission per design D4: ecs/ModifyPrepayInstanceSpec,
+// quoted via the provider delta quote (--estimate-cost, PAY_NOW nature).
+const CHARGEABLE_TOOL_CATALOG = Object.freeze({
+  'ecs/ModifyPrepayInstanceSpec': Object.freeze({
+    product: 'ecs', api: 'ModifyPrepayInstanceSpec',
+    params: Object.freeze(['RegionId', 'InstanceId', 'InstanceType']),
+  }),
+});
+
+export const alibabaCloudCoreChargeableTools = Object.freeze(Object.keys(CHARGEABLE_TOOL_CATALOG));
 
 function reject(code, message = code) {
   throw Object.assign(new Error(message), { code });
@@ -81,6 +108,14 @@ function validateParam(name, value) {
     if (typeof value !== 'string' || !REGION_PATTERN.test(value)) reject('ALIBABA_CLOUD_CORE_INVALID_REGION');
     return value;
   }
+  if (spec.kind === 'instanceId') {
+    if (typeof value !== 'string' || !INSTANCE_ID_PATTERN.test(value)) reject('ALIBABA_CLOUD_CORE_INVALID_PARAMETER');
+    return value;
+  }
+  if (spec.kind === 'instanceType') {
+    if (typeof value !== 'string' || !INSTANCE_TYPE_PATTERN.test(value)) reject('ALIBABA_CLOUD_CORE_INVALID_PARAMETER');
+    return value;
+  }
   if (!Number.isSafeInteger(value) || value < spec.min || value > spec.max) reject('ALIBABA_CLOUD_CORE_INVALID_PARAMETER');
   return value;
 }
@@ -103,9 +138,7 @@ export function describeAlibabaCloudCoreTool(tool) {
   });
 }
 
-export function buildAlibabaCloudCoreCommand(tool, rawArgs = {}, { profile, accountId } = {}) {
-  describeAlibabaCloudCoreTool(tool);
-  const meta = TOOL_CATALOG[tool];
+function buildArgvForMeta(meta, tool, rawArgs, { profile, accountId } = {}) {
   const args = plain(rawArgs);
   for (const key of Object.keys(args)) {
     if (SECRET_KEY_PATTERN.test(key)) {
@@ -138,6 +171,11 @@ export function buildAlibabaCloudCoreCommand(tool, rawArgs = {}, { profile, acco
     argv: Object.freeze(argv),
     accountBinding: boundAccountId === null ? null : Object.freeze({ accountId: boundAccountId, profile: boundProfile }),
   });
+}
+
+export function buildAlibabaCloudCoreCommand(tool, rawArgs = {}, { profile, accountId } = {}) {
+  describeAlibabaCloudCoreTool(tool);
+  return buildArgvForMeta(TOOL_CATALOG[tool], tool, rawArgs, { profile, accountId });
 }
 
 export function resolveAlibabaCloudAccountAlias(alias, accounts) {
@@ -221,5 +259,270 @@ export async function callAlibabaCloudCoreTool({
     accountBinding: command.accountBinding,
     data,
     costLog: Object.freeze(costLog),
+  });
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+function sha256Hex(text) {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+export function describeAlibabaCloudCoreChargeableTool(tool) {
+  if (typeof tool !== 'string' || !Object.hasOwn(CHARGEABLE_TOOL_CATALOG, tool)) {
+    reject('ALIBABA_CLOUD_CORE_CHARGEABLE_TOOL_NOT_ALLOWLISTED', `Tool "${tool}" is not on the chargeable allowlist`);
+  }
+  const meta = CHARGEABLE_TOOL_CATALOG[tool];
+  return Object.freeze({
+    provider: ALIBABA_CLOUD_CORE_PROVIDER,
+    tool,
+    product: meta.product,
+    api: meta.api,
+    readOnly: false,
+    chargeable: true,
+    parameters: Object.freeze(meta.params.map(name => Object.freeze({
+      name, required: PARAM_SPECS[name].required === true, kind: PARAM_SPECS[name].kind,
+    }))),
+    gate: 'Quote -> recorded estimate -> explicit confirmation -> one exact-argv dispatch (docs/chargeable-gate-design-alibaba-cloud-core.md)',
+  });
+}
+
+export function buildAlibabaCloudCoreQuoteCommand(tool, rawArgs = {}, { profile, accountId, estimateContext } = {}) {
+  describeAlibabaCloudCoreChargeableTool(tool);
+  const command = buildArgvForMeta(CHARGEABLE_TOOL_CATALOG[tool], tool, rawArgs, { profile, accountId });
+  const argv = [...command.argv, '--estimate-cost'];
+  if (estimateContext !== undefined && estimateContext !== null) {
+    const context = plain(estimateContext);
+    const keys = Object.keys(context);
+    if (keys.length > 16) reject('ALIBABA_CLOUD_CORE_INVALID_ARGUMENTS', 'At most 16 estimate-context pairs per quote');
+    for (const key of keys) {
+      if (!CONTEXT_KEY_PATTERN.test(key)) reject('ALIBABA_CLOUD_CORE_INVALID_ARGUMENTS', `Invalid estimate-context key "${key}"`);
+      argv.push('--estimate-cost-context', `${key}=${cleanText(context[key], 256)}`);
+    }
+  }
+  return Object.freeze({
+    provider: ALIBABA_CLOUD_CORE_PROVIDER,
+    tool,
+    binary: ALIBABA_CLOUD_CORE_DEFAULT_BINARY,
+    argv: Object.freeze(argv),
+    executionArgv: command.argv,
+    argvDigest: sha256Hex(JSON.stringify(command.argv)),
+    accountBinding: command.accountBinding,
+  });
+}
+
+function cleanIso(value) {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'Timestamps must be parseable UTC ISO-8601 strings');
+  }
+  return value;
+}
+
+function assertEstimateShape(input) {
+  const record = plain(input, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+  if (record.schemaVersion !== '1') reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'schemaVersion must be "1"');
+  const operation = plain(record.operation, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+  const product = cleanText(operation.product, 64, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+  const api = cleanText(operation.api, 128, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+  if (!Object.values(CHARGEABLE_TOOL_CATALOG).some(meta => meta.product === product && meta.api === api)) {
+    reject('ALIBABA_CLOUD_CORE_CHARGEABLE_TOOL_NOT_ALLOWLISTED', `Operation ${product}/${api} is not on the chargeable allowlist`);
+  }
+  if (typeof operation.argvDigest !== 'string' || !SHA256_PATTERN.test(operation.argvDigest)) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'operation.argvDigest must be the SHA-256 of the exact execution argv JSON');
+  }
+  const region = record.region ?? null;
+  if (region !== null && (typeof region !== 'string' || !REGION_PATTERN.test(region))) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'Invalid region binding');
+  }
+  const profileName = record.profileName ?? null;
+  if (profileName !== null && (typeof profileName !== 'string' || !PROFILE_PATTERN.test(profileName))) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'Invalid profileName binding (name only, never credential material)');
+  }
+  if (!COST_NATURES.includes(record.nature)) reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'Unknown cost nature');
+  const assumptions = record.assumptions ?? [];
+  if (!Array.isArray(assumptions) || assumptions.length > 32) reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'Invalid assumptions');
+  const cleanAssumptions = assumptions.map(entry => {
+    const assumption = plain(entry, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+    if (assumption.source !== 'operator') {
+      reject('ALIBABA_CLOUD_CORE_ASSUMPTION_REQUIRED', 'Usage assumptions must be operator-supplied (source: "operator"); agent-invented values are refused');
+    }
+    const key = cleanText(assumption.key, 128, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+    const value = assumption.value;
+    if (!((typeof value === 'string' && value.length <= 256) || Number.isFinite(value))) {
+      reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'Invalid assumption value');
+    }
+    return Object.freeze({ key, value, source: 'operator' });
+  });
+  let amount = null;
+  if (record.nature === 'FREE' || record.nature === 'NOT_QUOTABLE') {
+    if (record.amount !== undefined && record.amount !== null) {
+      reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', `${record.nature} steps carry no amount`);
+    }
+  } else {
+    const rawAmount = plain(record.amount, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+    if (!Number.isFinite(rawAmount.value)) reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'amount.value must be a finite number');
+    if (record.nature === 'PAY_NOW' && rawAmount.value < 0) reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'PAY_NOW amounts are non-negative');
+    if (record.nature === 'REFUND' && rawAmount.value > 0) reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'REFUND amounts are non-positive');
+    if (typeof rawAmount.currency !== 'string' || !CURRENCY_PATTERN.test(rawAmount.currency)) {
+      reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'amount.currency must be a three-letter uppercase code');
+    }
+    const pricingUnit = rawAmount.pricingUnit ?? null;
+    if (pricingUnit !== null) cleanText(pricingUnit, 64, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+    if (record.nature === 'FUTURE') {
+      if (pricingUnit !== null) reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'FUTURE amounts are usage-based: pricingUnit must be null');
+      if (cleanAssumptions.length < 1) {
+        reject('ALIBABA_CLOUD_CORE_ASSUMPTION_REQUIRED', 'Every FUTURE amount needs at least one operator-confirmed assumption');
+      }
+    }
+    amount = Object.freeze({ value: rawAmount.value, currency: rawAmount.currency, pricingUnit });
+  }
+  const quoteSource = plain(record.quoteSource, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+  if (!['provider-quote', 'operator-recorded'].includes(quoteSource.kind)) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'quoteSource.kind must be provider-quote or operator-recorded');
+  }
+  if (quoteSource.kind === 'operator-recorded' && record.nature !== 'NOT_QUOTABLE') {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'Operator-recorded estimates are only admitted for NOT_QUOTABLE steps (design D1)');
+  }
+  const requestId = quoteSource.requestId ?? null;
+  if (requestId !== null) cleanText(requestId, 128, 'ALIBABA_CLOUD_CORE_INVALID_ESTIMATE');
+  const pricingMode = quoteSource.pricingMode ?? null;
+  if (pricingMode !== null && !['delta', 'single'].includes(pricingMode)) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'quoteSource.pricingMode must be delta, single, or null');
+  }
+  if (typeof quoteSource.rawDigest !== 'string' || !SHA256_PATTERN.test(quoteSource.rawDigest)) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'quoteSource.rawDigest must bind the full quote JSON or operator assertion');
+  }
+  const recordedAt = cleanIso(record.recordedAt);
+  const expiresAt = cleanIso(record.expiresAt);
+  const ttlMs = Date.parse(expiresAt) - Date.parse(recordedAt);
+  if (ttlMs <= 0 || ttlMs > MAX_ESTIMATE_TTL_MS) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'Estimate TTL must be positive and at most 15 minutes');
+  }
+  if (typeof record.connectorRevision !== 'string' || !REVISION_PATTERN.test(record.connectorRevision)) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'connectorRevision must be the exact 40-char lowercase git revision');
+  }
+  return {
+    schemaVersion: '1',
+    operation: Object.freeze({ product, api, argvDigest: operation.argvDigest }),
+    region,
+    profileName,
+    nature: record.nature,
+    amount,
+    assumptions: Object.freeze(cleanAssumptions),
+    quoteSource: Object.freeze({ kind: quoteSource.kind, requestId, pricingMode, rawDigest: quoteSource.rawDigest }),
+    recordedAt,
+    expiresAt,
+    connectorRevision: record.connectorRevision,
+  };
+}
+
+export function createAlibabaCloudCoreCostEstimateRecord(input) {
+  const fields = assertEstimateShape(input);
+  return Object.freeze({ ...fields, estimateDigest: sha256Hex(canonicalJson(fields)) });
+}
+
+// One estimate digest authorizes exactly one dispatch (design D3). Entries live
+// until the estimate expires; after expiry the freshness gate refuses anyway.
+const DISPATCH_LEDGER = new Map();
+
+function pruneDispatchLedger(nowMs) {
+  for (const [digest, expiresAtMs] of DISPATCH_LEDGER) {
+    if (expiresAtMs <= nowMs) DISPATCH_LEDGER.delete(digest);
+  }
+}
+
+export async function callAlibabaCloudCoreChargeableTool({
+  tool,
+  arguments: rawArgs = {},
+  profile,
+  accountId,
+  confirmCall,
+  estimateRecord,
+  confirmation,
+  connectorRevision,
+  binary,
+  env = process.env,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  execFileImpl = nodeExecFile,
+  signal,
+  now = Date.now,
+} = {}) {
+  if (confirmCall !== true) {
+    reject('ALIBABA_CLOUD_CORE_CALL_CONFIRMATION_REQUIRED', 'Set confirmCall=true before invoking a live Alibaba Cloud CLI tool');
+  }
+  const meta = typeof tool === 'string' && Object.hasOwn(CHARGEABLE_TOOL_CATALOG, tool) ? CHARGEABLE_TOOL_CATALOG[tool] : null;
+  if (!meta) reject('ALIBABA_CLOUD_CORE_CHARGEABLE_TOOL_NOT_ALLOWLISTED', `Tool "${tool}" is not on the chargeable allowlist`);
+  if (typeof connectorRevision !== 'string' || !REVISION_PATTERN.test(connectorRevision)) {
+    reject('ALIBABA_CLOUD_CORE_INVALID_ESTIMATE', 'connectorRevision must be the exact 40-char revision of the deployed connector');
+  }
+  const nowMs = now();
+  if (!Number.isFinite(nowMs)) reject('ALIBABA_CLOUD_CORE_INVALID_ARGUMENTS', 'now must yield finite epoch milliseconds');
+  const hostProfile = profile ?? (typeof env?.[ALIBABA_CLOUD_CORE_HOST_ENV.profile] === 'string'
+    && env[ALIBABA_CLOUD_CORE_HOST_ENV.profile].trim() ? env[ALIBABA_CLOUD_CORE_HOST_ENV.profile] : undefined);
+  const command = buildArgvForMeta(meta, tool, rawArgs, { profile: hostProfile, accountId });
+  const argvDigest = sha256Hex(JSON.stringify(command.argv));
+  if (estimateRecord === undefined || estimateRecord === null) {
+    reject('ALIBABA_CLOUD_CORE_COST_ESTIMATE_REQUIRED', 'A fresh CostEstimateRecord for the exact execution argv is required before any chargeable dispatch');
+  }
+  const fields = assertEstimateShape(estimateRecord);
+  if (Date.parse(fields.expiresAt) <= nowMs || Date.parse(fields.recordedAt) > nowMs) {
+    reject('ALIBABA_CLOUD_CORE_COST_ESTIMATE_STALE', 'The cost estimate is expired; re-quote instead of refreshing silently');
+  }
+  if (fields.connectorRevision !== connectorRevision) {
+    reject('ALIBABA_CLOUD_CORE_COST_ESTIMATE_STALE', 'The connector revision drifted since the estimate was recorded');
+  }
+  if (fields.operation.product !== meta.product || fields.operation.api !== meta.api) {
+    reject('ALIBABA_CLOUD_CORE_COST_ESTIMATE_REQUIRED', 'The estimate is bound to a different operation');
+  }
+  if (fields.operation.argvDigest !== argvDigest) {
+    reject('ALIBABA_CLOUD_CORE_ARGV_DRIFT', 'Execution argv differs from the quoted argv beyond quote-flag removal');
+  }
+  if (fields.nature === 'NOT_QUOTABLE' && fields.quoteSource.kind !== 'operator-recorded') {
+    reject('ALIBABA_CLOUD_CORE_COST_QUOTE_UNAVAILABLE', 'The API is not quotable and no operator-recorded override exists');
+  }
+  const estimateDigest = sha256Hex(canonicalJson(fields));
+  if (estimateRecord.estimateDigest !== estimateDigest) {
+    reject('ALIBABA_CLOUD_CORE_CONFIRMATION_ESTIMATE_MISMATCH', 'The record digest does not match its fields; the estimate was altered after recording');
+  }
+  if (confirmation === undefined || confirmation === null) {
+    reject('ALIBABA_CLOUD_CORE_CONFIRMATION_REQUIRED', 'Chargeable dispatch requires an explicit confirmation bound to the estimate digest');
+  }
+  const conf = plain(confirmation, 'ALIBABA_CLOUD_CORE_CONFIRMATION_REQUIRED');
+  if (conf.estimateDigest !== estimateDigest) {
+    reject('ALIBABA_CLOUD_CORE_CONFIRMATION_ESTIMATE_MISMATCH', 'The confirmation is bound to a different estimate');
+  }
+  const confirmedAtMs = Date.parse(conf.confirmedAt);
+  const confirmationExpiresMs = Date.parse(conf.expiresAt);
+  if (!Number.isFinite(confirmedAtMs) || !Number.isFinite(confirmationExpiresMs)
+    || confirmedAtMs > nowMs || confirmationExpiresMs <= nowMs
+    || confirmedAtMs < Date.parse(fields.recordedAt) || confirmationExpiresMs > Date.parse(fields.expiresAt)) {
+    reject('ALIBABA_CLOUD_CORE_CONFIRMATION_ESTIMATE_MISMATCH', 'The confirmation is expired, out of window, or invalid');
+  }
+  pruneDispatchLedger(nowMs);
+  if (DISPATCH_LEDGER.has(estimateDigest)) {
+    reject('ALIBABA_CLOUD_CORE_CONFIRMATION_ESTIMATE_MISMATCH', 'This estimate already authorized one dispatch; re-execution requires a fresh quote and confirmation');
+  }
+  signal?.throwIfAborted?.();
+  DISPATCH_LEDGER.set(estimateDigest, Date.parse(fields.expiresAt));
+  const hostBinary = binary ?? (typeof env?.[ALIBABA_CLOUD_CORE_HOST_ENV.binary] === 'string'
+    && env[ALIBABA_CLOUD_CORE_HOST_ENV.binary].trim() ? env[ALIBABA_CLOUD_CORE_HOST_ENV.binary] : ALIBABA_CLOUD_CORE_DEFAULT_BINARY);
+  const resolvedBinary = cleanText(hostBinary, 1_024, 'ALIBABA_CLOUD_CORE_INVALID_BINARY');
+  const { data, costLog } = await runCliJson(resolvedBinary, [...command.argv], execOptions({ env, timeoutMs }), execFileImpl);
+  const orderId = data !== null && typeof data === 'object' && typeof data.OrderId === 'string' ? data.OrderId : null;
+  return Object.freeze({
+    provider: ALIBABA_CLOUD_CORE_PROVIDER,
+    tool: command.tool,
+    accountBinding: command.accountBinding,
+    data,
+    costLog: Object.freeze(costLog),
+    orderId,
+    estimateDigest,
+    argvDigest,
   });
 }

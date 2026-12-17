@@ -10,7 +10,7 @@ export declare const alibabaCloudCoreTools: readonly string[];
 export interface AlibabaCloudCoreParameter {
   readonly name: string;
   readonly required: boolean;
-  readonly kind: 'region' | 'int';
+  readonly kind: 'region' | 'int' | 'instanceId' | 'instanceType';
 }
 
 export interface AlibabaCloudCoreToolDescription {
@@ -90,3 +90,112 @@ export declare function resolveAlibabaCloudAccountAlias(
   accounts: readonly AlibabaCloudCoreAccount[]
 ): AlibabaCloudCoreResolvedAccount;
 export declare function callAlibabaCloudCoreTool(options: AlibabaCloudCoreCallOptions): Promise<AlibabaCloudCoreCallResult>;
+
+export declare const alibabaCloudCoreChargeableTools: readonly string[];
+
+export interface AlibabaCloudCoreChargeableToolDescription {
+  readonly provider: 'alibaba-cloud-core';
+  readonly tool: string;
+  readonly product: string;
+  readonly api: string;
+  readonly readOnly: false;
+  readonly chargeable: true;
+  readonly parameters: readonly AlibabaCloudCoreParameter[];
+  readonly gate: string;
+}
+
+export interface AlibabaCloudCoreQuoteCommand {
+  readonly provider: 'alibaba-cloud-core';
+  readonly tool: string;
+  readonly binary: string;
+  readonly argv: readonly string[];
+  readonly executionArgv: readonly string[];
+  readonly argvDigest: string;
+  readonly accountBinding: AlibabaCloudCoreAccountBinding | null;
+}
+
+export interface AlibabaCloudCoreQuoteOptions extends AlibabaCloudCoreCommandOptions {
+  estimateContext?: Record<string, string>;
+}
+
+export type AlibabaCloudCoreCostNature = 'PAY_NOW' | 'FUTURE' | 'REFUND' | 'FREE' | 'NOT_QUOTABLE';
+
+export interface AlibabaCloudCoreCostAmount {
+  readonly value: number;
+  readonly currency: string;
+  readonly pricingUnit: string | null;
+}
+
+export interface AlibabaCloudCoreCostAssumption {
+  readonly key: string;
+  readonly value: string | number;
+  readonly source: 'operator';
+}
+
+export interface AlibabaCloudCoreQuoteSource {
+  readonly kind: 'provider-quote' | 'operator-recorded';
+  readonly requestId: string | null;
+  readonly pricingMode: 'delta' | 'single' | null;
+  readonly rawDigest: string;
+}
+
+export interface AlibabaCloudCoreCostEstimateFields {
+  schemaVersion: '1';
+  operation: { product: string; api: string; argvDigest: string };
+  region?: string | null;
+  profileName?: string | null;
+  nature: AlibabaCloudCoreCostNature;
+  amount?: { value: number; currency: string; pricingUnit?: string | null } | null;
+  assumptions?: readonly { key: string; value: string | number; source: string }[];
+  quoteSource: { kind: string; requestId?: string | null; pricingMode?: string | null; rawDigest: string };
+  recordedAt: string;
+  expiresAt: string;
+  connectorRevision: string;
+}
+
+export interface AlibabaCloudCoreCostEstimateRecord {
+  readonly schemaVersion: '1';
+  readonly operation: { readonly product: string; readonly api: string; readonly argvDigest: string };
+  readonly region: string | null;
+  readonly profileName: string | null;
+  readonly nature: AlibabaCloudCoreCostNature;
+  readonly amount: AlibabaCloudCoreCostAmount | null;
+  readonly assumptions: readonly AlibabaCloudCoreCostAssumption[];
+  readonly quoteSource: AlibabaCloudCoreQuoteSource;
+  readonly recordedAt: string;
+  readonly expiresAt: string;
+  readonly connectorRevision: string;
+  readonly estimateDigest: string;
+}
+
+export interface AlibabaCloudCoreConfirmation {
+  readonly estimateDigest: string;
+  readonly confirmedAt: string;
+  readonly expiresAt: string;
+}
+
+export interface AlibabaCloudCoreChargeableCallOptions extends AlibabaCloudCoreCallOptions {
+  estimateRecord?: AlibabaCloudCoreCostEstimateRecord;
+  confirmation?: AlibabaCloudCoreConfirmation;
+  connectorRevision?: string;
+  now?: () => number;
+}
+
+export interface AlibabaCloudCoreChargeableCallResult extends AlibabaCloudCoreCallResult {
+  readonly orderId: string | null;
+  readonly estimateDigest: string;
+  readonly argvDigest: string;
+}
+
+export declare function describeAlibabaCloudCoreChargeableTool(tool: string): AlibabaCloudCoreChargeableToolDescription;
+export declare function buildAlibabaCloudCoreQuoteCommand(
+  tool: string,
+  rawArgs?: Record<string, unknown>,
+  options?: AlibabaCloudCoreQuoteOptions
+): AlibabaCloudCoreQuoteCommand;
+export declare function createAlibabaCloudCoreCostEstimateRecord(
+  fields: AlibabaCloudCoreCostEstimateFields
+): AlibabaCloudCoreCostEstimateRecord;
+export declare function callAlibabaCloudCoreChargeableTool(
+  options: AlibabaCloudCoreChargeableCallOptions
+): Promise<AlibabaCloudCoreChargeableCallResult>;
