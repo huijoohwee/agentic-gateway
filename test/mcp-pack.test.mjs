@@ -368,7 +368,7 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   assert.equal(legacyReplies.length, 3);
   const legacyById = new Map(legacyReplies.map(msg => [msg.id, msg]));
   assert.equal(legacyById.get('init-1').result.protocolVersion, '2025-11-25');
-  assert.equal(legacyById.get('t-1').result.tools.length, 32);
+  assert.equal(legacyById.get('t-1').result.tools.length, 34);
   assert.equal(legacyById.get('r-1').result.resources.length, 12);
 });
 
