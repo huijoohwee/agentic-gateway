@@ -8,6 +8,10 @@
       "types": "./resolver.d.mts",
       "default": "./resolver.mjs"
     },
+    "./connectors/alibaba-cloud-core": {
+      "types": "./connectors/alibaba-cloud-core.d.mts",
+      "default": "./connectors/alibaba-cloud-core.mjs"
+    },
     "./connectors/notion": {
       "types": "./connectors/notion.d.mts",
       "default": "./connectors/notion.mjs"

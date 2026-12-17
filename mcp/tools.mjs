@@ -20,6 +20,7 @@ import {
 } from '../connectors/google-maps-mcp.mjs';
 import { tiktokAdsTools } from '../connectors/tiktok-ads.mjs';
 import { buildWhatsAppTikTokTier1Specs, buildWhatsAppTikTokTier2Specs } from './tools-messaging.mjs';
+import { buildAlibabaCloudCoreTier1Specs, buildAlibabaCloudCoreTier2Specs } from './tools-cloud.mjs';
 import { TIKTOK_ADLIB_PROVIDER, tiktokAdlibTools } from '../connectors/tiktok-adlib.mjs';
 import { TIKTOK_ASSET_PROVIDER, tiktokAssetTools } from '../connectors/tiktok-asset.mjs';
 import { transcribeAudio, synthesizeSpeech } from '../connectors/openai-audio.mjs';
@@ -327,6 +328,7 @@ function buildTier1Specs(ctx) {
         networkDispatched: false, request: buildGoogleMapsMcpRequest({
           tool: args.tool, arguments: args.arguments ?? {}, credential: args.credential ?? 'api-key', allowProSku: false }) })),
     ...buildWhatsAppTikTokTier1Specs({ spec, obj, str, dynamicBag, refusal }),
+    ...buildAlibabaCloudCoreTier1Specs({ spec, obj, dynamicBag }),
     spec('gateway.commerce.protocol.inspect', 'Inspect a Commerce Protocol Contract',
       'Inspect bounded UCP profile JSON or an explicitly configured ACP endpoint offline; no discovery request is sent.',
       obj({ protocol: { type: 'string', enum: ['ucp', 'acp'] }, profileJson: str(128_000), merchantServiceUrl: str(2048), apiVersion: str(32) }, ['protocol']),
@@ -433,6 +435,7 @@ function buildTier2Specs(ctx) {
         return { mimeType: 'audio/wav', byteLength: wavBytes.byteLength, audioBase64: encodeBase64(wavBytes) };
       }),
     ...buildWhatsAppTikTokTier2Specs({ spec, obj, dynamicBag, ctx, refusal }),
+    ...buildAlibabaCloudCoreTier2Specs({ spec, obj, dynamicBag, ctx }),
   ];
 }
 
@@ -453,6 +456,7 @@ export function createGatewayToolRegistry(options = {}) {
     enableTier2,
     enableOpenData,
     fetchImpl: options.fetchImpl,
+    execFileImpl: options.execFileImpl ?? null,
     openDataHttpClient: options.openDataHttpClient ?? null,
     resourceStore: options.resourceStore ?? null,
     audioAdapter: options.audioAdapter ?? null,
