@@ -247,7 +247,7 @@
     ]
   },
   "agentic-skills": {
-    "revision": "a088ae2dadec1f77b260d27b73e6a29662c42251",
+    "revision": "4bfbce2ca40c5386a411cda87915a25b3f5c2561",
     "entries": [
       {
         "id": "skill/adlc-closeout",
@@ -274,8 +274,16 @@
         "path": "skills/build-prd-product/SKILL.md"
       },
       {
+        "id": "skill/lifecycle",
+        "path": "skills/lifecycle/SKILL.md"
+      },
+      {
         "id": "skill/code-review",
         "path": "skills/code-review/SKILL.md"
+      },
+      {
+        "id": "agent/code-reviewer",
+        "path": "agents/code-reviewer/AGENT.md"
       }
     ]
   }
