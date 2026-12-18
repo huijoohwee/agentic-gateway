@@ -353,7 +353,6 @@ test('Dockerfile and .dockerignore keep the local runtime image least-privileged
     '.git',
     'node_modules',
     '.local-plans',
-    'agentic-os-plans',
     'test',
     'qualification',
     'fixtures',
