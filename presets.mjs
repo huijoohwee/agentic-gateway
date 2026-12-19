@@ -20,12 +20,27 @@ export async function openPresetCatalog(indexText, pin) {
   if (index.schema !== 'gateway/preset-index/v1' || !Array.isArray(index.presets)) throw failure('unsupported_index');
   if (index.source?.revision !== pin.revision || index.source?.digest !== pin.sourceDigest) throw failure('stale_pin');
   const byKey = new Map();
+  const byId = new Map();
+  const bodies = new Set();
   for (const item of index.presets) {
     if (typeof item.id !== 'string' || !item.id || typeof item.slash_command !== 'string' || !item.slash_command.startsWith('/')
-      || !hexDigest.test(item.bodyDigest) || Object.hasOwn(item, 'prompt')) throw failure('invalid_preset');
+      || !hexDigest.test(item.bodyDigest) || ['prompt', 'override', 'overrides'].some(key => Object.hasOwn(item, key))) throw failure('invalid_preset');
+    if (bodies.has(item.bodyDigest)) throw failure('duplicate_preset_body');
+    bodies.add(item.bodyDigest);
+    byId.set(item.id, item);
     for (const key of [item.id, item.slash_command]) {
       if (byKey.has(key)) throw failure('ambiguous_preset');
       byKey.set(key, item);
+    }
+  }
+  for (const item of index.presets) {
+    const seen = new Set([item.id]);
+    let parent = item.extends;
+    while (parent !== undefined) {
+      const base = byId.get(parent);
+      if (!base || seen.has(parent) || base.runtime_command !== item.runtime_command) throw failure('invalid_preset_extension');
+      seen.add(parent);
+      parent = base.extends;
     }
   }
   return Object.freeze({

@@ -124,3 +124,29 @@ test('MV3 extension preflight and Chrome Web Store v2 release presets select ver
   assert.equal(discovered[1].routes.find(r => r.route === 'offline').available, true);
   assert.equal(discovered[1].routes.find(r => r.route === 'api').available, false);
 });
+
+test('catalog rejects duplicate bodies, overrides and invalid extension chains', async () => {
+  for (const [mutate, code] of [
+    [items => { items[1].bodyDigest = items[0].bodyDigest }, 'duplicate_preset_body'],
+    [items => { items[0].overrides = 'canvas-sketch' }, 'invalid_preset'],
+    [items => { items[0].extends = 'missing' }, 'invalid_preset_extension'],
+    [items => { items[0].extends = items[0].id }, 'invalid_preset_extension'],
+    [items => { items[0].extends = items[1].id }, 'invalid_preset_extension'],
+    [items => { items[0].extends = items[1].id; items[1].extends = items[0].id;
+      items[1].runtime_command = items[0].runtime_command }, 'invalid_preset_extension'],
+  ]) {
+    const index = JSON.parse(text);
+    mutate(index.presets);
+    const bytes = JSON.stringify(index);
+    await assert.rejects(openPresetCatalog(bytes, { ...pin, indexDigest: await sha256Text(bytes) }), { code });
+  }
+});
+
+test('the migrated procedural asset preserves its native Card Run boundary', async () => {
+  const catalog = await openPresetCatalog(text, pin);
+  const selected = await catalog.select('procedural-asset', hash =>
+    readFile(new URL('../catalog/bodies/' + hash + '.txt', import.meta.url), 'utf8'));
+  assert.equal(selected.metadata.execution_surface, 'card-run');
+  assert.equal(selected.metadata.runtime_command, '/asset.create');
+  assert.match(selected.prompt, /^\/asset\.create @text #procedural-asset/u);
+});
