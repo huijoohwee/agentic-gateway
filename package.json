@@ -281,6 +281,14 @@
       "types": "./connectors/open-data-catalog.d.mts",
       "default": "./connectors/open-data-catalog.mjs"
     },
+    "./connectors/open-data-sg-network": {
+      "types": "./connectors/open-data-sg-network.d.mts",
+      "default": "./connectors/open-data-sg-network.mjs"
+    },
+    "./connectors/transit-feed": {
+      "types": "./connectors/transit-feed.d.mts",
+      "default": "./connectors/transit-feed.mjs"
+    },
     "./connectors/open-data-sg-rail": {
       "types": "./connectors/open-data-sg-rail.d.mts",
       "default": "./connectors/open-data-sg-rail.mjs"
