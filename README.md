@@ -118,3 +118,23 @@ Protocol and tool references: [Notion MCP clients](https://developers.notion.com
 - **Commerce & Market Replay**: `connectors/hitpay`, `connectors/stripe-payment-link`, `connectors/x402-{wire,qualification,facilitator}` ([Guide](docs/a2a-x402.md)), and offline `connectors/moomoo*` ([Qualification](qualification/provider-handoff.md)).
 - **Commerce Protocol Interoperability**: `connectors/{commerce-interoperability,ucp-commerce,acp-commerce}` provide offline, version-pinned UCP and ACP checkout descriptors in the `commerce` MCP profile. The adapters do not fetch profiles, add credentials, dispatch requests, complete checkouts, or authorize settlement. See [the protocol boundary and source pins](docs/protocol-interoperability.md).
 - **Web App / PWA & Transfer**: `connectors/web-app-{manifest,capabilities}` ([Guide](docs/web-app-pwa.md)), `transfer/{copied-page,browser-files,record-export}`.
+
+## Offline transit inputs
+
+`agentic-gateway/connectors/open-data-sg-network` accepts the pinned
+[LTA MRT Station Exit snapshot](https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view)
+accessed on 20 December 2026 under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
+`singaporeRailNetwork(bytes)` checks SHA-256, associates station aliases and averages exit coordinates.
+The dated line order follows the [LTA train map](https://www.lta.gov.sg/content/ltagov/en/map/train.html).
+It includes the Circle Line extension and excludes unopened stops, including the
+[26 December service extension](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/tel5-dtl3e-passenger-service-26-dec-2026.html).
+The 624 input exits include 15 withheld rows. Review departures, aliases, order, file hash, dates and exclusions
+together before accepting another snapshot. The result describes a model, with no actual departure times.
+
+`agentic-gateway/connectors/transit-feed` exposes `compileServiceDay(tables, serviceDate, literalRecords)`.
+Supply verified local UTF-8 text keyed by table stem, YYYYMMDD, and the literal reader from Sheets.
+The [GTFS Schedule](https://gtfs.org/documentation/schedule/reference/) subset covers one Singapore agency,
+flat stops and routes of types 0–4, trips, exact stop times with pickup/drop-off 0 or 1, and calendar or
+calendar_dates. Call times can extend through 47:59:59. The caller checks provenance and byte digests.
+Extra tables, unresolved references, duplicate keys, approximate times, and an empty service day fail.
+This adapter does not certify a feed’s compliance or fetch any data.
