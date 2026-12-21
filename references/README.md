@@ -248,69 +248,69 @@ Version `1.3.3` · SHA-256 `c9f5d216815c18843cf90df755c29272e1788a5bd5e93137f63a
 
 ### route-dictionary/command
 
-[agentic-os/catalog/dictionaries/DICTIONARY-COMMAND.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/catalog/dictionaries/DICTIONARY-COMMAND.md)
+[agentic-os/catalog/dictionaries/DICTIONARY-COMMAND.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/catalog/dictionaries/DICTIONARY-COMMAND.md)
 
-Version `agentic-os-dictionary-command/v1` · SHA-256 `577e5fcf99345c3fe71c2d73106d2173bede83ffa7c59ebac9032d8a89e49870`
+Version `agentic-os-dictionary-command/v1` · SHA-256 `7693924a80dd93ab9c07849de536cce83bd9b9674587beac8d8d6148104e0a8e`
 
 ### route-dictionary/semantic
 
-[agentic-os/catalog/dictionaries/DICTIONARY-SEMANTIC.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/catalog/dictionaries/DICTIONARY-SEMANTIC.md)
+[agentic-os/catalog/dictionaries/DICTIONARY-SEMANTIC.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/catalog/dictionaries/DICTIONARY-SEMANTIC.md)
 
 Version `agentic-os-dictionary-semantic/v1` · SHA-256 `597abc8cb6256d1a5fbd9910c0b2f30a5131e4aeae64de18e3b6c18d8a763e17`
 
 ### route-dictionary/binding
 
-[agentic-os/catalog/dictionaries/DICTIONARY-BINDING.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/catalog/dictionaries/DICTIONARY-BINDING.md)
+[agentic-os/catalog/dictionaries/DICTIONARY-BINDING.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/catalog/dictionaries/DICTIONARY-BINDING.md)
 
 Version `agentic-os-dictionary-binding/v1` · SHA-256 `98acb5bb7c1f9b3c1e33dc7863c7f5d660bf44442cb4cade27d14342108711bc`
 
 ### command-catalog/invocation
 
-[agentic-os/catalog/invocation.json](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/catalog/invocation.json)
+[agentic-os/catalog/invocation.json](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/catalog/invocation.json)
 
-Version `agentic-os-invocation-catalog/v1` · SHA-256 `1cf4a4f0d73c054985baf9949ae97d29e1e2bd837fcd9a33e646e040db7ac8e9`
+Version `agentic-os-invocation-catalog/v1` · SHA-256 `48c49efa288a83cbb0e9050f11cce8bd8a21b0abbc169ee51406393fb48dfe74`
 
 ### skill/canvas
 
-[agentic-os/skills/canvas/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/skills/canvas/SKILL.md)
+[agentic-os/skills/canvas/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/canvas/SKILL.md)
 
 SHA-256 `ff6dfe6992af87a1fa626a0388276905c2654bd2e85f8bca677377ccdcf7a638`
 
 ### skill/customizations
 
-[agentic-os/skills/customizations/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/skills/customizations/SKILL.md)
+[agentic-os/skills/customizations/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/customizations/SKILL.md)
 
 SHA-256 `1200307f09d5da30c1374d35e0b0a7ba4177fbd59a1de8d9017cb35f47b487be`
 
 ### skill/esp-idf
 
-[agentic-os/skills/esp-idf/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/skills/esp-idf/SKILL.md)
+[agentic-os/skills/esp-idf/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/esp-idf/SKILL.md)
 
 SHA-256 `31a9b451df6bc1e001d89b9a60e507d976ed8cae6d4d78a87eebb89734290cbb`
 
 ### skill/orchestration
 
-[agentic-os/skills/orchestration/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/skills/orchestration/SKILL.md)
+[agentic-os/skills/orchestration/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/orchestration/SKILL.md)
 
 SHA-256 `a73e89d1a08685542d21c06ca213e32a2013219d7d06684314a16be81b2ba2ad`
 
 ### skill/software-forensics
 
-[agentic-os/skills/software-forensics/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/skills/software-forensics/SKILL.md)
+[agentic-os/skills/software-forensics/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/software-forensics/SKILL.md)
 
-SHA-256 `53354e3fb86abbbd574f3c0c19b706dc7146d06b9be485cbbd92f44af812ed87`
+SHA-256 `0cfa9c5b981e544e9228eb15213a57f2cc60b16e4a994ecd8c0bed94c3076494`
 
 ### skill/trading
 
-[agentic-os/skills/trading/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/skills/trading/SKILL.md)
+[agentic-os/skills/trading/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/trading/SKILL.md)
 
 SHA-256 `5a10ce4fb2af9382569c8c53eb2534491fcdf054ff2932a6f9e0dcf15a32ec5c`
 
 ### schema/coordination-scheduler-report
 
-[agentic-os/runtime/planning/coordination-scheduler-report.v1.schema.json](https://github.com/huijoohwee/agentic-os/blob/cbf17d519537aaf492b1da204849c42f211e23b1/runtime/planning/coordination-scheduler-report.v1.schema.json)
+[agentic-os/runtime/planning/coordination-scheduler-report.v1.schema.json](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/runtime/planning/coordination-scheduler-report.v1.schema.json)
 
-SHA-256 `04d060978d4bf5ac3ee69122d1c2923c5813ffef10ad5fe0bb4b50307b3c5216`
+SHA-256 `668080187ca5865d522f423c3d07969f63209e5ec6ffdda3e7a7f70aff96750a`
 
 ### skill/adlc-closeout
 
