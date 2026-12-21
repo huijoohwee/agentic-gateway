@@ -89,7 +89,7 @@ export async function buildPages({ outputDir }) {
   const referencePin = JSON.parse(await fs.readFile(path.join(ROOT, 'references/pin.json'), 'utf8'));
   const icons = buildGatewayAppIcons();
   const generated = [
-    ['index.html', renderReferenceBrowserHtml(referenceIndex.entries, { basePath: BASE_PATH })],
+    ['index.html', renderReferenceBrowserHtml(referenceIndex.entries, { basePath: BASE_PATH, localReferences: true })],
     ['manifest.webmanifest', buildGatewayWebManifest({
       baseUrl: `https://airvio.co${BASE_PATH}manifest.webmanifest`, basePath: BASE_PATH,
     })],

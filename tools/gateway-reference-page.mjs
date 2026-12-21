@@ -19,6 +19,7 @@ export function renderReferenceBrowserHtml(entries, {
   designCatalogUrl,
   selectionTargetAttribute = SELECTION_TARGET_ATTRIBUTE,
   basePath = '/',
+  localReferences = false,
 } = {}) {
   if (typeof basePath !== 'string' || !BASE_PATH_PATTERN.test(basePath)) {
     throw new TypeError('Invalid basePath');
@@ -28,8 +29,11 @@ export function renderReferenceBrowserHtml(entries, {
       throw new TypeError('Invalid designCatalogUrl');
     }
   }
-  const rows = entries.map(({ id, owner, revision, path }) =>
-    '<li><a href="https://github.com/huijoohwee/' + owner + '/blob/' + revision + '/' + path + '">' + id + '</a> · ' + owner + '</li>');
+  const rows = entries.map(({ id, owner, revision, path }) => {
+    const href = localReferences ? `${basePath}?ref=${encodeURIComponent(id)}`
+      : `https://github.com/huijoohwee/${owner}/blob/${revision}/${path}`;
+    return `<li><a href="${href}">${id}</a> · ${owner}</li>`;
+  });
   const designLink = designCatalogUrl
     ? '\n<a href="' + designCatalogUrl + '">Design token catalog</a>'
     : '';
