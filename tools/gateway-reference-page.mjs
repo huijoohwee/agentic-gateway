@@ -1,4 +1,5 @@
 // Extracted Reference Browser HTML renderer and URL/query parsers for tools/gateway-http.mjs.
+import { selectIntegrationCatalog } from '../integration-catalog.mjs';
 import { SELECTION_TARGET_ATTRIBUTE } from 'agentic-design-system/annotation-targets';
 
 export const MAX_URL_LENGTH = 2048;
@@ -13,6 +14,40 @@ function localRoute(basePath, route) {
     throw new TypeError('Invalid basePath');
   }
   return basePath === '/' ? route : basePath + route.slice(1);
+}
+
+function escapeText(value) {
+  return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+function catalogRows(entries) {
+  return '<ul class="integration-catalog-list">' + entries.map(entry =>
+    '<li><strong>' + escapeText(entry.title) + '</strong><span>' + escapeText(entry.description) +
+    '</span><small>' + escapeText(entry.source) + '</small></li>').join('') + '</ul>';
+}
+
+function renderIntegrationSections() {
+  const groups = [
+    ['mcp', 'MCP modules and capabilities'],
+    ['api', 'Connector APIs'],
+    ['sdk', 'TypeScript declarations'],
+    ['plugins', 'Plugins'],
+  ];
+  const capabilities = selectIntegrationCatalog('integrations').filter(entry => entry.id.startsWith('capability:'));
+  return `<section id="gateway-integrations" aria-labelledby="integrations-heading" class="integration-catalog">
+<h2 id="integrations-heading">Integrations</h2>
+<p>Published Gateway contracts. Availability depends on the host and provider.</p>
+${catalogRows(capabilities)}
+${groups.map(([facet, label]) => {
+    const entries = selectIntegrationCatalog(facet);
+    return '<details><summary>' + label + ' (' + entries.length + ')</summary>' + catalogRows(entries) + '</details>';
+  }).join('')}
+</section>
+<section id="gateway-commerce" aria-labelledby="commerce-heading" class="integration-catalog">
+<h2 id="commerce-heading">Commerce</h2>
+<p>Published commerce connector contracts.</p>
+${catalogRows(selectIntegrationCatalog('commerce'))}
+</section>`;
 }
 
 export function renderReferenceBrowserHtml(entries, {
@@ -54,10 +89,13 @@ export function renderReferenceBrowserHtml(entries, {
 <main>
 <h1>Gateway references</h1>
 <nav aria-label="Reference resources">
+<a href="#gateway-integrations">Integrations</a>
+<a href="#gateway-commerce">Commerce</a>
 <a href="${localRoute(basePath, '/references/index.json')}">Reference index</a>
 <a href="${localRoute(basePath, '/references/browse.json')}">Catalog data</a>
 <a href="${localRoute(basePath, '/references/pin.json')}">Index pin</a>${designLink}
 </nav>
+${renderIntegrationSections()}
 <section id="gateway-reference-browser" aria-labelledby="reference-heading"
   ${selectionTargetAttribute}="gateway-reference-browser">
 <h2 id="reference-heading">Browse references</h2>

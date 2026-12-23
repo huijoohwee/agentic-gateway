@@ -4,6 +4,10 @@
   "type": "module",
   "description": "Local capability discovery and invocation with native adapters",
   "exports": {
+    "./integration-catalog": {
+      "types": "./integration-catalog.d.mts",
+      "default": "./integration-catalog.mjs"
+    },
     ".": {
       "types": "./resolver.d.mts",
       "default": "./resolver.mjs"
@@ -298,6 +302,8 @@
     "./server.json": "./server.json"
   },
   "files": [
+    "integration-catalog.mjs",
+    "integration-catalog.d.mts",
     "bin/agentic-gateway-mcp.mjs",
     "mcp",
     "skills",
