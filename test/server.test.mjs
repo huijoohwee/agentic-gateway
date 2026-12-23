@@ -431,6 +431,8 @@ test('Dockerfile runtime closure boots createGatewayServer cleanly without .git 
     'presets.mjs',
     'references.mjs',
     'provider-profiles.mjs',
+    'integration-catalog.mjs',
+    'plugins',
     'catalog',
     'connectors',
     'mcp',
