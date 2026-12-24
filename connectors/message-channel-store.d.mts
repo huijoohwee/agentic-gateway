@@ -49,7 +49,7 @@ export interface StoredConversation {
 
 /**
  * Host-supplied persistence. Each call must be atomic and durable before it resolves; a rejection makes
- * the webhook answer 503 so that the provider retries. Let one process drain a store at a time.
+ * the webhook answer 503 so that the provider retries. Let one process drain a store, answer and resume at a time.
  */
 export interface MessageTurnStore {
   /** `new` stores the turn and opens or extends its conversation. `replay` and `conflict` change nothing. */

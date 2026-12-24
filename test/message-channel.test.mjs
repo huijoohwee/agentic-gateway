@@ -1,65 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMemoryTurnStore } from '../connectors/message-channel-store.mjs';
-import { MESSAGE_WITHHELD_REASONS, createMessageChannel, messageMonth } from '../connectors/message-channel.mjs';
-import { projectWhatsAppWebhookPayload } from '../connectors/whatsapp-webhook.mjs';
-
-const HOUR = 60 * 60 * 1000;
-const NOW = Date.UTC(2026, 11, 28, 2);
-const PHONE_NUMBER_ID = '100000000000001';
-
-/** One conversation partner, one store and as many channel processes as a test needs. */
-function fixture({ store = createMemoryTurnStore(), policy = {}, handler, send, onHeld = null, now = NOW } = {}) {
-  const f = { store, now, handled: [], sent: [], count: 0 };
-  f.start = (overrides = {}) => {
-    f.channel = createMessageChannel({
-      store: f.store,
-      onHeld: overrides.onHeld ?? onHeld,
-      handler: async turn => {
-        f.handled.push(turn);
-        const reply = await (overrides.handler ?? handler ?? (() => ({ kind: 'text', text: 'Reply' })))(turn);
-        return reply;
-      },
-      send: async call => {
-        f.sent.push(call);
-        return (overrides.send ?? send ?? (async () => ({ messages: [{ id: 'wamid.reply' }] })))(call);
-      },
-      clock: () => f.now,
-      policy: { phoneNumberId: PHONE_NUMBER_ID, senderKeySecret: 'throwaway-sender-secret', timeZone: 'Asia/Singapore', ...policy, ...overrides.policy },
-    });
-    return f.channel;
-  };
-  f.deliver = value => f.channel.receive(projectWhatsAppWebhookPayload({
-    object: 'whatsapp_business_account',
-    entry: [{ id: '2', changes: [{ field: 'messages', value: { metadata: { phone_number_id: PHONE_NUMBER_ID }, ...value } }] }],
-  }));
-  f.accept = async (body, { at = f.now, sender = 'ZZ.FictionalAda0001', id = `wamid.${f.count += 1}` } = {}) => {
-    await f.deliver({ messages: [{ from_user_id: sender, id, timestamp: String(Math.floor(at / 1000)), type: 'text', text: { body } }] });
-    return id;
-  };
-  /** Answer a message by hand and return `state` or `state:reason`. */
-  f.answer = async (id, body = 'From a person') => {
-    const { state, reason } = await f.channel.answer(f.turn(id).turnId, typeof body === 'string' ? { kind: 'text', text: body } : body);
-    return reason ? `${state}:${reason}` : state;
-  };
-  f.turn = id => f.store.snapshot().turns.find(turn => turn.messageId === id);
-  /** Accept one message, finish it and return `state` or `state:reason`. */
-  f.say = async (body, options) => {
-    const id = await f.accept(body, options);
-    await f.channel.drain();
-    const { state, reason } = f.turn(id) ?? {};
-    return reason ? `${state}:${reason}` : state;
-  };
-  f.start();
-  return f;
-}
-
-const productHandler = turn => {
-  const word = turn.text.toLowerCase();
-  if (word === 'person') return { kind: 'text', text: 'A person will reply.', control: 'handoff' };
-  if (word === 'stop') return { kind: 'text', text: 'Stopped.', control: 'stop' };
-  return { kind: 'text', text: 'Reply' };
-};
+import { MESSAGE_WITHHELD_REASONS, messageMonth } from '../connectors/message-channel.mjs';
+import { HOUR, NOW, fixture, productHandler } from './message-channel-fixture.mjs';
 
 test('V14: a reply leaves inside 24 hours of the last message and is withheld from then on', async () => {
   const f = fixture();

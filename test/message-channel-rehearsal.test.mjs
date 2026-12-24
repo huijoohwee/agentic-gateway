@@ -19,7 +19,7 @@ test('V15: one command prints every outgoing body and turn state, offline and in
   const outcomes = result.turns.map(({ state, reason }) => (reason ? `${state}:${reason}` : state));
   assert.equal(outcomes.filter(outcome => outcome === 'sent').length, result.requests.length - 1);
   assert.deepEqual(outcomes.filter(outcome => outcome !== 'sent'), [
-    'withheld:paused', 'withheld:stopped', 'withheld:window_closed', 'unknown:send_failed',
+    'withheld:paused', 'withheld:stopped', 'withheld:paused', 'withheld:stopped', 'withheld:window_closed', 'unknown:send_failed',
     'withheld:time_zone_unknown', 'withheld:cap_reached', 'withheld:sending_closed',
   ]);
   // Ada, the hidden sender, Bo before and after a restart, and the late sender twice because one send was lost.
@@ -27,6 +27,9 @@ test('V15: one command prints every outgoing body and turn state, offline and in
   assert.equal(result.turns.filter(turn => turn.kind === 'answer').length, 1);
   assert.match(output, /passed to a person \(paused\): "Are you there\?"/u);
   assert.match(output, /tries to reply twice\n {2}answer withheld \(already_answered\)/u);
+  assert.match(output, /reply after the stop\n {2}answer withheld \(stopped\)/u);
+  assert.match(output, /tries to resume the conversation: \{"resumed":false,"state":"stopped"\}/u);
+  assert.doesNotMatch(output, /passed to a person \(paused\): "stop"/u);
   for (const { label } of result.turns) assert.ok(label && output.includes(label));
   assert.deepEqual(result.refusals, ['WHATSAPP_INVALID_WEBHOOK', 'message_id_conflict']);
   assert.deepEqual(result.reservations, { '2026-12': result.requests.length });
