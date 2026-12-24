@@ -38,6 +38,29 @@ Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` f
 - `.github/workflows/deploy-cloudflare-worker.yml` is manual and requires an exact `main` revision, Cloudflare credentials, a rollback target, and explicit Free-plan/$0/quota evidence. Deployment stays blocked until the account proves Workers Free hard rejection and zero billing; the connected account currently reports Standard usage and billing-read access is unavailable.
 - For a later remote WhatsApp proof, provide GitHub secrets for `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID`, `AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN`, and `AGENTIC_GATEWAY_WHATSAPP_APP_SECRET`, then opt in with `verify_whatsapp_runtime=true`. The workflow targets Cloudflare and verifies remote `/mcp` plus `/webhooks/whatsapp-cloud`; it is not enabled by this local implementation.
 
+## WhatsApp replies
+
+`npm run rehearse:message-channel` posts signed local fixtures through the webhook route and prints every request body and turn state. It needs no Meta account and makes no outside connection.
+
+To answer people in chat, give `createGatewayServer` a `messageChannel`. The channel accepts each message once, calls your handler, and sends at most one reply inside the 24-hour window and the monthly cap. Otherwise it records why it stayed silent. `turn.first` stays true until a reply has been sent in the conversation, so use it for a notice that must not be skipped.
+
+A draft with `control: 'handoff'` pauses the conversation. Later messages then go to `onHeld`, and a person can send one reply to each with `messageChannel.answer(turnId, draft)`. `messageChannel.resumeConversation(senderKey)` turns automatic replies back on.
+
+```js
+import { createMessageChannel } from 'agentic-gateway/connectors/message-channel';
+import { callWhatsAppCloudTool } from 'agentic-gateway/connectors/whatsapp-cloud';
+
+const messageChannel = createMessageChannel({
+  store,   // your durable MessageTurnStore; createMemoryTurnStore() is for tests only
+  handler: async turn => ({ kind: 'text', text: 'Which area do you mean?' }),
+  send: call => callWhatsAppCloudTool({ ...call, accessToken, phoneNumberId }),
+  onHeld: async ({ turn, reason }) => { /* show the message to a person */ },
+  policy: { phoneNumberId, senderKeySecret, timeZone: 'Asia/Singapore' },
+});
+```
+
+In your own server, pass the raw body to `receiveWhatsAppWebhook({ body, signature, appSecret, channel })`, send the answer it returns, then call `messageChannel.drain()`. Call `drain()` at start-up and about once a minute too: it resumes stored turns and deletes expired data. Turn and draft shapes are in [message-channel.d.mts](connectors/message-channel.d.mts), and store duties in [message-channel-store.d.mts](connectors/message-channel-store.d.mts). Live use is not approved; see F6 in the [specification](docs/prd-tad-adr-mvp-gtm-agentic-gateway.md#conversational-channel-turns--built-offline).
+
 ## Governing References, Prompt Presets & Hosted MCP Routing
 
 - **Pinned References (`agentic-gateway/references`)**: [references/README.md](references/README.md) lists SHA-256-pinned guidelines, schemas, dictionaries, and portable skills.

@@ -10,9 +10,10 @@ import { contentSecurityPolicyHeaderName, validateContentSecurityPolicy } from '
 import { previewRevisionHeaders } from 'agentic-os/dev-release';
 import { serializeWebAppManifest } from '../connectors/web-app-manifest.mjs';
 import {
-  readWhatsAppWebhook,
+  receiveWhatsAppWebhook,
   verifyWhatsAppWebhookChallenge,
   WHATSAPP_WEBHOOK_ENV,
+  WHATSAPP_WEBHOOK_MAX_BYTES,
   WHATSAPP_WEBHOOK_PATH,
 } from '../connectors/whatsapp-webhook.mjs';
 import { openPresetCatalog } from '../presets.mjs';
@@ -53,7 +54,12 @@ export const BASE_SECURITY_HEADERS = Object.freeze({
 const PRESET_ID_PATTERN = /^[a-z0-9-]+$/;
 const PRESET_BODY_ROUTE = /^\/presets\/bodies\/([a-f0-9]{64})\.txt$/;
 const PRESET_ITEM_ROUTE = /^\/presets\/([a-z0-9-]+)$/;
-const MAX_WEBHOOK_BYTES = 262_144;
+// An oversized body is read and discarded up to this size, so that the sender can still read the answer.
+const MAX_DISCARDED_BYTES = 16 * 1024 * 1024;
+const REFUSED_CHALLENGE = new Set([
+  'WHATSAPP_VERIFY_TOKEN_MISMATCH', 'WHATSAPP_INVALID_VERIFY_TOKEN', 'WHATSAPP_INVALID_WEBHOOK',
+  'WHATSAPP_INVALID_CHALLENGE_MODE', 'WHATSAPP_INVALID_CHALLENGE',
+]);
 
 export function parseListenPort(value) {
   if (typeof value === 'number') {
@@ -101,6 +107,7 @@ export async function createGatewayHandler({
   startedAt = Date.now(),
   mcpOptions = {},
   assetReader = null,
+  messageChannel = null,
 } = {}) {
   const env = mcpOptions?.env ?? process.env;
   const readRef = name => readBoundedBytes(new URL('../references/' + name, import.meta.url), '/references/' + name, assetReader);
@@ -247,20 +254,18 @@ export async function createGatewayHandler({
     return found;
   }
 
-  function readRequestBody(request, maxBytes = MAX_WEBHOOK_BYTES) {
+  /** Read the whole body, or resolve to null when it is over the limit. */
+  function readRequestBody(request, maxBytes) {
     return new Promise((resolveBody, rejectBody) => {
       const chunks = [];
       let total = 0;
       request.on('data', chunk => {
         total += chunk.byteLength;
-        if (total > maxBytes) {
-          rejectBody(Object.assign(new RangeError('request_too_large'), { code: 'request_too_large' }));
-          request.destroy();
-          return;
-        }
-        chunks.push(chunk);
+        if (total <= maxBytes) chunks.push(chunk);
+        else chunks.length = 0;
+        if (total > MAX_DISCARDED_BYTES) resolveBody(null);
       });
-      request.once('end', () => resolveBody(Buffer.concat(chunks, total)));
+      request.once('end', () => resolveBody(total > maxBytes ? null : Buffer.concat(chunks, total)));
       request.once('error', rejectBody);
       request.once('aborted', () => rejectBody(Object.assign(new Error('request_aborted'), { code: 'request_aborted' })));
     });
@@ -287,12 +292,17 @@ export async function createGatewayHandler({
           return sendError(request, response, 404, 'not_found');
         }
         if (request.method === 'GET') {
-          const challenge = verifyWhatsAppWebhookChallenge({
-            mode: queryValue(query, 'hub.mode'),
-            verifyToken: queryValue(query, 'hub.verify_token'),
-            challenge: queryValue(query, 'hub.challenge'),
-          }, { expectedVerifyToken: verifyToken });
-          return send(request, response, 200, 'text/plain', challenge);
+          try {
+            const challenge = verifyWhatsAppWebhookChallenge({
+              mode: queryValue(query, 'hub.mode'),
+              verifyToken: queryValue(query, 'hub.verify_token'),
+              challenge: queryValue(query, 'hub.challenge'),
+            }, { expectedVerifyToken: verifyToken });
+            return send(request, response, 200, 'text/plain', challenge);
+          } catch (error) {
+            if (!REFUSED_CHALLENGE.has(error?.code)) throw error;
+            return sendError(request, response, 403, 'verification_refused');
+          }
         }
         if (request.method !== 'POST') {
           return sendError(request, response, 405, 'method_not_allowed', { Allow: 'GET, POST' });
@@ -300,24 +310,18 @@ export async function createGatewayHandler({
         if (query.length > 0) return sendError(request, response, 400, 'invalid_query');
         const signature = request.headers['x-hub-signature-256'];
         const appSecret = env?.[WHATSAPP_WEBHOOK_ENV.appSecret];
-        const body = await readRequestBody(request);
-        const result = await readWhatsAppWebhook({
+        const body = await readRequestBody(request, WHATSAPP_WEBHOOK_MAX_BYTES);
+        if (!body) return sendError(request, response, 413, 'request_too_large', { Connection: 'close' });
+        const answer = await receiveWhatsAppWebhook({
           body,
           signature: Array.isArray(signature) ? signature[0] : signature,
-          appSecret: typeof appSecret === 'string' && appSecret.trim() ? appSecret : undefined,
+          appSecret,
+          channel: messageChannel,
         });
-        if (!result.ok) return sendError(request, response, 401, 'invalid_signature');
-        return send(
-          request,
-          response,
-          200,
-          'application/json',
-          JSON.stringify({
-            ok: true,
-            verifiedSignature: result.verifiedSignature,
-            payload: result.payload,
-          }),
-        );
+        send(request, response, answer.status, 'application/json', JSON.stringify(answer.body));
+        // The turns are stored, so the provider has its answer before the product handler starts.
+        if (answer.stored) drainMessages(messageChannel);
+        return;
       }
 
       if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -404,6 +408,12 @@ export async function createGatewayHandler({
 
 const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 const DRAIN_TIMEOUT_MS = 9_000;
+const MESSAGE_UPKEEP_MS = 60_000;
+
+// A store failure leaves the turn stored. The next delivery, upkeep pass or restart picks it up.
+function drainMessages(messageChannel) {
+  void messageChannel.drain().catch(() => {});
+}
 
 export function resolveGatewayRevision(env = process.env, cwd = ROOT_DIR) {
   const fromEnv = env?.AGENTIC_GATEWAY_REVISION?.trim() || env?.K_REVISION?.trim();
@@ -444,6 +454,7 @@ export async function createGatewayServer(options = {}) {
     revision,
     isDraining,
     mcpOptions: { env, ...options.mcpOptions },
+    messageChannel: options.messageChannel ?? null,
   });
 
   const server = createServer(handler);
@@ -465,6 +476,14 @@ export async function createGatewayServer(options = {}) {
     server.listen(port, host);
   });
 
+  // Resume turns stored before a restart, then keep applying retention while the server is idle.
+  let upkeep = null;
+  if (options.messageChannel) {
+    drainMessages(options.messageChannel);
+    upkeep = setInterval(drainMessages, MESSAGE_UPKEEP_MS, options.messageChannel);
+    upkeep.unref();
+  }
+
   const address = server.address();
   const boundPort = typeof address === 'object' && address ? address.port : port;
   const origin = formatOrigin(host, boundPort);
@@ -476,13 +495,15 @@ export async function createGatewayServer(options = {}) {
   function close() {
     draining = true;
     if (closePromise) return closePromise;
+    clearInterval(upkeep);
     closePromise = new Promise(resolveClose => {
       const forceTimer = setTimeout(() => {
         server.closeAllConnections?.();
         resolveClose();
       }, drainTimeoutMs);
       forceTimer.unref();
-      server.close(() => {
+      server.close(async () => {
+        try { await options.messageChannel?.idle(); } catch { /* The turn stays stored for the next start. */ }
         clearTimeout(forceTimer);
         resolveClose();
       });

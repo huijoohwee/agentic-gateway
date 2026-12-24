@@ -2,7 +2,15 @@
 //
 // The host owns the access token and the bound business identifiers. This module
 // only admits caller arguments, builds bounded Graph API requests, and projects
-// responses into stable shapes suitable for gateway reuse.
+// responses into stable shapes suitable for gateway reuse. Message text, reply
+// buttons, lists and location requests are admitted by whatsapp-interactive.mjs.
+
+import {
+  admitWhatsAppInteractive,
+  admitWhatsAppRecipient,
+  admitWhatsAppText,
+  buildWhatsAppInteractive,
+} from './whatsapp-interactive.mjs';
 
 export const WHATSAPP_CLOUD_PROVIDER = 'whatsapp-cloud';
 export const WHATSAPP_CLOUD_VERSION = 'v23.0';
@@ -17,6 +25,9 @@ export const WHATSAPP_CLOUD_HOST_ENV = Object.freeze({
 const TOOL_CATALOG = Object.freeze({
   'messages/send_text': Object.freeze({ method: 'POST', scope: 'phone-number', path: id => `${id}/messages`, readOnly: false }),
   'messages/send_template': Object.freeze({ method: 'POST', scope: 'phone-number', path: id => `${id}/messages`, readOnly: false }),
+  'messages/send_buttons': Object.freeze({ method: 'POST', scope: 'phone-number', path: id => `${id}/messages`, readOnly: false, interactive: 'buttons' }),
+  'messages/send_list': Object.freeze({ method: 'POST', scope: 'phone-number', path: id => `${id}/messages`, readOnly: false, interactive: 'list' }),
+  'messages/request_location': Object.freeze({ method: 'POST', scope: 'phone-number', path: id => `${id}/messages`, readOnly: false, interactive: 'location-request' }),
   'phone_numbers/get': Object.freeze({ method: 'GET', scope: 'business-account', path: id => `${id}/phone_numbers`, readOnly: true }),
   'templates/list': Object.freeze({ method: 'GET', scope: 'business-account', path: id => `${id}/message_templates`, readOnly: true }),
 });
@@ -87,20 +98,10 @@ function cleanLanguageCode(value) {
   return code;
 }
 
-function cleanRecipient(rawArgs) {
-  const hasTo = Object.hasOwn(rawArgs, 'to');
-  const hasRecipient = Object.hasOwn(rawArgs, 'recipient');
-  if (hasTo === hasRecipient) {
-    reject('WHATSAPP_RECIPIENT_REQUIRED', 'Provide exactly one of to or recipient');
-  }
-  if (hasTo) {
-    const to = cleanText(rawArgs.to, 32, 'WHATSAPP_INVALID_RECIPIENT');
-    if (!/^\d{6,20}$/u.test(to)) reject('WHATSAPP_INVALID_RECIPIENT');
-    return { to };
-  }
-  const recipient = cleanText(rawArgs.recipient, 128, 'WHATSAPP_INVALID_RECIPIENT');
-  if (!/^[A-Za-z0-9:_-]{6,128}$/u.test(recipient)) reject('WHATSAPP_INVALID_RECIPIENT');
-  return { recipient };
+function cleanReplyContext(rawArgs) {
+  return Object.hasOwn(rawArgs, 'reply_to_message_id')
+    ? cleanText(rawArgs.reply_to_message_id, 256, 'WHATSAPP_INVALID_REPLY_CONTEXT')
+    : null;
 }
 
 function cleanComponents(value) {
@@ -139,13 +140,11 @@ export function admitWhatsAppCloudTool(tool, rawArgs = {}, bindings = {}) {
 
   if (tool === 'messages/send_text') {
     exactKeys(args, ['to', 'recipient', 'text', 'preview_url', 'reply_to_message_id']);
-    const recipient = cleanRecipient(args);
-    const text = cleanText(args.text, 4096, 'WHATSAPP_INVALID_TEXT');
+    const recipient = admitWhatsAppRecipient(args);
+    const text = admitWhatsAppText(args.text, { code: 'WHATSAPP_INVALID_TEXT' });
     const previewUrl = Object.hasOwn(args, 'preview_url') ? args.preview_url : undefined;
     if (previewUrl !== undefined && typeof previewUrl !== 'boolean') reject('WHATSAPP_INVALID_TEXT');
-    const replyToMessageId = Object.hasOwn(args, 'reply_to_message_id')
-      ? cleanText(args.reply_to_message_id, 256, 'WHATSAPP_INVALID_REPLY_CONTEXT')
-      : null;
+    const replyToMessageId = cleanReplyContext(args);
     if (!bound.phoneNumberId) reject('WHATSAPP_PHONE_NUMBER_ID_REQUIRED');
     return {
       tool,
@@ -156,9 +155,24 @@ export function admitWhatsAppCloudTool(tool, rawArgs = {}, bindings = {}) {
     };
   }
 
+  if (TOOL_CATALOG[tool].interactive) {
+    const { to: _to, recipient: _recipient, reply_to_message_id: _context, ...content } = args;
+    const recipient = admitWhatsAppRecipient(args);
+    const admitted = admitWhatsAppInteractive(TOOL_CATALOG[tool].interactive, content);
+    const replyToMessageId = cleanReplyContext(args);
+    if (!bound.phoneNumberId) reject('WHATSAPP_PHONE_NUMBER_ID_REQUIRED');
+    return {
+      tool,
+      readOnly: meta.readOnly,
+      phoneNumberId: bound.phoneNumberId,
+      businessAccountId: bound.businessAccountId || null,
+      arguments: Object.freeze({ ...recipient, ...admitted, reply_to_message_id: replyToMessageId }),
+    };
+  }
+
   if (tool === 'messages/send_template') {
     exactKeys(args, ['to', 'recipient', 'template_name', 'language_code', 'components']);
-    const recipient = cleanRecipient(args);
+    const recipient = admitWhatsAppRecipient(args);
     const templateName = cleanText(args.template_name, 512, 'WHATSAPP_INVALID_TEMPLATE');
     const languageCode = cleanLanguageCode(args.language_code);
     const components = cleanComponents(args.components);
@@ -203,7 +217,17 @@ export function buildWhatsAppCloudRequest(tool, rawArgs = {}, bindings = {}) {
   const scopeId = meta.scope === 'phone-number' ? admitted.phoneNumberId : admitted.businessAccountId;
   const url = new URL(meta.path(scopeId), WHATSAPP_CLOUD_BASE_URL);
   let body = null;
-  if (tool === 'messages/send_text') {
+  if (meta.interactive) {
+    const { to, recipient, reply_to_message_id: context, ...content } = admitted.arguments;
+    body = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      type: 'interactive',
+      ...(to ? { to } : { recipient }),
+      ...(context ? { context: { message_id: context } } : {}),
+      interactive: buildWhatsAppInteractive(meta.interactive, content),
+    };
+  } else if (tool === 'messages/send_text') {
     body = {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
@@ -260,7 +284,7 @@ export function projectWhatsAppCloudResponse(tool, responsePayload) {
     const message = typeof payload.error.message === 'string' ? payload.error.message : 'WhatsApp Cloud API error';
     reject('WHATSAPP_UPSTREAM_ERROR', message);
   }
-  if (tool === 'messages/send_text' || tool === 'messages/send_template') {
+  if (!TOOL_CATALOG[tool].readOnly) {
     return Object.freeze({
       provider: WHATSAPP_CLOUD_PROVIDER,
       tool,
@@ -326,8 +350,10 @@ export async function callWhatsAppCloudTool({ tool, arguments: rawArgs, accessTo
   });
   const text = await readBoundedJson(response);
   if (!response.ok) {
-    try { projectWhatsAppCloudResponse(tool, text); } catch (error) { throw error; }
-    reject('WHATSAPP_UPSTREAM_HTTP_ERROR', `WhatsApp Cloud API returned HTTP ${response.status}`);
+    let failure = Object.assign(new Error(`WhatsApp Cloud API returned HTTP ${response.status}`), { code: 'WHATSAPP_UPSTREAM_HTTP_ERROR' });
+    try { projectWhatsAppCloudResponse(tool, text); } catch (error) { failure = error; }
+    // A caller that reserves quota needs to tell a refused send from one with an unknown result.
+    throw Object.assign(failure, { status: response.status });
   }
   return projectWhatsAppCloudResponse(tool, text);
 }
