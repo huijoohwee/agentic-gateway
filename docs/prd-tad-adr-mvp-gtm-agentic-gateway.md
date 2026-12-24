@@ -1,14 +1,14 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.4.0"
-revision: "1.4.0"
-prd_revision: "1.4.0"
-tad_revision: "1.4.0"
-adr_revision: "1.4.0"
-mvp_revision: "1.4.0"
-gtm_revision: "1.4.0"
-date: "2026-12-24"
+version: "1.4.1"
+revision: "1.4.1"
+prd_revision: "1.4.1"
+tad_revision: "1.4.1"
+adr_revision: "1.4.1"
+mvp_revision: "1.4.1"
+gtm_revision: "1.4.1"
+date: "2026-12-25"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
@@ -17,7 +17,7 @@ local_rung: "runtime-ready"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--message-channel-agent-plan"
+worktree_id: "device-0232231d4a19--message-channel"
 agent_id: "integration-engineer"
 agenticOsCanvasRenderMode: "2d"
 agenticOsCanvas2dRenderer: "d3"
@@ -57,9 +57,9 @@ Gateway retains catalog IDs, paths, revisions and digests only; skill bodies sta
 
 Shared-skill disposition: updated — skills/adlc-closeout/SKILL.md at protected revision a088ae2dadec1f77b260d27b73e6a29662c42251; Gateway stores generated metadata only.
 
-### Revision delta — 2026-12-24
+### Revision delta — 2026-12-25
 
-Propose F6, conversational channel turns, on the existing WhatsApp Cloud connector. A host receives a verified message, passes it to a product handler once, and returns one bounded reply inside the provider's reply window and free allowance. The place agent in `msme-launch` is the first consumer. This revision changes documents only: no runtime code, send, credential, deployment or dependency. The [connector companion](prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md) keeps the request, signature and secret contract at `portable-capability-gateway-whatsapp-cloud@1.1.0`.
+Specify and build F6, conversational channel turns, on the existing WhatsApp Cloud connector. A host receives a verified message, passes it to a product handler once, and returns one bounded reply inside the provider's reply window and free allowance. The place agent in `msme-launch` is the first consumer. T10–T13 pass V11–V15 offline (E10). No live send, credential, deployment or dependency is added. The [connector companion](prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md) keeps the request, signature and secret contract at `portable-capability-gateway-whatsapp-cloud@1.1.0`.
 
 ## PRD
 
@@ -74,7 +74,7 @@ Propose F6, conversational channel turns, on the existing WhatsApp Cloud connect
 | F3 neutral scalar projection / Must | PAIN3: consumer-specific transformations can drift · “Reuse the same accepted values” · format round-trips lose identity/types · share scalar projection, retain provenance · declare display losses | Extend existing projection owner, not three consumer connectors; V4–V5 |
 | F4 capability/authority separation / Must | PAIN4: a discoverable route may look executable · “Inspect before granting effects” · stale pins or metadata mistaken for permission · preserve current resolver/catalog gates and packaging · refuse unknown or unauthorized dispatch | Reuse native discovery, verified selection and tool registry; V6–V7 |
 | F5 static reference delivery / Must | P5: the local reference browser has no static production projection · “Browse pinned references at the public route” · root-absolute assets or unbound source bytes break delivery · export the existing read-only browser under `/agentic-gateway/` with exact source/file hashes · no server or provider effects | Reuse the Gateway renderer, pinned catalog and Graph mirror owner; V9 |
-| F6 conversational channel turns / Must for the channel slice, proposed | PAIN5: a verified webhook has nowhere to go, so each product would rebuild deduplication, reply limits and spend control · “Answer where the person already writes” · repeats, dropped fields and unbounded sends break trust · one normalized turn in, one gated reply out · show why a reply was withheld | Extend the WhatsApp connector, webhook and HTTP route; the product supplies the handler and wording; V11–V15 |
+| F6 conversational channel turns / Must for the channel slice, built offline | PAIN5: a verified webhook has nowhere to go, so each product would rebuild deduplication, reply limits and spend control · “Answer where the person already writes” · repeats, dropped fields and unbounded sends break trust · one normalized turn in, one gated reply out · show why a reply was withheld | Extend the WhatsApp connector, webhook and HTTP route; the product supplies the handler and wording; V11–V15 |
 
 F1 story: As an occasional operator, I want an offline file handoff so that I can use records without configuring a service. F2: As a recurring integrator, I want deliberate bounded refresh so that accepted data is reusable without hidden requests. F3: As an analyst, I want stable scalar values and provenance so that local consumers agree. F4: As a host operator, I want discovery separate from invocation so that inspection grants no effect authority. F6: As a product owner, I want one safe path from an incoming message to one reply so that people can use my product in the chat app they already have.
 
@@ -94,9 +94,9 @@ These scoped pains are request-grounded, not measured economic pain. This increm
 | V8 / follow-on | Given a clean approved environment, when a new operator performs each journey, then steps and elapsed time meet the targets below | Unsatisfied; no Phase 3 sign-off; G1 |
 | V10 / F4 | Given a checked Skills commit, when portable refs refresh, exact catalog paths and digests update Gateway's Skills owner; END records one standalone path or reason; check refresh tests and `npm run references:check` | No body copy, invocation authority, downstream pin, deployment or external calls |
 | V11 / F6 | Given signed fixtures, when a delivery is new, repeated, malformed, oversized or wrongly signed, then each message ID reaches the handler once. A bad signature returns 401 and a bad verify token 403. A signed but unusable body returns 200 with a recorded refusal. A failed turn store returns 503 so the provider retries | Accept before acknowledging; same ID with different bytes is refused; zero external calls |
-| V12 / F6 | Given multi-line text, a button or list reply, a shared location, unsupported media, or a sender with no phone number, when projected, then the turn carries its kind, content, time, message ID and sender key | Nothing is dropped silently; unsupported kinds are named; no message content or address in logs |
+| V12 / F6 | Given multi-line text, a button or list reply, a shared location, unsupported media, or a sender with no phone number, when projected, then the turn carries its kind, content, time, message ID, sender key and whether the conversation still awaits its first reply | Nothing is dropped silently; unsupported kinds are named; no message content or address in logs |
 | V13 / F6 | Given text, up to three buttons, up to ten list rows or a location request, when built, then the request is valid for a phone or a business-scoped recipient | Over-limit fields are refused by name before dispatch |
-| V14 / F6 | Given a closed window, opt-out, human handoff, reached cap, unknown time zone or a charged status, when a reply is due, then no request leaves and the reason is returned | Never falls back to a template or an automatic resend |
+| V14 / F6 | Given a closed window, opt-out, human handoff, reached cap, unknown time zone or a charged status, when a reply is due, then no request leaves and the reason is returned. A message that waits for a person reaches the host | One automatic reply per turn, plus at most one from a person during a handoff. Never falls back to a template or an automatic resend |
 | V15 / F6 | Given only local fixtures, when the rehearsal runs, then it prints each outgoing request body and the state of every turn | No Meta call, account or secret; under one minute |
 
 | Metric | Baseline | Target / observation window | Actual |
@@ -105,7 +105,7 @@ These scoped pains are request-grounded, not measured economic pain. This increm
 | F2 TTV | Unmeasured | ≤5 steps, ≤10 min after approved host prerequisites; next clean trial | Unmeasured / V8; credential onboarding separate |
 | F3 TTV | Unmeasured | ≤3 steps, ≤2 min from accepted window; next clean trial | Unmeasured / V8 |
 | F4 TTV | Unmeasured | ≤3 steps, ≤2 min to inspect availability/refusal; next clean trial | Unmeasured / V8 |
-| F6 TTV | Unmeasured | ≤3 commands, ≤5 min from installed source to a first rehearsed reply | Unmeasured / V15 |
+| F6 TTV | Unmeasured | ≤3 commands, ≤5 min from installed source to a first rehearsed reply | One command after `npm ci`; a new operator's time is unmeasured / V15 |
 | Local technical correctness | E0 candidate | All owner tests pass; zero external fixture calls | E2/E4; not user TTV |
 | Remote acquisition count | Unmeasured user workflow | One explicit acquisition reused locally; cache hit adds 0 | Synthetic lifecycle checks only |
 | Serving-model tokens | 0 in selected discovery/read/projection design | 0 per operation | No model invoked by selected paths |
@@ -117,7 +117,7 @@ Reach: core inspection/projection can run locally/offline; acquiring new remote 
 
 ## TAD — reference implementation
 
-**Join:** `portable-capability-gateway@1.0.0`; implements F1–F5/V1–V7/V9 through T1–T8. T10–T13 are proposed for F6/V11–V15. From pinned capability metadata or a host-bound provider read to a bounded native result and explicit local projections. This is a headless gateway, not the owner of every consumer's storage or business permission.
+**Join:** `portable-capability-gateway@1.0.0`; implements F1–F5/V1–V7/V9 through T1–T8. T10–T13 implement F6/V11–V15 offline. From pinned capability metadata or a host-bound provider read to a bounded native result and explicit local projections. This is a headless gateway, not the owner of every consumer's storage or business permission.
 
 ### Component inventory and ecosystem
 
@@ -132,43 +132,40 @@ Exact source base `B0` and candidate `K0` resolve in Grounding; source paths are
 | T5 neutral projection | `connectors/record-snapshot.mjs`: `RECORD_LIMITS`, `validateRecordSnapshot`, `projectRecordSnapshot`; private `projectScalarRows` | Extend owner; consumers share scalar mapping, not provider acquisition semantics | V4–V5 / E2–E4 / dev-proven |
 | T6 local transfer | `transfer/record-export.mjs`: `serializeRecordView`, `downloadRecordView`; existing browser-file helpers | Reuse; operator accepts local files and controls retention; CSV/JSON/Markdown only, not an XLSX serializer | V1, V4 / E1–E3 / dev-proven |
 | T7 consumer handoff | Existing Base relational, Sheets relational/typed-cell, Graph document contracts at SRC2–SRC4 | Reuse without pin changes; consumers own local persistence and presentation; assurance role checks fidelity | V5 / E4 / dev-proven for selected rehearsal only |
-
 | T8 static Pages export | `tools/build-pages.mjs`: allowlisted export, source revision and per-file hashes; Graph route/header/artifact owner | Reuse one read-only projection at `/agentic-gateway/`; no API, provider call, Worker deployment, or consumer pin; Pages release requires separate authority and rollback evidence | V9 / local artifact and smoke readback only |
 | T9 portable Skills refresh | `tools/refresh-agentic-skills.mjs`; `references.mjs` | Project only catalog-listed IDs/paths from an exact checked protected source revision; no skill bodies or invocation authority | V10 / refresh tests and reference gate / candidate-only |
-| T10 channel turn | Extend `connectors/whatsapp-webhook.mjs`, `tools/gateway-http.mjs` | One normalized turn per message ID; raise the body limit for this route only, to the provider's 3 MB | V11–V12 / proposed |
-| T11 reply builders | New `connectors/whatsapp-interactive.mjs`, called by `connectors/whatsapp-cloud.mjs` | Multi-line text, buttons, lists and location request; phone or business-scoped recipient | V13 / proposed |
-| T12 reply gate | New `connectors/message-channel.mjs` | Window, opt-out, handoff, one reply per turn and monthly reservation before any send | V14 / proposed |
-| T13 turn store port and rehearsal | Host-supplied interface; `tools/rehearse-message-channel.mjs` | Gateway defines the calls and ships an in-memory test store; the host owns durable records | V11, V15 / proposed |
+| T10 channel turn | Extend `connectors/whatsapp-webhook.mjs`, `tools/gateway-http.mjs` | One normalized turn per message ID; this route alone reads up to the provider's 3 MB and answers 413 above it | V11–V12 / E10 / dev-proven |
+| T11 reply builders | New `connectors/whatsapp-interactive.mjs`, called by `connectors/whatsapp-cloud.mjs` | Multi-line text, buttons, lists and location request; phone or business-scoped recipient | V13 / E10 / dev-proven |
+| T12 reply gate | New `connectors/message-channel.mjs` | Window, opt-out, handoff, one automatic reply per turn, one from a person, and monthly reservation before any send | V14 / E10 / dev-proven |
+| T13 turn store port and rehearsal | New `connectors/message-channel-store.mjs`; `tools/rehearse-message-channel.mjs` | Gateway defines the calls and ships an in-memory test store; the host owns durable records | V11, V15 / E10 / dev-proven |
 
 Prospective buyer pays for saved integration effort only under a future offer; no payer transaction exists. Support owner is Integration Engineering; source ACL/billing/retention decisions belong to the operator/provider, not the gateway. No legal certification follows from a grant or test. Product domain object: a pinned capability/result and, for this slice, a scoped record query window. Four experience-rubric ratings are unassessed; no numeric or contiguous maturity level is claimed. Blocking evidence is a clean observed user journey, not another module.
 
-### Conversational channel turns · proposed
+### Conversational channel turns · built offline
 
-A loopback probe of `cf3a5ce` on 2026-12-24 set the size of the change (E9). “Works” below means locally, with throwaway secrets.
+E9 probed the source before the change and E10 checks it after. Both ran locally, with throwaway secrets.
 
-| Step | What the source does now | Change |
+| Step | Before, at `cf3a5ce` | Now |
 |---|---|---|
-| Verify | Missing or wrong signatures return 401. A malformed signature, a wrong verify token and signed non-JSON return 500. A 300 kB body closes the connection | T10 returns the V11 statuses. Meta retries every non-200 for up to seven days |
-| Normalize | Events omit message text, replies, coordinates, business-scoped IDs and pricing. Raw entries keep them | T10 projects them into the turn |
-| Accept once | The same message returns 200 twice, with no record that it was seen | T13 `accept(key, digest)` returns new, replay or conflict |
-| Build a reply | One-line text and templates work. Line breaks, interactive messages and recipients containing a period are refused | T11 |
-| Send | `confirmSend` records the caller's intent. Nothing reserves quota or checks the window | T12 |
+| Verify | Missing or wrong signatures returned 401. A malformed signature, a wrong verify token and signed non-JSON returned 500. A 300 kB body closed the connection | T10 returns the V11 statuses, with or without a channel. Meta retries every non-200 for up to seven days |
+| Normalize | Events omitted message text, replies, coordinates, business-scoped IDs and pricing. Raw entries kept them | T10 projects them into the turn. System, group and other-number messages are refused by name |
+| Accept once | The same message returned 200 twice, with no record that it was seen | T13 `accept(key, digest, entry)` stores the turn and returns new, replay or conflict |
+| Build a reply | One-line text and templates worked. Line breaks, interactive messages and recipients containing a period were refused | T11 builds them. Meta requires a list section title, so T11 repeats the menu label |
+| Send | `confirmSend` recorded the caller's intent. Nothing reserved quota or checked the window | T12 does both for replies. The direct `gateway.whatsapp_cloud.call` tool still checks only `confirmSend` |
 
-**Turn lifecycle.** `received → handled → reserved → sent`, or `withheld` with a reason, or `unknown` after a timeout. The host stores `received` before it answers 200, then runs the handler. A restart resumes stored turns. An `unknown` send keeps its reservation and is not repeated, because no provider idempotency key is assumed. Delivery order is not guaranteed, so each turn produces one message.
+**Turn lifecycle.** `received → handled → reserved → sent`, or `withheld` with a reason, or `unknown` after a timeout. The host stores `received` before it answers 200, then runs the handler. A restart resumes stored turns. An `unknown` send keeps its reservation and is not repeated, because no provider idempotency key is assumed. A 4xx answer proves that nothing was sent, so that turn is `withheld`. Delivery order is not guaranteed, so each turn produces one automatic reply. During a handoff a person may add one through `answer`, stored and gated in the same way. The handler runs again only if the process or store fails before its result is stored. `first` stays true until an automatic reply has been sent in the conversation, so a notice in that reply may repeat but is not skipped. A conversation starts with the sender's first message, after the window closed, or after a stop and restart. A `withheld` or `unknown` reply does not count, and neither does one from a person. **Retention.** Delete the message text and any shared location once handled and the reply address when the window closes. If `onHeld` fails, keep the message for another try, for at most eight days. Keep message ID and digest for eight days to cover provider retries. Keep opt-out as a keyed hash. Handlers and events see only keyed hashes of the sender. `onHeld` passes on a message that gets no automatic reply because of a handoff, a closed window, the cap or closed sending. It is never called after a stop.
 
 **Provider rules read on 2026-12-24.** Recheck them before live use; rates change on 2027-01-01 and may change quarterly.
 
 | Rule | Effect on F6 |
 |---|---|
 | Free-form replies are allowed for 24 hours after the person's last message. Later messages need a paid template | Reply only inside the window. Otherwise withhold |
-| 1,000 delivered free-form messages per business number per month are free, then billed. With no payment method on the account, Meta stops delivering at the limit | Keep no payment method: that is the provider's hard $0 stop. Reserve locally up to 900, by the account's time zone, and close on any `billable: true` status |
+| 1,000 delivered free-form messages per business number per month are free, then billed. With no payment method on the account, Meta stops delivering at the limit | Keep no payment method: that is the provider's hard $0 stop. Reserve locally up to 900, by the account's time zone, and close on any status with `billable: true` or type `regular`; Meta plans to retire `billable` |
 | A sender may appear only as a business-scoped ID, which changes with their number | Use it as the sender key and in `recipient`. Treat a changed ID as a new contact |
-| Automated replies need a clear route to a person. Opt-out must be honored | Send one confirmation, then stay silent. “Ask a person” pauses automation. “Stop” closes the conversation until the person writes to restart |
+| Automated replies need a clear route to a person. Opt-out must be honored | Send one confirmation, then stay silent. “Ask a person” pauses automation until the host resumes it or the person writes the restart word. “Stop” closes the conversation until the person writes that word; the host cannot undo it. Either counts even if its confirmation is withheld |
 | General-purpose assistants may not be the primary function, as Meta judges it. Message data may not train general models | Handlers serve one product task and work without a model. The operator confirms eligibility before going live |
 
 Sources: Meta [pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing), [business-scoped IDs](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids), [messaging policy](https://business.whatsapp.com/policy) and [platform terms, clause 4.7](https://www.facebook.com/legal/Meta-Terms-for-WhatsApp-Business-Platform).
-
-**Retention.** Delete the message text and any shared location once handled and the reply address when the window closes. Keep message ID and digest for eight days to cover provider retries. Keep opt-out as a keyed hash.
 
 | Owner | Part in F6 |
 |---|---|
@@ -338,7 +335,7 @@ flowchart TB
 | Consumer | Consumer-owned stores/views T7; authoring; local accepted data |
 | Provider | Source store; remote, not contacted in this increment |
 
-**Diagram W2** · Class: User workflow · Notation: Mermaid flowchart LR · Version: 1 — 2026-12-24 · Proposed
+**Diagram W2** · Class: User workflow · Notation: Mermaid flowchart LR · Version: 1 — 2026-12-24 · Built offline
 **Caption:** A message is recorded once, answered by the product, and sent only when the gate allows it.
 ```mermaid
 flowchart LR
@@ -411,7 +408,7 @@ Chosen: discovery-first/native handlers over an arbitrary endpoint/tool proxy, w
 
 ### ADR-4: One gated channel owner, product-owned answers
 
-**Status:** proposed, 2026-12-24. **Decision:** the gateway owns verification, turns, reply limits and spend. The product owns meaning and wording. **Rejected:** a bot inside each product repeats security and quota code; a hosted bot builder or unofficial web-session client adds an external dependency and weaker account safety; a model-first assistant risks unsupported facts and the provider's general-assistant restriction. **Consequence:** the product cannot send outside a turn, so reminders stay out of scope. **Revisit** when a second channel or a measured need for messages outside the window has its own cost approval. **Provenance:** three public references informed the generic requirements. Their descriptions were read, plus two source files from REF-A and part of one from REF-B; nothing was copied. Build T10–T13 from this specification in a session that has not read them.
+**Status:** accepted for offline use, 2026-12-25; live use needs its own approval. **Decision:** the gateway owns verification, turns, reply limits and spend. The product owns meaning and wording. **Rejected:** a bot inside each product repeats security and quota code; a hosted bot builder or unofficial web-session client adds an external dependency and weaker account safety; a model-first assistant risks unsupported facts and the provider's general-assistant restriction. **Consequence:** the product cannot send outside a turn, so reminders stay out of scope. **Revisit** when a second channel or a measured need for messages outside the window has its own cost approval. **Provenance:** three public references informed the generic requirements. Their descriptions were read, plus two source files from REF-A and part of one from REF-B; nothing was copied. T10–T13 were built from this specification and Meta's pages in a session that had not read them.
 
 | TCO dimension | Local export/typed files | Device/self-managed on-demand host | Managed continuous service |
 |---|---|---|---|
@@ -423,7 +420,7 @@ Chosen: discovery-first/native handlers over an arbitrary endpoint/tool proxy, w
 
 ## MVP
 
-**Join:** `portable-capability-gateway@1.3.0`; projects F1–F5, V1–V7/V9–V10, T1–T9 and ADR-1–ADR-3. F6, V11–V15, T10–T13 and ADR-4 are proposed beside it. The slice preserves discovery, file-first use, bounded reads, scalar projection, synthetic consumer rehearsal and exact checked-source refresh. V8 remains a clean-environment Phase 3 prerequisite; tests do not satisfy it.
+**Join:** `portable-capability-gateway@1.3.0`; projects F1–F5, V1–V7/V9–V10, T1–T9 and ADR-1–ADR-3. F6, V11–V15, T10–T13 and ADR-4 are built offline beside it. The slice preserves discovery, file-first use, bounded reads, scalar projection, synthetic consumer rehearsal and exact checked-source refresh. V8 remains a clean-environment Phase 3 prerequisite; tests do not satisfy it.
 
 | Feature | Criteria / design / decision | Evidence / local rung | Delivered rung |
 |---|---|---|---|
@@ -431,7 +428,7 @@ Chosen: discovery-first/native handlers over an arbitrary endpoint/tool proxy, w
 | F2 | V2–V3 / T4 / ADR-1, ADR-2 | E2 bounded lifecycle/security / dev-proven | undocumented |
 | F3 | V4–V5 / T5–T7 / ADR-2 | E2–E4 values/types with disclosed losses / dev-proven | undocumented |
 | F4 | V6–V7,V10 / T1–T3,T9 / ADR-3 | E1–E2, E5 and refresh tests / candidate-only | undocumented |
-| F6 | V11–V15 / T10–T13 / ADR-4 | E9 probe only; implementation not authorized | undocumented |
+| F6 | V11–V15 / T10–T13 / ADR-4 | E10 offline tests and rehearsal / dev-proven | undocumented |
 
 ### Demo skeleton
 
@@ -461,7 +458,7 @@ F6 runs beside P1 and in this order. Each step needs its own approval.
 
 | Step | Owner and output | Exit |
 |---|---|---|
-| CH1 · Contract | Gateway: T10–T13, types and fixtures, up to four new modules | V11–V15 pass offline |
+| CH1 · Contract | Gateway: T10–T13, types and fixtures, four new modules | V11–V15 pass offline; met, E10 |
 | CH2 · First consumer | MSME Launch: place handler on the released gateway commit | Its V6 passes on fictional places |
 | CH3 · Test number | Operator: account, eligibility check and approval; up to five invited testers | One week with no charged status, no missed handoff and no wrong place |
 
@@ -532,7 +529,7 @@ SRC7: [Notion](https://developers.notion.com/guides/mcp/overview.md), [client](h
 
 ## Execution planning record — reference implementation
 
-**Join:** `portable-capability-gateway@1.0.0`; updated_date 2026-12-24. This increment specifies F6 while retaining provider, Worker and deployment boundaries. Historical K0 evidence grants no current implementation or release authority.
+**Join:** `portable-capability-gateway@1.0.0`; updated_date 2026-12-25. This increment specifies and builds F6 while retaining provider, Worker and deployment boundaries. Historical K0 evidence grants no current implementation or release authority.
 
 ### 2026-12-07
 
@@ -544,6 +541,7 @@ SRC7: [Notion](https://developers.notion.com/guides/mcp/overview.md), [client](h
 | `portable-capability-gateway@1.3.1` | C: Skills edits need refreshed Gateway refs · I: gate END on the exact-source run · D: validate, project, PR and verify protected merge · R: Integration Engineering · A: Skills owns content; Gateway owns refs · O: metadata and refresh receipt, no body or deploy · check: check/test/gateway-refresh and Gateway gates | 2026-12-16 |
 | `portable-capability-gateway@1.3.2` | C: END format · I: keep refresh proof · D: one standalone path/reason · R: Integration Engineering · A: Skills owns content; Gateway refs · O: proof · check: END | 2026-12-16 |
 | `portable-capability-gateway@1.4.0` | C: probe E9 and provider rules read 2026-12-24 · I: let one product answer people in chat safely at $0 · D: specify F6 on the existing connector before any code | R: Integration Engineering · A: Gateway owns the channel; MSME Launch owns answers · O: V11–V15, T10–T13, ADR-4 · check: document, diagram and leak checks | 2026-12-24 |
+| `portable-capability-gateway@1.4.1` | C: the user asked for F6 to be built · I: prove one safe reply path offline · D: add T10–T13, types, tests and a rehearsal | R: Integration Engineering · A: unchanged from 1.4.0 · O: E10 and the remaining G7 items · check: V11–V15 and the full suite | 2026-12-25 |
 
 Historical DOC1 maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review and owner checks evaluate outcomes; the writer grants no release authority. Old digests and B0 belong to the historical 23-path K0 audit. Recent increments cover the static Pages projection and Graph route/header/allowlist, then protected-source reference refresh.
 
@@ -563,6 +561,7 @@ Historical DOC1 maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review 
 | E7 / V3–V7 local runtime | Prior `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` and scratch server/webhook/MCP rehearsal | Historical full suite passed 559/559, 0 failed/skipped; rehearsal covers `/mcp`, `/healthz`, `/readyz`, Reference Browser, signed webhook challenge/POST, invalid-signature rejection and guarded call behavior. It does not verify Cloudflare production |
 | E8 / Cloudflare local build | `npm exec --yes --package=node@22.23.0 -- node tools/build-cloudflare-assets.mjs build` | Passed locally with `cf 1.1.0`: seven Worker JavaScript chunks, largest 419,021 bytes (<500,000-byte limit); the build does not upload. Account plan, production Worker, billing, GitHub Actions secrets, and Meta authority remain independently unverified |
 | E9 / F6 baseline | Scratch loopback probe of `connectors/whatsapp-*.mjs` and `tools/gateway-http.mjs` at `cf3a5ce684de37ce10053db90de6d3061d624886` | Results in “Conversational channel turns”. Throwaway secrets, no external call. It measures the gap and proves none of V11–V15 |
+| E10 / V11–V15 | `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test`, then `npm run rehearse:message-channel` | 610/610 passed, 43 of them new: `message-channel*.test.mjs` and `whatsapp-interactive.test.mjs`. The rehearsal posts signed fixtures to the real route and prints 15 request bodies and 21 turn states in under a second with zero outside connections. Fixtures and an in-memory store only: no Meta account, durable store or Worker |
 
 E6 runs projection-check.mts through Graph's installed tsx with injected roots/guard. The static renderer prepares diagrams; loopback browser review records render-proof.json and diagrams.png, bound by source hashes. This is not integrated Graph UI acceptance.
 
@@ -580,7 +579,7 @@ E2's named suites include resolver, references, presets, provider connectors, MC
 | G4 | Consumer adoption and deployment / runtime-ready local workflow / undocumented | Released exact pins, GitHub Actions Cloudflare credentials, billing-read evidence, Free-plan hard-quota/$0 proof, rollback target, Worker deployment and post-deploy receipt; Release Engineering; separate release/adoption scope |
 | G5 | Presentation fidelity / dev-proven with losses / undocumented | Escaped underscore/non-breaking-space differences; consumer owner; only if canonical round-trip is requested |
 | G6 | Full conformance and integrated UI acceptance / undocumented / undocumented | Exhaustive guideline/companion audit and integrated graph/mobile/accessibility acceptance remain unverified; static layout review alone is insufficient; Technical Writer; before broader alignment claims |
-| G7 | Channel turns / undocumented / undocumented | V11–V15, live account eligibility, account time zone, Graph version (source pins v23.0; provider examples now use v27.0) and a Worker turn store. The fleet registry says the connector reserves cost before an effect; the source does not, so correct that row or land T12; Integration Engineering; before CH3 |
+| G7 | Channel turns / dev-proven offline / undocumented | A durable turn store, live account eligibility, account time zone and Graph version (source pins v23.0; provider examples now use v27.0). The Worker adapter still refuses bodies above 256 kB and has no turn store. The fleet registry says the connector reserves cost before an effect; only T12 does, so name the channel in that row; Integration Engineering; before CH3 |
 
 Open typed findings tracked for the bounded authoring review (rule text retained beside Rule ID; owner/trigger above):
 
@@ -593,6 +592,6 @@ Bounded guideline sample: parent artifact-bearing 9/11, diagram 2/2, Canvas 2/2,
 
 Bounded open counts: 0 blockers, 2 majors, 0 minors. Independent review's four majors and one minor were corrected and checked; renderer/node counts were corrected too. No second full semantic audit occurred. E5 records findings, counts, scope and unsampled domains; zero observed is not proof of coverage. No prior document revision exists; preserve K0 and compare iterations.
 
-Cost receipt: 0 provider requests/writes, paid effects, runtime dependencies/modules or always-load delta; diagram work used 0 serving-model calls/tokens. Evidence stays outside the repo. Fixtures are synthetic under AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1, with targeted locator/credential checks, MCP CLI and signed-webhook proofs; no magic scanner is claimed. E5/E7 record durations/bytes. Authoring tokens, wall time, labor, electricity and advisory-cap compliance are unmetered; total TCO is not $0.
+Cost receipt: 0 provider requests/writes, paid effects or runtime dependencies; F6 adds four modules; diagram work used 0 serving-model calls/tokens. Evidence stays outside the repo. Fixtures are synthetic under AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1, with targeted locator/credential checks, MCP CLI and signed-webhook proofs; no magic scanner is claimed. E5/E7 record durations/bytes. Authoring tokens, wall time, labor, electricity and advisory-cap compliance are unmetered; total TCO is not $0.
 
 Successor Context: Integration Engineering retains the local candidate, two specs, Worker adapter and guarded manual workflow. Source publication, deployment, live WhatsApp and write-back are separate. Cloudflare MCP is connected; no Gateway Worker exists, script usage is Standard, billing-read is denied, and repo/Meta deploy secrets are absent. Recheck after Workers Free/$0/quota proof, exact credentials, rollback target and Meta secrets; user value and economics remain unmeasured.

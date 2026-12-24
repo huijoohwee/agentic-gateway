@@ -67,8 +67,8 @@ The implementation is intentionally modular and non-duplicative:
 
 | Component | File / owner | Role |
 |---|---|---|
-| Request/response contract | `connectors/whatsapp-cloud.mjs` | Validate arguments, pin host-bound identifiers, build Graph API requests, project responses |
-| Webhook verification | `connectors/whatsapp-webhook.mjs` | Verify `hub.challenge`, verify `x-hub-signature-256`, project inbound payloads |
+| Request/response contract | `connectors/whatsapp-cloud.mjs`, `connectors/whatsapp-interactive.mjs` | Validate arguments, pin host-bound identifiers, build text, button, list, location-request and template sends, project responses |
+| Webhook verification | `connectors/whatsapp-webhook.mjs` | Verify `hub.challenge`, verify `x-hub-signature-256`, project inbound payloads, choose the HTTP answer |
 | Shared MCP registry | `mcp/tools.mjs` | Expose `gateway.whatsapp_cloud.describe`, `gateway.whatsapp_cloud.build_request`, and Tier 2 `gateway.whatsapp_cloud.call` |
 | Runtime HTTP surface | `tools/gateway-http.mjs` | Serve `/webhooks/whatsapp-cloud` alongside existing Reference Browser and `/mcp` |
 | Deployment workflow | `.github/workflows/deploy-cloudflare-worker.yml` | Guard exact main SHA, require Cloudflare authority and Free-plan/$0/quota proof, optionally bind WhatsApp secrets, then verify remote MCP and webhook behavior |
@@ -76,7 +76,7 @@ The implementation is intentionally modular and non-duplicative:
 ### Boundaries
 
 - Credentials remain host-owned.
-- Webhook POST has no unsigned or secretless mode: missing secret, missing signature, or invalid HMAC returns no payload. This endpoint does not persist, route, or send messages. One-to-one thread storage still needs conversation eligibility, idempotency, retention, and hard-$0 authority evidence.
+- Webhook POST has no unsigned or secretless mode: missing secret, missing signature, or invalid HMAC returns no payload. Without a configured message channel, this endpoint does not persist, route, or send messages. With one, it follows F6 in the [gateway specification](prd-tad-adr-mvp-gtm-agentic-gateway.md#conversational-channel-turns--built-offline). Live use still needs a durable host store, conversation eligibility and hard-$0 authority evidence.
 - Caller arguments never carry secret material.
 - Tier 2 live call remains bounded by server environment and explicit confirmation for send tools.
 - This authoring lane makes no live Meta calls or sends. `confirmSend` records caller intent; it is not a free-tier reservation or provider-backed $0 billing cap. Live sends and any chargeable operation remain outside the evidence here until the operator verifies cost, quota, and authority for the exact action.

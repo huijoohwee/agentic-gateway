@@ -115,6 +115,18 @@
       "types": "./connectors/whatsapp-webhook.d.mts",
       "default": "./connectors/whatsapp-webhook.mjs"
     },
+    "./connectors/whatsapp-interactive": {
+      "types": "./connectors/whatsapp-interactive.d.mts",
+      "default": "./connectors/whatsapp-interactive.mjs"
+    },
+    "./connectors/message-channel": {
+      "types": "./connectors/message-channel.d.mts",
+      "default": "./connectors/message-channel.mjs"
+    },
+    "./connectors/message-channel-store": {
+      "types": "./connectors/message-channel-store.d.mts",
+      "default": "./connectors/message-channel-store.mjs"
+    },
     "./connectors/tiktok-adlib": {
       "types": "./connectors/tiktok-adlib.d.mts",
       "default": "./connectors/tiktok-adlib.mjs"
@@ -365,6 +377,7 @@
     "pretest": "npm run presets:check && npm run references:check",
     "references:build": "node tools/project-references.mjs",
     "references:check": "node tools/project-references.mjs --check",
+    "rehearse:message-channel": "node tools/rehearse-message-channel.mjs",
     "test:browser": "node --test test/reference-view.browser.mjs"
   },
   "license": "MIT",
