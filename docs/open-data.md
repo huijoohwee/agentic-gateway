@@ -19,3 +19,8 @@
      - Free key-authenticated portals (`LTA_ACCOUNT_KEY` for LTA DataMall; `ONEMAP_API_TOKEN` for OneMap reverse geocoding, multimodal routing, and civic themes) with offline Tier-1 request builders/wire projectors and structured `missing_credential` errors in Tier-2 when unset.
 4. **`agentic-gateway/connectors/open-data-sg-rail`** (`connectors/open-data-sg-rail.mjs`):
    - Bundled offline Singapore MRT/LRT station & interchange index (`NS`, `EW`, `CG`, `NE`, `CC`, `CE`, `DT`, `TE`, `BP`, `SK`, `PG`) with bilingual English/Chinese names and haversine coordinate proximity search.
+5. **`agentic-gateway/connectors/osm-street-network`** (`connectors/osm-street-network.mjs`):
+   - `compileOsmStreets(source, { id, sourceDate })` compiles a caller-supplied OpenStreetMap JSON extract into the `agentic-geo/routing-network/v1` street network that `agentic-geo/routing` reads. It makes no request and reads no file. The caller obtains the extract, checks its rights and digest, and supplies its date.
+   - Walking and cycling use `highway`, `access`, `foot`, `vehicle`, `bicycle`, `oneway` and `barrier` tags. A specific tag wins over a general one. A closed barrier becomes a dead end on each side for the mode it refuses.
+   - `review` accounts for every `highway` way as accepted or excluded by reason: mapped area, unknown kind, no access or missing nodes. Ways with `:conditional` rules are listed because those rules are not evaluated. Turn restrictions, opening hours, gradients, widths and lifts are outside the result.
+   - The network carries `© OpenStreetMap contributors` and the ODbL 1.0 licence. A compiled network is a derivative database. Review share-alike and access obligations before publishing it or combining it with other data.
