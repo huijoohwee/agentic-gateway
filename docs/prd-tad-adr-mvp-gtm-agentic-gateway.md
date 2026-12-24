@@ -1,14 +1,14 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.3.2"
-revision: "1.3.2"
-prd_revision: "1.3.2"
-tad_revision: "1.3.2"
-adr_revision: "1.3.2"
-mvp_revision: "1.3.2"
-gtm_revision: "1.3.2"
-date: "2026-12-16"
+version: "1.4.0"
+revision: "1.4.0"
+prd_revision: "1.4.0"
+tad_revision: "1.4.0"
+adr_revision: "1.4.0"
+mvp_revision: "1.4.0"
+gtm_revision: "1.4.0"
+date: "2026-12-24"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
@@ -17,7 +17,7 @@ local_rung: "runtime-ready"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--catalog-provider-alignment"
+worktree_id: "device-0232231d4a19--message-channel-agent-plan"
 agent_id: "integration-engineer"
 agenticOsCanvasRenderMode: "2d"
 agenticOsCanvas2dRenderer: "d3"
@@ -57,6 +57,10 @@ Gateway retains catalog IDs, paths, revisions and digests only; skill bodies sta
 
 Shared-skill disposition: updated — skills/adlc-closeout/SKILL.md at protected revision a088ae2dadec1f77b260d27b73e6a29662c42251; Gateway stores generated metadata only.
 
+### Revision delta — 2026-12-24
+
+Propose F6, conversational channel turns, on the existing WhatsApp Cloud connector. A host receives a verified message, passes it to a product handler once, and returns one bounded reply inside the provider's reply window and free allowance. The place agent in `msme-launch` is the first consumer. This revision changes documents only: no runtime code, send, credential, deployment or dependency. The [connector companion](prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md) keeps the request, signature and secret contract at `portable-capability-gateway-whatsapp-cloud@1.1.0`.
+
 ## PRD
 
 **Join:** `portable-capability-gateway@1.0.0`. Target user is an operator consuming owned records; developer binds capabilities; buyer is a prospective small-team budget owner, not a validated customer. Beneficiary receives a reusable local view; source owner retains authoritative remote data. Journey: discover capability → select occasional export or explicit refresh → inspect scope/freshness → reuse locally → retain evidence or clear cache.
@@ -70,10 +74,11 @@ Shared-skill disposition: updated — skills/adlc-closeout/SKILL.md at protected
 | F3 neutral scalar projection / Must | PAIN3: consumer-specific transformations can drift · “Reuse the same accepted values” · format round-trips lose identity/types · share scalar projection, retain provenance · declare display losses | Extend existing projection owner, not three consumer connectors; V4–V5 |
 | F4 capability/authority separation / Must | PAIN4: a discoverable route may look executable · “Inspect before granting effects” · stale pins or metadata mistaken for permission · preserve current resolver/catalog gates and packaging · refuse unknown or unauthorized dispatch | Reuse native discovery, verified selection and tool registry; V6–V7 |
 | F5 static reference delivery / Must | P5: the local reference browser has no static production projection · “Browse pinned references at the public route” · root-absolute assets or unbound source bytes break delivery · export the existing read-only browser under `/agentic-gateway/` with exact source/file hashes · no server or provider effects | Reuse the Gateway renderer, pinned catalog and Graph mirror owner; V9 |
+| F6 conversational channel turns / Must for the channel slice, proposed | PAIN5: a verified webhook has nowhere to go, so each product would rebuild deduplication, reply limits and spend control · “Answer where the person already writes” · repeats, dropped fields and unbounded sends break trust · one normalized turn in, one gated reply out · show why a reply was withheld | Extend the WhatsApp connector, webhook and HTTP route; the product supplies the handler and wording; V11–V15 |
 
-F1 story: As an occasional operator, I want an offline file handoff so that I can use records without configuring a service. F2: As a recurring integrator, I want deliberate bounded refresh so that accepted data is reusable without hidden requests. F3: As an analyst, I want stable scalar values and provenance so that local consumers agree. F4: As a host operator, I want discovery separate from invocation so that inspection grants no effect authority.
+F1 story: As an occasional operator, I want an offline file handoff so that I can use records without configuring a service. F2: As a recurring integrator, I want deliberate bounded refresh so that accepted data is reusable without hidden requests. F3: As an analyst, I want stable scalar values and provenance so that local consumers agree. F4: As a host operator, I want discovery separate from invocation so that inspection grants no effect authority. F6: As a product owner, I want one safe path from an incoming message to one reply so that people can use my product in the chat app they already have.
 
-These scoped pains are request-grounded, not measured economic pain. This increment is bounded technical learning, not a validated product baseline. Should: timed clean-environment onboarding. Could: qualified richer types after measured need. Won't this increment: universal writable sync, whole-suite coverage, auto-pagination for unknown protocols, identity switching, live authentication, new UI/tool routes beyond the static F5 reference page, full-text conversion, continuous polling, payment execution or consumer repair.
+These scoped pains are request-grounded, not measured economic pain. This increment is bounded technical learning, not a validated product baseline. Should: timed clean-environment onboarding. Could: qualified richer types after measured need. Won't this increment: universal writable sync, whole-suite coverage, auto-pagination for unknown protocols, identity switching, live authentication, new UI/tool routes beyond the static F5 reference page, full-text conversion, continuous polling, payment execution or consumer repair. F6 also excludes templates, campaigns, scheduled messages, groups, calls, payments, media download and messaging anyone who has not written first.
 
 ### Acceptance criteria and success metrics
 
@@ -88,6 +93,11 @@ These scoped pains are request-grounded, not measured economic pain. This increm
 | V7 / F4 | Given the exact candidate and this document, when owner, scope and document checks run, then tests pass and prior implementation bytes remain unchanged | Canonical checkout read-only; one admitted new file; E1, E2, E5 |
 | V8 / follow-on | Given a clean approved environment, when a new operator performs each journey, then steps and elapsed time meet the targets below | Unsatisfied; no Phase 3 sign-off; G1 |
 | V10 / F4 | Given a checked Skills commit, when portable refs refresh, exact catalog paths and digests update Gateway's Skills owner; END records one standalone path or reason; check refresh tests and `npm run references:check` | No body copy, invocation authority, downstream pin, deployment or external calls |
+| V11 / F6 | Given signed fixtures, when a delivery is new, repeated, malformed, oversized or wrongly signed, then each message ID reaches the handler once. A bad signature returns 401 and a bad verify token 403. A signed but unusable body returns 200 with a recorded refusal. A failed turn store returns 503 so the provider retries | Accept before acknowledging; same ID with different bytes is refused; zero external calls |
+| V12 / F6 | Given multi-line text, a button or list reply, a shared location, unsupported media, or a sender with no phone number, when projected, then the turn carries its kind, content, time, message ID and sender key | Nothing is dropped silently; unsupported kinds are named; no message content or address in logs |
+| V13 / F6 | Given text, up to three buttons, up to ten list rows or a location request, when built, then the request is valid for a phone or a business-scoped recipient | Over-limit fields are refused by name before dispatch |
+| V14 / F6 | Given a closed window, opt-out, human handoff, reached cap, unknown time zone or a charged status, when a reply is due, then no request leaves and the reason is returned | Never falls back to a template or an automatic resend |
+| V15 / F6 | Given only local fixtures, when the rehearsal runs, then it prints each outgoing request body and the state of every turn | No Meta call, account or secret; under one minute |
 
 | Metric | Baseline | Target / observation window | Actual |
 |---|---|---|---|
@@ -95,6 +105,7 @@ These scoped pains are request-grounded, not measured economic pain. This increm
 | F2 TTV | Unmeasured | ≤5 steps, ≤10 min after approved host prerequisites; next clean trial | Unmeasured / V8; credential onboarding separate |
 | F3 TTV | Unmeasured | ≤3 steps, ≤2 min from accepted window; next clean trial | Unmeasured / V8 |
 | F4 TTV | Unmeasured | ≤3 steps, ≤2 min to inspect availability/refusal; next clean trial | Unmeasured / V8 |
+| F6 TTV | Unmeasured | ≤3 commands, ≤5 min from installed source to a first rehearsed reply | Unmeasured / V15 |
 | Local technical correctness | E0 candidate | All owner tests pass; zero external fixture calls | E2/E4; not user TTV |
 | Remote acquisition count | Unmeasured user workflow | One explicit acquisition reused locally; cache hit adds 0 | Synthetic lifecycle checks only |
 | Serving-model tokens | 0 in selected discovery/read/projection design | 0 per operation | No model invoked by selected paths |
@@ -106,7 +117,7 @@ Reach: core inspection/projection can run locally/offline; acquiring new remote 
 
 ## TAD — reference implementation
 
-**Join:** `portable-capability-gateway@1.0.0`; implements F1–F5/V1–V7/V9 through T1–T8. From pinned capability metadata or a host-bound provider read to a bounded native result and explicit local projections. This is a headless gateway, not the owner of every consumer's storage or business permission.
+**Join:** `portable-capability-gateway@1.0.0`; implements F1–F5/V1–V7/V9 through T1–T8. T10–T13 are proposed for F6/V11–V15. From pinned capability metadata or a host-bound provider read to a bounded native result and explicit local projections. This is a headless gateway, not the owner of every consumer's storage or business permission.
 
 ### Component inventory and ecosystem
 
@@ -124,8 +135,48 @@ Exact source base `B0` and candidate `K0` resolve in Grounding; source paths are
 
 | T8 static Pages export | `tools/build-pages.mjs`: allowlisted export, source revision and per-file hashes; Graph route/header/artifact owner | Reuse one read-only projection at `/agentic-gateway/`; no API, provider call, Worker deployment, or consumer pin; Pages release requires separate authority and rollback evidence | V9 / local artifact and smoke readback only |
 | T9 portable Skills refresh | `tools/refresh-agentic-skills.mjs`; `references.mjs` | Project only catalog-listed IDs/paths from an exact checked protected source revision; no skill bodies or invocation authority | V10 / refresh tests and reference gate / candidate-only |
+| T10 channel turn | Extend `connectors/whatsapp-webhook.mjs`, `tools/gateway-http.mjs` | One normalized turn per message ID; raise the body limit for this route only, to the provider's 3 MB | V11–V12 / proposed |
+| T11 reply builders | New `connectors/whatsapp-interactive.mjs`, called by `connectors/whatsapp-cloud.mjs` | Multi-line text, buttons, lists and location request; phone or business-scoped recipient | V13 / proposed |
+| T12 reply gate | New `connectors/message-channel.mjs` | Window, opt-out, handoff, one reply per turn and monthly reservation before any send | V14 / proposed |
+| T13 turn store port and rehearsal | Host-supplied interface; `tools/rehearse-message-channel.mjs` | Gateway defines the calls and ships an in-memory test store; the host owns durable records | V11, V15 / proposed |
 
 Prospective buyer pays for saved integration effort only under a future offer; no payer transaction exists. Support owner is Integration Engineering; source ACL/billing/retention decisions belong to the operator/provider, not the gateway. No legal certification follows from a grant or test. Product domain object: a pinned capability/result and, for this slice, a scoped record query window. Four experience-rubric ratings are unassessed; no numeric or contiguous maturity level is claimed. Blocking evidence is a clean observed user journey, not another module.
+
+### Conversational channel turns · proposed
+
+A loopback probe of `cf3a5ce` on 2026-12-24 set the size of the change (E9). “Works” below means locally, with throwaway secrets.
+
+| Step | What the source does now | Change |
+|---|---|---|
+| Verify | Missing or wrong signatures return 401. A malformed signature, a wrong verify token and signed non-JSON return 500. A 300 kB body closes the connection | T10 returns the V11 statuses. Meta retries every non-200 for up to seven days |
+| Normalize | Events omit message text, replies, coordinates, business-scoped IDs and pricing. Raw entries keep them | T10 projects them into the turn |
+| Accept once | The same message returns 200 twice, with no record that it was seen | T13 `accept(key, digest)` returns new, replay or conflict |
+| Build a reply | One-line text and templates work. Line breaks, interactive messages and recipients containing a period are refused | T11 |
+| Send | `confirmSend` records the caller's intent. Nothing reserves quota or checks the window | T12 |
+
+**Turn lifecycle.** `received → handled → reserved → sent`, or `withheld` with a reason, or `unknown` after a timeout. The host stores `received` before it answers 200, then runs the handler. A restart resumes stored turns. An `unknown` send keeps its reservation and is not repeated, because no provider idempotency key is assumed. Delivery order is not guaranteed, so each turn produces one message.
+
+**Provider rules read on 2026-12-24.** Recheck them before live use; rates change on 2027-01-01 and may change quarterly.
+
+| Rule | Effect on F6 |
+|---|---|
+| Free-form replies are allowed for 24 hours after the person's last message. Later messages need a paid template | Reply only inside the window. Otherwise withhold |
+| 1,000 delivered free-form messages per business number per month are free, then billed. With no payment method on the account, Meta stops delivering at the limit | Keep no payment method: that is the provider's hard $0 stop. Reserve locally up to 900, by the account's time zone, and close on any `billable: true` status |
+| A sender may appear only as a business-scoped ID, which changes with their number | Use it as the sender key and in `recipient`. Treat a changed ID as a new contact |
+| Automated replies need a clear route to a person. Opt-out must be honored | Send one confirmation, then stay silent. “Ask a person” pauses automation. “Stop” closes the conversation until the person writes to restart |
+| General-purpose assistants may not be the primary function, as Meta judges it. Message data may not train general models | Handlers serve one product task and work without a model. The operator confirms eligibility before going live |
+
+Sources: Meta [pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing), [business-scoped IDs](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids), [messaging policy](https://business.whatsapp.com/policy) and [platform terms, clause 4.7](https://www.facebook.com/legal/Meta-Terms-for-WhatsApp-Business-Platform).
+
+**Retention.** Delete the message text and any shared location once handled and the reply address when the window closes. Keep message ID and digest for eight days to cover provider retries. Keep opt-out as a keyed hash.
+
+| Owner | Part in F6 |
+|---|---|
+| Agentic Gateway | Channel contract, T10–T13, provider limits and rehearsal |
+| MSME Launch | Place handler, wording, pin and area questions, curator handoff |
+| Agentic Database | Durable turn records for a trusted local host, through its existing `execute` contract. A Worker store is undecided |
+| Agentic OS | Pause and resume for human review; the optional local model. Its connector guide keeps inbound routing design-only and should link here |
+| Agentic Geo, Agentic Data | Planning areas, walking routes and reviewed place editions, read by the product |
 
 ### Existing breadth is not a new readiness claim
 
@@ -187,6 +238,7 @@ Portable value contracts → shared pure validation/projection → provider-spec
 | F2 | J1 choose refresh/reuse | W1 explicit acquisition/refusal | D1 accepted window | N/A: no AI pipeline; same reviewer | TOP1 host/provider boundary |
 | F3 | J1 inspect/reuse | W1 accepted projection | D1 typed fan-out | N/A: pure functions; same reviewer | TOP1 consumer ownership |
 | F4 | J1 discovery | W1 check-before-action | D1 bound/verified input | N/A: registry is not model orchestration; same reviewer | TOP1 gateway/host separation |
+| F6 | N/A: chat is the journey | W2 gated reply | W2 turn and draft | N/A: deterministic handler; same reviewer | TOP1 host/provider boundary |
 
 **Diagram J1** · Class: Journey stage map · Notation: Mermaid flowchart LR · Version: 1 — 2026-12-07
 **Caption:** An operator chooses the least setup and inspects freshness/losses before local reuse.
@@ -286,14 +338,33 @@ flowchart TB
 | Consumer | Consumer-owned stores/views T7; authoring; local accepted data |
 | Provider | Source store; remote, not contacted in this increment |
 
+**Diagram W2** · Class: User workflow · Notation: Mermaid flowchart LR · Version: 1 — 2026-12-24 · Proposed
+**Caption:** A message is recorded once, answered by the product, and sent only when the gate allows it.
+```mermaid
+flowchart LR
+  CMessage["Signed message"]
+  CAccept["Verify and accept once"]
+  CHandle["Product handler"]
+  CGate["Window, consent and quota gate"]
+  CSend["One reply"]
+  CHold["Withheld with reason"]
+  CMessage -->|raw bytes| CAccept
+  CAccept -->|new turn| CHandle
+  CHandle -->|reply draft| CGate
+  CGate -->|reserved| CSend
+  CGate -->|refused| CHold
+```
+CMessage and CAccept are T10 and T13. CHandle belongs to the product. CGate and CHold are T12. CSend is T11 through the existing connector.
+
 | Diagram | Class | Primary surface | Projects | Ordinary nodes (check) | Edges | Clusters | Version |
 |---|---|---|---|---|---|---|---|
 | J1 | Journey stage map | d3 | yes | 5 | 4 | 0 | 1 |
 | W1 | User workflow | d3 | yes | 5 | 5 | 0 | 1 |
 | D1 | Data flow | d3 | yes | 5 | 4 | 0 | 1 |
 | TOP1 | Runtime topology | d3 | yes | 6 | 5 | 2 | 1 |
+| W2 | User workflow | d3 | yes | 6 | 5 | 0 | 1 |
 
-The existing parse check reports ordinary nodes separately from clusters: 21 nodes, 18 edges, two clusters; counting the cluster objects as nodes yields 23 total node-like elements. Static SVG output is checked separately; neither result proves an integrated consumer UI.
+The existing parse check reports ordinary nodes separately from clusters: 27 nodes, 23 edges, two clusters; counting the cluster objects as nodes yields 29 total node-like elements. W2 adds six nodes and five edges to the earlier four diagrams. Static SVG output is checked separately; neither result proves an integrated consumer UI.
 
 No model/harness pipeline or autonomous runtime loop is introduced; the existing ADLC is the authoring executor. Mirror/delivery lanes and closed promotion gates are recorded next, not implied by the runtime topology.
 
@@ -307,6 +378,7 @@ No model/harness pipeline or autonomous runtime loop is introduced; the existing
 | Consumer adoption/deploy | Mirror → delivery | Released exact revision, pin/lock and affected checks, deployment instruction; none supplied | Retain current consumer pins/runtime; no deployment claimed | closed |
 | Provider acquisition | Offline fixture → live source | Same-principal current schema/tool/ACL/protocol and provider hard-$0 proof plus live access authorization | Keep accepted local snapshot or export; discard failed binding | closed |
 | Remote mutation/value movement | Read-only slice → remote write/payment | Separate requirements, confirmation, idempotency and settlement/reconciliation evidence | No mutation endpoint in selected readers; no cleanup write needed | closed |
+| Live message replies | Offline rehearsal → a real person's chat | V11–V15, operator-confirmed eligibility, no payment method on the account, a test number, a named person for handoff, and approval for that number | Turn off the webhook subscription; withhold pending replies; people keep the product's web view | closed |
 
 Human gates are exactly the operator's external-effect authority and the independent evaluator. They do not impede authorized local edits/checks. No UI action, collaboration post, install or release is hidden inside this document task. For actual future rollback, require an owner-approved exact recovery target and fresh receipt; retaining an old pin here is not runtime rollback proof.
 
@@ -337,6 +409,10 @@ Evidence: E2 preserves legacy/native accepted/rejected inputs, bytes/bounds and 
 
 Chosen: discovery-first/native handlers over an arbitrary endpoint/tool proxy, which broadens authority beyond reviewed contracts. Stdio/HTTP/WebMCP share one registry; record clients stay public subpaths. Direct calls suit one consumer; discovery-first suits multi-transport reuse, and one-vs-many options are incomparable. Skills refs update only from exact checked protected-main SHA/catalog digests; projection grants no invocation authority. Revisit only if measured duplication warrants a scoped adapter; no new argumentation controller is needed.
 
+### ADR-4: One gated channel owner, product-owned answers
+
+**Status:** proposed, 2026-12-24. **Decision:** the gateway owns verification, turns, reply limits and spend. The product owns meaning and wording. **Rejected:** a bot inside each product repeats security and quota code; a hosted bot builder or unofficial web-session client adds an external dependency and weaker account safety; a model-first assistant risks unsupported facts and the provider's general-assistant restriction. **Consequence:** the product cannot send outside a turn, so reminders stay out of scope. **Revisit** when a second channel or a measured need for messages outside the window has its own cost approval. **Provenance:** three public references informed the generic requirements. Their descriptions were read, plus two source files from REF-A and part of one from REF-B; nothing was copied. Build T10–T13 from this specification in a session that has not read them.
+
 | TCO dimension | Local export/typed files | Device/self-managed on-demand host | Managed continuous service |
 |---|---|---|---|
 | Infra/egress | Existing device; incremental cost unknown | Not provisioned; provider hard-$0 proof required before live calls | Not selected; cost unknown |
@@ -347,7 +423,7 @@ Chosen: discovery-first/native handlers over an arbitrary endpoint/tool proxy, w
 
 ## MVP
 
-**Join:** `portable-capability-gateway@1.3.0`; projects F1–F5, V1–V7/V9–V10, T1–T9 and ADR-1–ADR-3. The slice preserves discovery, file-first use, bounded reads, scalar projection, synthetic consumer rehearsal and exact checked-source refresh. V8 remains a clean-environment Phase 3 prerequisite; tests do not satisfy it.
+**Join:** `portable-capability-gateway@1.3.0`; projects F1–F5, V1–V7/V9–V10, T1–T9 and ADR-1–ADR-3. F6, V11–V15, T10–T13 and ADR-4 are proposed beside it. The slice preserves discovery, file-first use, bounded reads, scalar projection, synthetic consumer rehearsal and exact checked-source refresh. V8 remains a clean-environment Phase 3 prerequisite; tests do not satisfy it.
 
 | Feature | Criteria / design / decision | Evidence / local rung | Delivered rung |
 |---|---|---|---|
@@ -355,6 +431,7 @@ Chosen: discovery-first/native handlers over an arbitrary endpoint/tool proxy, w
 | F2 | V2–V3 / T4 / ADR-1, ADR-2 | E2 bounded lifecycle/security / dev-proven | undocumented |
 | F3 | V4–V5 / T5–T7 / ADR-2 | E2–E4 values/types with disclosed losses / dev-proven | undocumented |
 | F4 | V6–V7,V10 / T1–T3,T9 / ADR-3 | E1–E2, E5 and refresh tests / candidate-only | undocumented |
+| F6 | V11–V15 / T10–T13 / ADR-4 | E9 probe only; implementation not authorized | undocumented |
 
 ### Demo skeleton
 
@@ -366,6 +443,7 @@ Planned beats, not a claim of a performed timed user demo. Each feature has a 12
 | F2 | Stop hidden acquisition | Bind synthetic source | V2/E2 cache adds zero calls | Read, refresh, fail refresh, retain cache | State live gate closed |
 | F3 | Preserve agreed values | Include formula-looking text | V4–V5/E2–E4 literal cells | Project and inspect presentation differences | Retain window/provenance |
 | F4 | Discovery is not permission | Inspect missing host facts | V6/E2 refusal proof | Discover then attempt stale/unauthorized fixture dispatch | No effect grant inferred |
+| F6 | “What is near this shop?” in chat | Post one signed message twice | V11 one turn, one reply | Share a pin, choose a place, ask for a person | Show the count, the withheld reason and zero external calls |
 
 ### Single product-owned roadmap
 
@@ -379,6 +457,14 @@ Ranked by request-grounded pain first; WTP unvalidated for every phase. Reuse fa
 | P4 / 4 / live read-only pilot | Existing host/readers, no sync engine / Integration Engineering | P2–P3 and live identity/schema/protocol/$0 approval → pre-registered pilot verdict | Won't this increment; proposed 3 operators / 2 weeks, ≤2h active support / $0 provider cap; token/module/byte caps set before admission; stop on missing proof or unsafe read; export fallback |
 | P5 / hypothesis / paid assistance | Same buyer journey / Product function | Pilot pain/value evidence → priced offer and separate payment/fulfillment evidence | Won't this increment; no outreach or payment authority; re-admit budget after buyer evidence; stop if no payer interest; no subscription build |
 
+F6 runs beside P1 and in this order. Each step needs its own approval.
+
+| Step | Owner and output | Exit |
+|---|---|---|
+| CH1 · Contract | Gateway: T10–T13, types and fixtures, up to four new modules | V11–V15 pass offline |
+| CH2 · First consumer | MSME Launch: place handler on the released gateway commit | Its V6 passes on fictional places |
+| CH3 · Test number | Operator: account, eligibility check and approval; up to five invited testers | One week with no charged status, no missed handoff and no wrong place |
+
 Milestones remain separate: this document, local code proof, protected source release, consumer deployment, first collected payment and repeat demand each need their own receipt. Rich types, cursor pagination, broader suite services, write-back and background sync remain Won't; revisit only after measured need and separate authority.
 
 ## GTM
@@ -390,7 +476,7 @@ Milestones remain separate: this document, local code proof, protected source re
 | S1 integration assistance / 1 | Current operator exists; paying team unverified | Technical rehearsal exists; commercial mechanism not proven; demand not validated | Price unset; direct opt-in pilot hypothesis; no recognized revenue or collected-payment evidence |
 | S2 hosted recurring service / 2 | Unverified | Neither commercial mechanism nor demand proven | Deferred subscription/channel; no payment or repeat-use evidence |
 
-Constraints → arguments → outranking: a zero-spend local assistance experiment passes existing-scope/reuse constraints; an operating hosted service fails current infrastructure/cost/authority constraints. Thus S1 is nearer a credible first dollar, not a proven offer. Do-nothing/manual export remains a valid alternative when repeat pain is absent. Monetization is explicitly deferred; no audience deck, business plan or financial model is requested.
+Constraints → arguments → outranking: a zero-spend local assistance experiment passes existing-scope/reuse constraints; an operating hosted service fails current infrastructure/cost/authority constraints. Thus S1 is nearer a credible first dollar, not a proven offer. Do-nothing/manual export remains a valid alternative when repeat pain is absent. Monetization is explicitly deferred; no audience deck, business plan or financial model is requested. F6 is a delivery channel for a product, not a separate offer. Its value depends on whether people complete a place question in chat, which `msme-launch` measures.
 
 Discovery assumptions: A1 repeated handoff effort is meaningful (source: operator request, 2026-12-07, unvalidated economically); A2 local reuse reduces effort (source: synthetic request-count evidence, not labor measurement); A3 a buyer might pay for setup (source: hypothesis, unverified); A4 runtime serving-model cost is zero in selected paths (source: native source/tests); A5 provider/ops total cost remains unknown (live qualification absent). Financial sketch is incomplete: no TAM/SAM/SOM, two-method sizing, unit economics, statements, cash runway or scenario outputs are fabricated.
 
@@ -446,7 +532,7 @@ SRC7: [Notion](https://developers.notion.com/guides/mcp/overview.md), [client](h
 
 ## Execution planning record — reference implementation
 
-**Join:** `portable-capability-gateway@1.0.0`; updated_date 2026-12-16. This increment adds checked-source reference refresh while retaining provider, Worker and deployment boundaries. Historical K0 evidence grants no current implementation or release authority.
+**Join:** `portable-capability-gateway@1.0.0`; updated_date 2026-12-24. This increment specifies F6 while retaining provider, Worker and deployment boundaries. Historical K0 evidence grants no current implementation or release authority.
 
 ### 2026-12-07
 
@@ -457,6 +543,7 @@ SRC7: [Notion](https://developers.notion.com/guides/mcp/overview.md), [client](h
 | `portable-capability-gateway@1.3.0` | C: Skills refs need checked protected-source refresh · I: keep Gateway's projection exact and reviewable · D: verify the full Skills SHA and catalog digests, then update only its owner entry · R: Integration Engineering · A: Gateway owns the projection · O: tested refresh path; no skill bodies, authority or deploy · check: V10 and Gateway gates | 2026-12-16 |
 | `portable-capability-gateway@1.3.1` | C: Skills edits need refreshed Gateway refs · I: gate END on the exact-source run · D: validate, project, PR and verify protected merge · R: Integration Engineering · A: Skills owns content; Gateway owns refs · O: metadata and refresh receipt, no body or deploy · check: check/test/gateway-refresh and Gateway gates | 2026-12-16 |
 | `portable-capability-gateway@1.3.2` | C: END format · I: keep refresh proof · D: one standalone path/reason · R: Integration Engineering · A: Skills owns content; Gateway refs · O: proof · check: END | 2026-12-16 |
+| `portable-capability-gateway@1.4.0` | C: probe E9 and provider rules read 2026-12-24 · I: let one product answer people in chat safely at $0 · D: specify F6 on the existing connector before any code | R: Integration Engineering · A: Gateway owns the channel; MSME Launch owns answers · O: V11–V15, T10–T13, ADR-4 · check: document, diagram and leak checks | 2026-12-24 |
 
 Historical DOC1 maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review and owner checks evaluate outcomes; the writer grants no release authority. Old digests and B0 belong to the historical 23-path K0 audit. Recent increments cover the static Pages projection and Graph route/header/allowlist, then protected-source reference refresh.
 
@@ -475,6 +562,7 @@ Historical DOC1 maps to F1–F4/V1,V7/T1–T7/ADR-1–ADR-3. Independent review 
 | E6 / V7 and diagrams | `DIAGRAM_REGISTER=1 node "$GUIDELINE_ROOT/scripts/check-diagram-canvas-render.mjs" "$GATEWAY_ROOT/docs/prd-tad-adr-mvp-gtm-agentic-gateway.md"`; existing local `render-diagrams.mjs` | Four diagrams: 21 ordinary nodes/18 edges/two clusters, zero parse findings; native projection agrees and `d3` resolves; all four SVGs rendered and visually inspected in the local browser with zero console errors/warnings; separate receipts below |
 | E7 / V3–V7 local runtime | Prior `AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1 npm test` and scratch server/webhook/MCP rehearsal | Historical full suite passed 559/559, 0 failed/skipped; rehearsal covers `/mcp`, `/healthz`, `/readyz`, Reference Browser, signed webhook challenge/POST, invalid-signature rejection and guarded call behavior. It does not verify Cloudflare production |
 | E8 / Cloudflare local build | `npm exec --yes --package=node@22.23.0 -- node tools/build-cloudflare-assets.mjs build` | Passed locally with `cf 1.1.0`: seven Worker JavaScript chunks, largest 419,021 bytes (<500,000-byte limit); the build does not upload. Account plan, production Worker, billing, GitHub Actions secrets, and Meta authority remain independently unverified |
+| E9 / F6 baseline | Scratch loopback probe of `connectors/whatsapp-*.mjs` and `tools/gateway-http.mjs` at `cf3a5ce684de37ce10053db90de6d3061d624886` | Results in “Conversational channel turns”. Throwaway secrets, no external call. It measures the gap and proves none of V11–V15 |
 
 E6 runs projection-check.mts through Graph's installed tsx with injected roots/guard. The static renderer prepares diagrams; loopback browser review records render-proof.json and diagrams.png, bound by source hashes. This is not integrated Graph UI acceptance.
 
@@ -492,6 +580,7 @@ E2's named suites include resolver, references, presets, provider connectors, MC
 | G4 | Consumer adoption and deployment / runtime-ready local workflow / undocumented | Released exact pins, GitHub Actions Cloudflare credentials, billing-read evidence, Free-plan hard-quota/$0 proof, rollback target, Worker deployment and post-deploy receipt; Release Engineering; separate release/adoption scope |
 | G5 | Presentation fidelity / dev-proven with losses / undocumented | Escaped underscore/non-breaking-space differences; consumer owner; only if canonical round-trip is requested |
 | G6 | Full conformance and integrated UI acceptance / undocumented / undocumented | Exhaustive guideline/companion audit and integrated graph/mobile/accessibility acceptance remain unverified; static layout review alone is insufficient; Technical Writer; before broader alignment claims |
+| G7 | Channel turns / undocumented / undocumented | V11–V15, live account eligibility, account time zone, Graph version (source pins v23.0; provider examples now use v27.0) and a Worker turn store. The fleet registry says the connector reserves cost before an effect; the source does not, so correct that row or land T12; Integration Engineering; before CH3 |
 
 Open typed findings tracked for the bounded authoring review (rule text retained beside Rule ID; owner/trigger above):
 
