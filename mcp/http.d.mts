@@ -6,6 +6,8 @@ export const MCP_HTTP_MAX_BYTES: number;
 export const MCP_HTTP_DEFAULT_TIMEOUT_MS: number;
 export const MCP_HTTP_SECURITY_HEADERS: Readonly<Record<string, string>>;
 
+export const MCP_BEARER_TOKEN_ENV: 'AGENTIC_GATEWAY_MCP_BEARER_TOKEN';
+
 export interface OriginHostValidationResult {
   ok: boolean;
   status?: number;
@@ -13,13 +15,19 @@ export interface OriginHostValidationResult {
   corsOrigin?: string | null;
 }
 
+export type McpCallerAuth =
+  | { type: 'bearer'; token: string }
+  | ((headers: Record<string, string | string[] | undefined>) => boolean | Promise<boolean>);
+
 export interface GatewayMcpHttpHandlerOptions extends GatewayMcpServerOptions {
   maxBytes?: number;
   timeoutMs?: number;
   loopbackOnly?: boolean;
   allowedOrigins?: readonly string[] | null;
   extraHeaders?: Record<string, string>;
-  callerAuth?: { type: 'bearer'; token: string } | ((headers: Record<string, string | string[] | undefined>) => boolean | Promise<boolean>) | null;
+  callerAuth?: McpCallerAuth | null;
+  /** True only when the listening socket is bound to loopback. Defaults to false, which refuses anonymous Tier 2 access. */
+  loopbackBind?: boolean;
 }
 
 export interface GatewayMcpHttpServerOptions extends GatewayMcpHttpHandlerOptions {
@@ -42,6 +50,14 @@ export function validateMcpHttpOriginAndHost(
   headers: Record<string, string | string[] | undefined>,
   options?: { loopbackOnly?: boolean; allowedOrigins?: readonly string[] | null },
 ): OriginHostValidationResult;
+
+export function isLoopbackHost(host: unknown): boolean;
+
+/** Throws `MCP_AUTH_REQUIRED` for anonymous Tier 2 beyond loopback, or `MCP_BEARER_TOKEN_INVALID`. */
+export function resolveMcpHttpAccess(
+  mcpServer: GatewayMcpServer,
+  options?: Pick<GatewayMcpHttpHandlerOptions, 'callerAuth' | 'loopbackBind' | 'env'>,
+): { readonly callerAuth: McpCallerAuth | null; readonly requireLoopbackHost: boolean };
 
 export function createGatewayMcpHttpHandler(
   mcpServer?: GatewayMcpServer,

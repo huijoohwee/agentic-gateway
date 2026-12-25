@@ -24,6 +24,10 @@ Options:
   --args=<json>          JSON object arguments for --call
   -h, --help             Print this usage guide and exit
   -v, --version          Print package version and exit
+
+Environment:
+  AGENTIC_GATEWAY_MCP_BEARER_TOKEN  Bearer token (32-512 characters) required from --http callers;
+                                    Tier 2 tools refuse to start on a non-loopback host without it
 `;
 
 let parsed;

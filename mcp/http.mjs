@@ -16,7 +16,34 @@ export const MCP_HTTP_SECURITY_HEADERS = Object.freeze({
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const MCP_BEARER_TOKEN_RE = /^[A-Za-z0-9._~+/=-]{32,512}$/;
+export const MCP_BEARER_TOKEN_ENV = 'AGENTIC_GATEWAY_MCP_BEARER_TOKEN';
 const BEARER_RE = /^Bearer\s+([A-Za-z0-9._~+/=-]+)$/i;
+
+export function isLoopbackHost(host) {
+  return typeof host === 'string' && LOOPBACK_HOSTS.has(host.trim().toLowerCase());
+}
+
+// Tier 2 tools act with host credentials, so they never answer anonymous callers beyond this machine.
+export function resolveMcpHttpAccess(mcpServer, { callerAuth = null, env = globalThis.process?.env, loopbackBind = false } = {}) {
+  let auth = callerAuth;
+  const token = env?.[MCP_BEARER_TOKEN_ENV];
+  if (!auth && token !== undefined && token !== '') {
+    if (typeof token !== 'string' || !MCP_BEARER_TOKEN_RE.test(token)) {
+      throw Object.assign(new Error(`${MCP_BEARER_TOKEN_ENV} must be 32 to 512 bearer-token characters`), { code: 'MCP_BEARER_TOKEN_INVALID' });
+    }
+    auth = { type: 'bearer', token };
+  }
+  const anonymousTier2 = !auth && mcpServer.toolRegistry?.enableTier2 === true;
+  if (anonymousTier2 && loopbackBind !== true) {
+    throw Object.assign(
+      new Error(`Tier 2 MCP tools over non-loopback HTTP require caller authentication; set ${MCP_BEARER_TOKEN_ENV} or pass callerAuth`),
+      { code: 'MCP_AUTH_REQUIRED' },
+    );
+  }
+  // A loopback socket can still sit behind a tunnel or a rebound name, so the Host header must be local too.
+  return Object.freeze({ callerAuth: auth, requireLoopbackHost: anonymousTier2 });
+}
 
 function authenticateCaller(headers, callerAuth) {
   if (!callerAuth) return { ok: true };
@@ -75,7 +102,7 @@ function buildCorsHeaders(corsOrigin) {
   return {
     'Access-Control-Allow-Origin': corsOrigin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
+    'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
     'Access-Control-Expose-Headers': 'MCP-Protocol-Version',
     Vary: 'Origin',
   };
@@ -122,10 +149,10 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
   const server = mcpServer ?? createGatewayMcpServer(options);
   const maxBytes = Number.isSafeInteger(options.maxBytes) && options.maxBytes > 0 ? options.maxBytes : MCP_HTTP_MAX_BYTES;
   const timeoutMs = Number.isSafeInteger(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : MCP_HTTP_DEFAULT_TIMEOUT_MS;
-  const loopbackOnly = Boolean(options.loopbackOnly);
+  const { callerAuth, requireLoopbackHost } = resolveMcpHttpAccess(server, options);
+  const loopbackOnly = Boolean(options.loopbackOnly) || requireLoopbackHost;
   const allowedOrigins = Array.isArray(options.allowedOrigins) ? [...options.allowedOrigins] : null;
   const extraHeaders = options.extraHeaders ?? {};
-  const callerAuth = options.callerAuth ?? null;
 
   return async function handleMcpHttpRequest(request, response) {
     const guard = validateMcpHttpOriginAndHost(request.headers, { loopbackOnly, allowedOrigins });
@@ -244,9 +271,10 @@ export async function createGatewayMcpHttpServer(options = {}) {
   const host = typeof options.host === 'string' && options.host.trim() ? options.host.trim() : '127.0.0.1';
   const port = options.port === undefined ? 0 : Number(options.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new RangeError('Expected an HTTP port from 0 to 65535');
-  const loopbackOnly = options.loopbackOnly ?? LOOPBACK_HOSTS.has(host.toLowerCase());
+  const loopbackBind = isLoopbackHost(host);
+  const loopbackOnly = options.loopbackOnly ?? loopbackBind;
   const mcpServer = options.mcpServer ?? createGatewayMcpServer(options);
-  const mcpHandler = createGatewayMcpHttpHandler(mcpServer, { ...options, loopbackOnly });
+  const mcpHandler = createGatewayMcpHttpHandler(mcpServer, { ...options, loopbackOnly, loopbackBind });
   const startedAt = Date.now();
 
   const httpServer = createServer(async (request, response) => {

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { whatsappCloudReadOnlyTools, whatsappCloudWriteTools } from '../connectors/whatsapp-cloud.mjs';
 import { createGatewayMcpServer } from '../mcp/server.mjs';
 
 test('shared MCP registry lists WhatsApp Cloud describe/build tools by default', () => {
@@ -7,13 +8,18 @@ test('shared MCP registry lists WhatsApp Cloud describe/build tools by default',
   const names = server.listTools().map(tool => tool.name);
   assert.ok(names.includes('gateway.whatsapp_cloud.describe'));
   assert.ok(names.includes('gateway.whatsapp_cloud.build_request'));
-  assert.ok(!names.includes('gateway.whatsapp_cloud.call'));
+  assert.deepEqual(names.filter(name => /^gateway\.whatsapp_cloud\.(read|send|call)$/.test(name)), []);
 });
 
-test('Tier2 shared MCP registry lists WhatsApp Cloud call tool when enabled', () => {
-  const server = createGatewayMcpServer({ enableTier2: true });
-  const names = server.listTools().map(tool => tool.name);
-  assert.ok(names.includes('gateway.whatsapp_cloud.call'));
+test('Tier2 shared MCP registry separates WhatsApp reads from sends', () => {
+  const tools = new Map(createGatewayMcpServer({ enableTier2: true }).listTools().map(tool => [tool.name, tool]));
+  const read = tools.get('gateway.whatsapp_cloud.read'), send = tools.get('gateway.whatsapp_cloud.send');
+  assert.ok(!tools.has('gateway.whatsapp_cloud.call'));
+  assert.deepEqual(read.inputSchema.properties.tool.enum, [...whatsappCloudReadOnlyTools]);
+  assert.deepEqual(send.inputSchema.properties.tool.enum, [...whatsappCloudWriteTools]);
+  assert.equal(read.annotations.readOnlyHint, true);
+  assert.equal(send.annotations.readOnlyHint, false);
+  assert.equal(send.annotations.destructiveHint, true);
 });
 
 test('shared MCP build_request projects a host-bound WhatsApp send request', async () => {
@@ -30,7 +36,7 @@ test('shared MCP build_request projects a host-bound WhatsApp send request', asy
   assert.equal(result.request.body.text.body, 'Hello from MCP');
 });
 
-test('shared MCP call tool enforces confirmation for WhatsApp sends and can execute reads', async () => {
+test('WhatsApp sends need confirmation, and the read tool cannot send', async () => {
   const calls = [];
   const server = createGatewayMcpServer({
     enableTier2: true,
@@ -47,12 +53,18 @@ test('shared MCP call tool enforces confirmation for WhatsApp sends and can exec
     },
   });
 
-  await assert.rejects(server.callTool('gateway.whatsapp_cloud.call', {
+  await assert.rejects(server.callTool('gateway.whatsapp_cloud.send', {
     tool: 'messages/send_text',
     arguments: { to: '15551234567', text: 'Hello from MCP' },
   }), { code: 'WHATSAPP_SEND_CONFIRMATION_REQUIRED' });
 
-  const readResult = await server.callTool('gateway.whatsapp_cloud.call', {
+  await assert.rejects(server.callTool('gateway.whatsapp_cloud.read', {
+    tool: 'messages/send_text',
+    arguments: { to: '15551234567', text: 'Hello from MCP' },
+  }), /must be one of/);
+  assert.equal(calls.length, 0);
+
+  const readResult = await server.callTool('gateway.whatsapp_cloud.read', {
     tool: 'phone_numbers/get',
     arguments: { limit: 1 },
   });

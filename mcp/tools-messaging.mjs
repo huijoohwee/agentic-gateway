@@ -3,6 +3,7 @@ import {
   callWhatsAppCloudTool,
   describeWhatsAppCloudTool,
   WHATSAPP_CLOUD_HOST_ENV,
+  whatsappCloudReadOnlyTools,
   whatsappCloudTools,
   whatsappCloudWriteTools,
 } from '../connectors/whatsapp-cloud.mjs';
@@ -14,9 +15,10 @@ import {
 } from '../connectors/tiktok-ads.mjs';
 import { TIER1_ANNOTATIONS, TIER2_READ_ANNOTATIONS, createToolAnnotations } from './schemas.mjs';
 
-const TIER2_WRITE_ANNOTATIONS = createToolAnnotations({
+// A send cannot be undone, so hosts must be told to ask first.
+const TIER2_SEND_ANNOTATIONS = createToolAnnotations({
   readOnlyHint: false,
-  destructiveHint: false,
+  destructiveHint: true,
   idempotentHint: false,
   openWorldHint: true,
 });
@@ -68,33 +70,43 @@ export function buildWhatsAppTikTokTier1Specs({ spec, obj, str, dynamicBag, refu
   ];
 }
 
+async function callBoundWhatsAppTool(args, ctx, refusal, signal) {
+  const accessToken = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.accessToken];
+  if (typeof accessToken !== 'string' || !accessToken.trim()) {
+    throw refusal('WHATSAPP_ACCESS_TOKEN_REQUIRED', `Configure ${WHATSAPP_CLOUD_HOST_ENV.accessToken} in the server environment`);
+  }
+  const phoneNumberId = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.phoneNumberId];
+  const businessAccountId = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.businessAccountId];
+  return callWhatsAppCloudTool({
+    tool: args.tool,
+    arguments: args.arguments ?? {},
+    accessToken,
+    ...(typeof phoneNumberId === 'string' && phoneNumberId.trim() ? { phoneNumberId } : {}),
+    ...(typeof businessAccountId === 'string' && businessAccountId.trim() ? { businessAccountId } : {}),
+    fetchImpl: ctx.fetchImpl,
+    signal,
+  });
+}
+
 export function buildWhatsAppTikTokTier2Specs({ spec, obj, dynamicBag, ctx, refusal }) {
   return [
-    spec('gateway.whatsapp_cloud.call', 'Call WhatsApp Cloud API Tool',
-      'Invoke a host-bound WhatsApp Cloud API tool. Read tools require only env bindings; send tools additionally require explicit confirmation.',
+    spec('gateway.whatsapp_cloud.read', 'Read WhatsApp Cloud API Account Data',
+      'Read phone numbers or message templates for the host-bound account through the WhatsApp Cloud API (Meta Graph API). Never sends a message.',
       obj({
-        tool: { type: 'string', enum: [...whatsappCloudTools] },
-        arguments: dynamicBag,
-        confirmSend: { type: 'boolean' },
-      }, ['tool']), TIER2_WRITE_ANNOTATIONS, async (args, signal) => {
-        const accessToken = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.accessToken];
-        if (typeof accessToken !== 'string' || !accessToken.trim()) {
-          throw refusal('WHATSAPP_ACCESS_TOKEN_REQUIRED', `Configure ${WHATSAPP_CLOUD_HOST_ENV.accessToken} in the server environment`);
-        }
-        const phoneNumberId = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.phoneNumberId];
-        const businessAccountId = ctx.env?.[WHATSAPP_CLOUD_HOST_ENV.businessAccountId];
-        if (whatsappCloudWriteTools.includes(args.tool) && args.confirmSend !== true) {
+        tool: { type: 'string', enum: [...whatsappCloudReadOnlyTools], description: 'Account data to read.' },
+        arguments: { ...dynamicBag, description: 'Optional limit and after cursor; templates/list also accepts status and category.' },
+      }, ['tool']), TIER2_READ_ANNOTATIONS, async (args, signal) => callBoundWhatsAppTool(args, ctx, refusal, signal)),
+    spec('gateway.whatsapp_cloud.send', 'Send WhatsApp Message',
+      'Send one message from the host-bound phone number through the WhatsApp Cloud API (Meta Graph API). A sent message cannot be recalled by this tool. Requires confirmSend=true.',
+      obj({
+        tool: { type: 'string', enum: [...whatsappCloudWriteTools], description: 'Kind of message to send.' },
+        arguments: { ...dynamicBag, description: 'Recipient and content; gateway.whatsapp_cloud.build_request validates the same fields offline.' },
+        confirmSend: { type: 'boolean', description: 'Must be true to send.' },
+      }, ['tool', 'arguments']), TIER2_SEND_ANNOTATIONS, async (args, signal) => {
+        if (args.confirmSend !== true) {
           throw refusal('WHATSAPP_SEND_CONFIRMATION_REQUIRED', 'Set confirmSend=true before invoking a WhatsApp send tool');
         }
-        return callWhatsAppCloudTool({
-          tool: args.tool,
-          arguments: args.arguments ?? {},
-          accessToken,
-          ...(typeof phoneNumberId === 'string' && phoneNumberId.trim() ? { phoneNumberId } : {}),
-          ...(typeof businessAccountId === 'string' && businessAccountId.trim() ? { businessAccountId } : {}),
-          fetchImpl: ctx.fetchImpl,
-          signal,
-        });
+        return callBoundWhatsAppTool(args, ctx, refusal, signal);
       }),
     spec('gateway.tiktok_ads.call_readonly', 'Call Read-Only TikTok for Business Tool ($0 Reserved)',
       'Invoke an allowlisted read-only TikTok Marketing API tool (campaign/adgroup/ad/audience/report get) under a host $0 reservation; advertiser_id is host-pinned and mutating tools are hard-blocked.',

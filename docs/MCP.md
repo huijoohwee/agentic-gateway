@@ -63,6 +63,20 @@ Wire and HTTP transport bounds (`mcp/stdio.mjs` & `mcp/http.mjs`):
   guards (`403` on cross-origin/untrusted hosts), `202` empty body for notifications, `405` (`Allow: POST, OPTIONS`) on
   `GET`/`DELETE /mcp`, and `Cache-Control: no-store` + strict CSP security headers.
 
+### Caller authentication over HTTP
+
+Set `AGENTIC_GATEWAY_MCP_BEARER_TOKEN` (32 to 512 bearer-token characters) in the server environment, or pass
+`callerAuth` from an embedding host, to require `Authorization: Bearer <token>` on `POST /mcp`. Callers without it get
+`401`. This applies to `agentic-gateway-mcp --http`, `server.mjs` and the Cloudflare Worker.
+
+Tier 2 tools act with host credentials, so an HTTP surface refuses to start (`MCP_AUTH_REQUIRED`) when Tier 2 is on,
+the socket is not bound to loopback, and no caller authentication is configured. The Worker answers `503` on every
+route in that state. Anonymous Tier 2 stays available on loopback for local development, where the `Host` header must
+also be local. A token that is too short or malformed is refused (`MCP_BEARER_TOKEN_INVALID`) instead of ignored.
+Tier 1 and `--enable-open-data` stay available without authentication. `stdio` is unaffected.
+
+The token is one shared credential: it does not identify the calling user and is not OAuth.
+
 ## Programmatic server & browser WebMCP
 
 ```js
@@ -102,8 +116,12 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   (`cloudflare` `whoami`/`docs`/`search`; `byteplus-supabase` `list_*`; `google-maps`
   text-search; `tiktok-ads` campaign/adgroup/ad/audience/report get; `tiktok-adlib` public ad detail/query media URLs;
   `tiktok-asset` owned Asset Library video info/search preview URLs; `self-hosted-mcp` host-pinned tool
-  allowlist with 10s wall-clock cap), and loopback `/v1` audio tools
+  allowlist with 10s wall-clock cap), `gateway.whatsapp_cloud.read` (phone numbers, templates), and loopback audio tools
   (`AGENTIC_GATEWAY_AUDIO_BASE_URL` + `AGENTIC_GATEWAY_AUDIO_ZERO_COST=1`).
+- **Tier 2 WhatsApp sends (`readOnlyHint: false, destructiveHint: true`)**: `gateway.whatsapp_cloud.send` is
+  separate from the read tool, so hosts can prompt before each send. It still requires `confirmSend: true`, which
+  records the caller's intent and does not replace host approval. Together, `read` and `send` replace the removed
+  `gateway.whatsapp_cloud.call`.
 - **Tier 3 (Hard-Blocked on MCP Server)**: Cloudflare `'execute'`, live payment dispatch, `moomoo-opend.py`
   subprocesses, browser-DOM-only functions, and all `11` mutating trading/watchlist routes.
 
