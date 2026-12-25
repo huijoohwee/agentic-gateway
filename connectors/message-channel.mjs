@@ -161,6 +161,14 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
   const answering = new Map();
   let running = null;
   let again = false;
+  let lock = Promise.resolve();
+
+  /** Keep a check of the conversation state and the write that relies on it together, so a stop cannot fall between. */
+  function exclusive(work) {
+    const result = lock.then(work);
+    lock = result.catch(() => {});
+    return result;
+  }
 
   // Message IDs and phone numbers can both identify a person, so everything that leaves is a keyed hash.
   async function keyed(label, value) {
@@ -234,22 +242,44 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
     return kind === 'text' && foldWord(text) === rules.restartWord && at >= conversation.stateAt;
   }
 
-  /** Give the host a message that gets no automatic reply. False leaves the turn stored for another try. */
+  /**
+   * Give the host a message that gets no automatic reply. `done: false` leaves the turn stored for another try.
+   * `stop` is set when the host answered with a stop. A host may return anything else, and that means nothing.
+   */
   async function hold({ turnId, acceptedAt, turn }, reason) {
-    if (!onHeld || !turn || !MESSAGE_HELD_REASONS.includes(reason)) return true;
+    if (!onHeld || !turn || !MESSAGE_HELD_REASONS.includes(reason)) return { done: true, stop: null };
     try {
-      await within(rules.handlerTimeoutMs, () => onHeld(Object.freeze({ turn: deepFreeze(turn), reason })));
-      return true;
+      const result = await within(rules.handlerTimeoutMs, () => onHeld(Object.freeze({ turn: deepFreeze(turn), reason })));
+      return { done: true, stop: controlOf(result) === 'stop' ? result : null };
     } catch {
       emit({ type: 'held_failed', turnId, reason });
       // A callback that never works must not keep the message for ever.
-      return clock() - acceptedAt >= MESSAGE_CHANNEL_LIMITS.retentionMs;
+      return { done: clock() - acceptedAt >= MESSAGE_CHANNEL_LIMITS.retentionMs, stop: null };
     }
   }
 
+  /** Store a product's draft together with its control. Returns the handled record, or null when it cannot be sent. */
+  async function storeDraft(received, answer, { turn = null, conversation = {} } = {}) {
+    const { turnId, at } = received;
+    // A request to stop or to reach a person counts even when its confirmation cannot be sent.
+    const control = controlOf(answer);
+    const change = { ...conversation, ...(control ? { state: CONTROL_STATE[control], stateAt: at } : {}) };
+    let draft;
+    try {
+      draft = { ...admitReplyDraft(answer), control };
+    } catch (error) {
+      await exclusive(() => settle(turnId, 'received', 'withheld', 'draft_refused', error.field ?? null, change));
+      return null;
+    }
+    const handled = { state: 'handled', turn, draft };
+    if (!await exclusive(() => port.advance(turnId, 'received', handled, change))) return null;
+    emit({ type: 'turn', turnId, state: 'handled', reason: null });
+    return { ...received, ...handled };
+  }
+
   /** Run the handler once. Returns the handled record, or null when there is nothing to send. */
-  async function handle(record) {
-    const { turnId, senderKey, at, turn: stored } = record;
+  async function handle(received) {
+    const { turnId, senderKey, at, turn: stored } = received;
     const withhold = (reason, detail, conversation) => settle(turnId, 'received', 'withheld', reason, detail, conversation).then(() => null);
     const conversation = await port.conversation(senderKey);
     const silent = Boolean(conversation) && conversation.state !== 'open';
@@ -258,9 +288,11 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
     const stopped = conversation?.state === 'stopped';
     const known = stopped ? 0 : conversation?.liveUntil ?? 0;
     const turn = { ...stored, first: stopped || (stored.first ?? at >= known) };
-    const liveUntil = turn.first ? known : Math.max(known, windowEnd(record));
+    const liveUntil = turn.first ? known : Math.max(known, windowEnd(received));
     if (silent && !restarts(stored, at, conversation)) {
-      return await hold({ ...record, turn }, conversation.state) ? withhold(conversation.state, null, { liveUntil }) : null;
+      const { done, stop } = await hold({ ...received, turn }, conversation.state);
+      if (stop) return storeDraft(received, stop, { conversation: { liveUntil } });
+      return done ? withhold(conversation.state, null, { liveUntil }) : null;
     }
     if (silent || typeof stored.first !== 'boolean') {
       // Stored before the handler runs, so that a restart repeats the same value.
@@ -274,44 +306,39 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
       return error === TIMED_OUT ? withhold('handler_timeout') : withhold('handler_failed', safeCode(error));
     }
     if (answer === null || answer === undefined) return withhold('no_reply');
-    // A request to stop or to reach a person counts even when its confirmation cannot be sent.
-    const control = controlOf(answer);
-    const change = control ? { state: CONTROL_STATE[control], stateAt: at } : null;
-    let draft;
-    try {
-      draft = { ...admitReplyDraft(answer), control };
-    } catch (error) {
-      return withhold('draft_refused', error.field ?? null, change);
-    }
     // Without `onHeld` nothing needs the message again. With it, the gate may still have to pass it on.
-    const handled = { state: 'handled', turn: onHeld ? turn : null, draft };
-    if (!await port.advance(turnId, 'received', handled, change)) return null;
-    emit({ type: 'turn', turnId, state: 'handled', reason: null });
-    return { ...record, ...handled };
+    return storeDraft(received, answer, { turn: onHeld ? turn : null });
   }
 
-  /** Check every reason to stay silent. Returns the conversation only when one send has been reserved. */
-  async function gate(record) {
-    const { turnId, senderKey, draft } = record;
+  /** Check every reason to stay silent, then reserve one send. `outcome` is `reserved`, `stale` or that reason. */
+  async function check({ turnId, senderKey, kind, draft }) {
     const conversation = await port.conversation(senderKey);
     const state = conversation?.state ?? 'open';
-    const withhold = async reason => {
-      if (state === 'stopped' || await hold(record, reason)) await settle(turnId, 'handled', 'withheld', reason);
-      return null;
-    };
-    if (record.kind === 'answer') {
-      if (state !== 'paused') return withhold(state === 'stopped' ? 'stopped' : 'not_handed_off');
-    } else if (!draft.control && state !== 'open') return withhold(state);
+    const result = outcome => ({ outcome, state, conversation });
+    if (kind === 'answer') {
+      if (state !== 'paused') return result(state === 'stopped' ? 'stopped' : 'not_handed_off');
+    } else if (!draft.control && state !== 'open') return result(state);
     const now = clock();
-    if (!conversation?.address || !(now < conversation.windowClosesAt)) return withhold('window_closed');
+    if (!conversation?.address || !(now < conversation.windowClosesAt)) return result('window_closed');
     const month = messageMonth(now, rules.timeZone);
-    if (!month) return withhold('time_zone_unknown');
+    if (!month) return result('time_zone_unknown');
     const outcome = await port.reserve(turnId, { month, cap: rules.monthlyCap, at: now });
-    if (outcome === 'cap_reached' || outcome === 'sending_closed') return withhold(outcome);
+    if (!['reserved', 'stale', 'cap_reached', 'sending_closed'].includes(outcome)) throw failure('MESSAGE_STORE_UNAVAILABLE', 'reserve');
+    return result(outcome);
+  }
+
+  /** Returns the conversation only when one send has been reserved. */
+  async function gate(handled) {
+    const { turnId } = handled;
+    const { outcome, state, conversation } = await exclusive(() => check(handled));
     if (outcome === 'stale') return null;
-    if (outcome !== 'reserved') throw failure('MESSAGE_STORE_UNAVAILABLE', 'reserve');
-    emit({ type: 'turn', turnId, state: 'reserved', reason: null });
-    return conversation;
+    if (outcome === 'reserved') {
+      emit({ type: 'turn', turnId, state: 'reserved', reason: null });
+      return conversation;
+    }
+    // Outside the lock, because the host may answer from inside `onHeld`. A stop returned here is ignored: the handler has run.
+    if (state === 'stopped' || (await hold(handled, outcome)).done) await settle(turnId, 'handled', 'withheld', outcome);
+    return null;
   }
 
   async function dispatch(record, { address, liveUntil }) {
@@ -420,12 +447,12 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
     idle: async () => { await Promise.allSettled([running, ...answering.values()]); },
     answer,
     /** Reopen a conversation that was handed to a person. Only the person can undo a stop. */
-    async resumeConversation(senderKey) {
+    resumeConversation: senderKey => exclusive(async () => {
       const conversation = await port.conversation(senderKey);
       if (conversation?.state !== 'paused') return Object.freeze({ resumed: false, state: conversation?.state ?? 'unknown' });
       await port.saveConversation(senderKey, { state: 'open', stateAt: clock() });
       return Object.freeze({ resumed: true, state: 'open' });
-    },
+    }),
     /** Conversation state for the host, with the reply address while its window is open. */
     async conversation(senderKey) {
       const found = await port.conversation(senderKey);

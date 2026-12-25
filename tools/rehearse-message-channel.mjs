@@ -19,6 +19,9 @@ const PEOPLE = Object.freeze({
   late: { from: '15550100004' },
 });
 
+const STOPPED = Object.freeze({ kind: 'text', text: 'Stopped. Write start to begin again.', control: 'stop' });
+const isStop = turn => turn.kind === 'text' && turn.text.trim().toLowerCase() === 'stop';
+
 /** A stand-in product. Its places are invented. Replies carry a notice until one has been sent. */
 export async function sampleHandler(turn) {
   const draft = answer(turn);
@@ -49,7 +52,7 @@ function answer(turn) {
     if (turn.choice.id === 'ask-person') return { kind: 'text', text: 'A person will reply to you here.', control: 'handoff' };
     return { kind: 'text', text: `${turn.choice.title}\nOpen until 18:00\nInvented for this rehearsal` };
   }
-  if (turn.text.trim().toLowerCase() === 'stop') return { kind: 'text', text: 'Stopped. Write start to begin again.', control: 'stop' };
+  if (isStop(turn)) return STOPPED;
   return ask;
 }
 
@@ -118,7 +121,11 @@ export async function rehearseMessageChannel({ write = line => console.log(line)
       handler: sampleHandler,
       send,
       clock: () => now,
-      onHeld: ({ turn, reason }) => { unprinted.push(`  passed to a person (${reason}): ${JSON.stringify(turn.text)}`); },
+      onHeld: ({ turn, reason }) => {
+        if (reason === 'paused' && isStop(turn)) return STOPPED;
+        unprinted.push(`  passed to a person (${reason}): ${JSON.stringify(turn.text)}`);
+        return null;
+      },
       policy: { phoneNumberId: PHONE_NUMBER_ID, senderKeySecret, timeZone: 'Asia/Singapore', ...policy },
     });
     channel = stalled ? { ...created, drain: async () => {} } : created;
@@ -204,6 +211,13 @@ export async function rehearseMessageChannel({ write = line => console.log(line)
     await say('Asks to stop', 'bo', text('Stop'));
     await say('Writes after stopping', 'bo', text('Hello?'));
     await say('Writes the restart word', 'bo', text('START'));
+    const second = await say('Asks for a person again', 'bo', choice('button_reply', 'ask-person', 'Ask a person'));
+    const early = await say('Writes to the person', 'bo', text('Is it far?'));
+    await say('Asks to stop during the handoff', 'bo', text('stop'));
+    await answerByHand('The person tries to reply after the stop', early.turnId, 'Five minutes.');
+    write(`\nHost tries to resume the conversation: ${JSON.stringify(await channel.resumeConversation(second.senderKey))}`);
+    await say('Writes after stopping again', 'bo', text('Hello?'));
+
     await say('A message that arrives 25 hours late', 'late', text('Still open?'), { age: 25 * HOUR });
 
     storeFails = true;

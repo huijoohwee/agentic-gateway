@@ -82,8 +82,12 @@ export type MessageHandler = (turn: MessageTurn) => Promise<MessageDraft | null>
  * Receives a message that gets no automatic reply for one of the listed reasons, so that a person can see it.
  * Never called for a stopped conversation. If it rejects or takes longer than `handlerTimeoutMs`, the turn stays
  * stored and later runs try again for up to eight days. A store failure can repeat a call, so key on `turn.turnId`.
+ *
+ * For reason `paused` it may resolve to a draft with `control: 'stop'`. That closes the conversation, even if the
+ * draft is refused or cannot be sent, and sends the draft once as the confirmation. Any other result is ignored,
+ * and so is every result for the other reasons.
  */
-export type MessageHeldCallback = (held: { readonly turn: MessageTurn; readonly reason: MessageHeldReason }) => Promise<void> | void;
+export type MessageHeldCallback = (held: { readonly turn: MessageTurn; readonly reason: MessageHeldReason }) => unknown;
 
 /** `sent`, `withheld` when nothing left, or `unknown` when it may have left. Only `withheld` can be tried again. */
 export interface MessageAnswerResult {
@@ -145,12 +149,16 @@ export interface MessageChannel {
   drain(): Promise<void>;
   /**
    * Send one reply written by a person to a turn whose conversation is handed off. It passes the same window, cap
-   * and closed checks as an automatic reply, comes in addition to it, and does not resume automation.
+   * and closed checks as an automatic reply, comes in addition to it, and does not resume automation. Once the
+   * person has stopped the conversation it is withheld as `stopped`. Call it in the process that drains the store.
    */
   answer(turnId: string, draft: MessageDraft): Promise<MessageAnswerResult>;
   /** Resolves when the current run and any open answer have ended. */
   idle(): Promise<void>;
-  /** Reopen a paused conversation. A stopped one reopens only when the person writes the restart word. */
+  /**
+   * Reopen a paused conversation. A stopped one reopens only when the person writes the restart word. Call it in
+   * the process that drains the store, so that it cannot undo a stop recorded at the same moment.
+   */
   resumeConversation(senderKey: string): Promise<Readonly<{ resumed: boolean; state: MessageConversationState | 'unknown' }>>;
   /** State for the host. The address is present only while the reply window is open. */
   conversation(senderKey: string): Promise<Readonly<{

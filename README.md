@@ -44,7 +44,7 @@ Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` f
 
 To answer people in chat, give `createGatewayServer` a `messageChannel`. The channel accepts each message once, calls your handler, and sends at most one reply inside the 24-hour window and the monthly cap. Otherwise it records why it stayed silent. `turn.first` stays true until a reply has been sent in the conversation, so use it for a notice that must not be skipped.
 
-A draft with `control: 'handoff'` pauses the conversation. Later messages then go to `onHeld`, and a person can send one reply to each with `messageChannel.answer(turnId, draft)`. `messageChannel.resumeConversation(senderKey)` turns automatic replies back on.
+A draft with `control: 'handoff'` pauses the conversation. Later messages then go to `onHeld`, and a person can send one reply to each with `messageChannel.answer(turnId, draft)`. `messageChannel.resumeConversation(senderKey)` turns automatic replies back on. If a held message asks to stop, return a draft with `control: 'stop'` from `onHeld`: the conversation closes, the draft is sent once as the confirmation, and only the restart word reopens it. The channel does not recognize stop words itself.
 
 ```js
 import { createMessageChannel } from 'agentic-gateway/connectors/message-channel';
@@ -54,7 +54,7 @@ const messageChannel = createMessageChannel({
   store,   // your durable MessageTurnStore; createMemoryTurnStore() is for tests only
   handler: async turn => ({ kind: 'text', text: 'Which area do you mean?' }),
   send: call => callWhatsAppCloudTool({ ...call, accessToken, phoneNumberId }),
-  onHeld: async ({ turn, reason }) => { /* show the message to a person */ },
+  onHeld: async ({ turn, reason }) => { /* show the message to a person, or return a stop draft */ },
   policy: { phoneNumberId, senderKeySecret, timeZone: 'Asia/Singapore' },
 });
 ```
