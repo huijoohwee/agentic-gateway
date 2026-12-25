@@ -222,6 +222,7 @@ export function addReviewedApiTools(registry, options = {}) {
   const descriptors = Object.freeze(operations.map(makeDescriptor));
   return Object.freeze({
     ...registry,
+    enableTier2: true,
     listTools: () => Object.freeze([...registry.listTools(), ...descriptors]),
     hasTool: name => byName.has(name) || registry.hasTool(name),
     async executeRaw(name, rawArgs = {}, { signal } = {}) {

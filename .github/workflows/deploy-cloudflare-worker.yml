@@ -146,6 +146,9 @@ jobs:
             'AGENTIC_GATEWAY_WHATSAPP_APP_SECRET',
           ];
           for (const name of names) if (!process.env[name]) throw new Error(`Missing secret: ${name}`);
+          if (!/^[A-Za-z0-9._~+/=-]{32,512}$/.test(process.env.AGENTIC_GATEWAY_MCP_BEARER_TOKEN)) {
+            throw new Error('AGENTIC_GATEWAY_MCP_BEARER_TOKEN must be 32 to 512 bearer-token characters');
+          }
           const payload = Object.fromEntries(names.map(name => [name, process.env[name]]));
           payload.AGENTIC_GATEWAY_ENABLE_TIER2 = '1';
           const path = `${process.env.RUNNER_TEMP}/agentic-gateway-secrets.json`;

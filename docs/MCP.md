@@ -69,11 +69,14 @@ Set `AGENTIC_GATEWAY_MCP_BEARER_TOKEN` (32 to 512 bearer-token characters) in th
 `callerAuth` from an embedding host, to require `Authorization: Bearer <token>` on `POST /mcp`. Callers without it get
 `401`. This applies to `agentic-gateway-mcp --http`, `server.mjs` and the Cloudflare Worker.
 
-Tier 2 tools act with host credentials, so an HTTP surface refuses to start (`MCP_AUTH_REQUIRED`) when Tier 2 is on,
-the socket is not bound to loopback, and no caller authentication is configured. The Worker answers `503` on every
-route in that state. Anonymous Tier 2 stays available on loopback for local development, where the `Host` header must
-also be local. A token that is too short or malformed is refused (`MCP_BEARER_TOKEN_INVALID`) instead of ignored.
-Tier 1 and `--enable-open-data` stay available without authentication. `stdio` is unaffected.
+Tier 2 tools act with host credentials, so every HTTP surface refuses to start (`MCP_AUTH_REQUIRED`) when Tier 2 is
+on without caller authentication, loopback included: a local proxy or tunnel can forward remote callers with a local
+`Host` header. The Worker answers `503` on every route in that state. A token that is too short or malformed is refused
+(`MCP_BEARER_TOKEN_INVALID`) instead of ignored. An embedding host can pass `anonymousLoopback: true` for development,
+only on a loopback socket that nothing forwards to. `stdio` is unaffected.
+
+Tier 1 and `--enable-open-data` stay available without authentication. When `LTA_ACCOUNT_KEY`, `ONEMAP_API_TOKEN` or
+`DATA_GOV_SG_API_KEY` is set, anonymous open-data calls use that key and its quota.
 
 The token is one shared credential: it does not identify the calling user and is not OAuth.
 

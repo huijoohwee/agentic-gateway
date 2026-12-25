@@ -26,8 +26,11 @@ export interface GatewayMcpHttpHandlerOptions extends GatewayMcpServerOptions {
   allowedOrigins?: readonly string[] | null;
   extraHeaders?: Record<string, string>;
   callerAuth?: McpCallerAuth | null;
-  /** True only when the listening socket is bound to loopback. Defaults to false, which refuses anonymous Tier 2 access. */
-  loopbackBind?: boolean;
+  /**
+   * Development opt-in: serve Tier 2 without caller authentication to a local Host header. Set it only for a socket that is
+   * bound to loopback and that no proxy or tunnel forwards to. Defaults to false.
+   */
+  anonymousLoopback?: boolean;
 }
 
 export interface GatewayMcpHttpServerOptions extends GatewayMcpHttpHandlerOptions {
@@ -51,12 +54,10 @@ export function validateMcpHttpOriginAndHost(
   options?: { loopbackOnly?: boolean; allowedOrigins?: readonly string[] | null },
 ): OriginHostValidationResult;
 
-export function isLoopbackHost(host: unknown): boolean;
-
-/** Throws `MCP_AUTH_REQUIRED` for anonymous Tier 2 beyond loopback, or `MCP_BEARER_TOKEN_INVALID`. */
+/** Throws `MCP_AUTH_REQUIRED` for anonymous Tier 2, or `MCP_BEARER_TOKEN_INVALID`. */
 export function resolveMcpHttpAccess(
   mcpServer: GatewayMcpServer,
-  options?: Pick<GatewayMcpHttpHandlerOptions, 'callerAuth' | 'loopbackBind' | 'env'>,
+  options?: Pick<GatewayMcpHttpHandlerOptions, 'callerAuth' | 'anonymousLoopback' | 'env'>,
 ): { readonly callerAuth: McpCallerAuth | null; readonly requireLoopbackHost: boolean };
 
 export function createGatewayMcpHttpHandler(

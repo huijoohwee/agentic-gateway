@@ -6,6 +6,7 @@ import { request as httpRequest } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createGatewayMcpHttpHandler, createGatewayMcpHttpServer, resolveMcpHttpAccess } from '../mcp/http.mjs';
 import { createGatewayMcpServer } from '../mcp/server.mjs';
+import { createGatewayToolRegistry } from '../mcp/tools.mjs';
 import { createGatewayServer } from '../server.mjs';
 import worker from '../tools/gateway-worker.mjs';
 
@@ -46,21 +47,49 @@ function countingFetch() {
   return { calls, fetchImpl };
 }
 
-test('every Node HTTP entry point refuses anonymous Tier 2 beyond loopback', async () => {
+test('every Node HTTP entry point refuses anonymous Tier 2, loopback included', async () => {
   const refused = { code: 'MCP_AUTH_REQUIRED' };
-  await assert.rejects(createGatewayMcpHttpServer({ host: '0.0.0.0', port: 0, env: TIER2 }), refused);
-  await assert.rejects(createGatewayServer({ host: '0.0.0.0', port: 0, revision: null, env: TIER2 }), refused);
-  // An unknown bind, or a Host check alone, proves nothing about who can connect.
   const mcpServer = createGatewayMcpServer({ env: TIER2 });
-  assert.throws(() => createGatewayMcpHttpHandler(mcpServer, { env: TIER2 }), refused);
+  for (const host of ['0.0.0.0', '127.0.0.1']) {
+    await assert.rejects(createGatewayMcpHttpServer({ host, port: 0, env: TIER2 }), refused);
+    await assert.rejects(createGatewayServer({ host, port: 0, revision: null, env: TIER2 }), refused);
+    const cli = spawnSync(process.execPath, [
+      fileURLToPath(new URL('../bin/agentic-gateway-mcp.mjs', import.meta.url)),
+      '--http', `--host=${host}`, '--port=0', '--enable-tier2',
+    ], { encoding: 'utf8', timeout: 15_000, env: { PATH: process.env.PATH } });
+    assert.equal(cli.status, 1);
+    assert.match(cli.stderr, /AGENTIC_GATEWAY_MCP_BEARER_TOKEN/);
+  }
   assert.throws(() => createGatewayMcpHttpHandler(mcpServer, { env: TIER2, loopbackOnly: true }), refused);
+  await assert.rejects(createGatewayMcpHttpServer({ host: '0.0.0.0', port: 0, env: TIER2, anonymousLoopback: true }), refused);
+});
 
-  const cli = spawnSync(process.execPath, [
-    fileURLToPath(new URL('../bin/agentic-gateway-mcp.mjs', import.meta.url)),
-    '--http', '--host=0.0.0.0', '--port=0', '--enable-tier2',
-  ], { encoding: 'utf8', timeout: 15_000, env: { PATH: process.env.PATH } });
-  assert.equal(cli.status, 1);
-  assert.match(cli.stderr, /AGENTIC_GATEWAY_MCP_BEARER_TOKEN/);
+test('the gate covers reviewed API tools and registries that do not state a tier', async () => {
+  const refused = { code: 'MCP_AUTH_REQUIRED' };
+  const toolRegistry = createGatewayToolRegistry({ env: {}, enableTier2: false });
+  const digest = 'a'.repeat(64);
+  const reviewed = createGatewayMcpServer({
+    env: {}, toolRegistry, enableTier2: true, enableReviewedApiOperations: true,
+    reviewedApiOperations: [{
+      id: 'status', method: 'GET', reviewed: true, serverUrl: 'https://api.example.com', pathTemplate: '/status',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }, sourceDigest: digest, operationDigest: digest,
+    }],
+  });
+  assert.ok(reviewed.toolRegistry.hasTool('gateway.api.status'));
+  assert.throws(() => resolveMcpHttpAccess(reviewed, { env: {} }), refused);
+  assert.throws(() => resolveMcpHttpAccess({ toolRegistry: { listTools: () => [] } }, { env: {} }), refused);
+});
+
+test('a callerAuth function admits only an exact true, and a failing one denies', async t => {
+  let outcome;
+  const handle = await createGatewayMcpHttpServer({ host: '127.0.0.1', port: 0, env: {}, callerAuth: () => outcome() });
+  t.after(() => handle.close());
+  for (const denied of [() => { throw new Error('down'); }, async () => { throw new Error('down'); }, () => ({ ok: false }), () => 'yes']) {
+    outcome = denied;
+    assert.equal((await post(handle.port)).status, 401);
+  }
+  outcome = async () => true;
+  assert.equal((await post(handle.port)).status, 200);
 });
 
 test('a configured token gates Tier 2 before any provider call', async t => {
@@ -80,15 +109,15 @@ test('a configured token gates Tier 2 before any provider call', async t => {
   assert.equal(calls.length, 1);
 });
 
-test('anonymous Tier 2 on loopback accepts only a local Host header', async t => {
+test('the development opt-in serves anonymous Tier 2 only to a local Host header', async t => {
   const { calls, fetchImpl } = countingFetch();
-  const gateway = await createGatewayServer({
-    host: '127.0.0.1', port: 0, revision: null, env: TIER2, mcpOptions: { fetchImpl },
+  const handle = await createGatewayMcpHttpServer({
+    host: '127.0.0.1', port: 0, env: TIER2, fetchImpl, anonymousLoopback: true, loopbackOnly: false,
   });
-  t.after(() => gateway.close());
-  assert.equal((await post(gateway.port, { Host: 'tunnel.example' })).status, 403);
+  t.after(() => handle.close());
+  assert.equal((await post(handle.port, { Host: 'tunnel.example' })).status, 403);
   assert.equal(calls.length, 0);
-  assert.equal((await post(gateway.port)).status, 200);
+  assert.equal((await post(handle.port)).status, 200);
 });
 
 test('tokens are validated, optional for public tools, and overridden by an explicit callerAuth', () => {

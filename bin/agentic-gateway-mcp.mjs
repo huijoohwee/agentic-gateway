@@ -27,7 +27,7 @@ Options:
 
 Environment:
   AGENTIC_GATEWAY_MCP_BEARER_TOKEN  Bearer token (32-512 characters) required from --http callers;
-                                    Tier 2 tools refuse to start on a non-loopback host without it
+                                    --http refuses to start with --enable-tier2 without it
 `;
 
 let parsed;

@@ -211,7 +211,7 @@ const revisionHeaders = previewRevisionHeaders(rootDir);
 
 const { handler: gatewayHandler } = await createGatewayHandler({
   dev: true,
-  loopbackBind: true,
+  anonymousLoopback: true,
   designCatalogUrl: 'http://127.0.0.1:4180/',
   selectionTargetAttribute: SELECTION_TARGET_ATTRIBUTE,
   extraHeaders: revisionHeaders,

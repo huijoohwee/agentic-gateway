@@ -108,7 +108,7 @@ export async function createGatewayHandler({
   mcpOptions = {},
   assetReader = null,
   messageChannel = null,
-  loopbackBind = false,
+  anonymousLoopback = false,
 } = {}) {
   const env = mcpOptions?.env ?? process.env;
   const readRef = name => readBoundedBytes(new URL('../references/' + name, import.meta.url), '/references/' + name, assetReader);
@@ -159,7 +159,7 @@ export async function createGatewayHandler({
   const mcpHandler = createGatewayMcpHttpHandler(mcpServer, {
     ...mcpOptions,
     extraHeaders,
-    loopbackBind,
+    anonymousLoopback,
   });
 
   const baseCss = assetReader ? '/shared/base.css' : new URL(import.meta.resolve('@agentic-base/views-react/browser.css'));
@@ -450,10 +450,8 @@ export async function createGatewayServer(options = {}) {
   let closePromise = null;
   const isDraining = () => draining || Boolean(options.isDraining?.());
 
-  const { isLoopbackHost } = await import('../mcp/http.mjs');
   const { handler, checks, service, version } = await createGatewayHandler({
     dev: false,
-    loopbackBind: isLoopbackHost(host),
     designCatalogUrl: options.designCatalogUrl,
     revision,
     isDraining,

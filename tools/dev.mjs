@@ -15,7 +15,6 @@ const revisionHeaders = previewRevisionHeaders(rootDir);
 // The loopback page lets the browser's annotation overlay insert a stylesheet.
 const { handler } = await createGatewayHandler({
   dev: true,
-  loopbackBind: true,
   designCatalogUrl: 'http://127.0.0.1:4180/',
   selectionTargetAttribute: SELECTION_TARGET_ATTRIBUTE,
   extraHeaders: revisionHeaders,

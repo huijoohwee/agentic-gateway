@@ -20,12 +20,9 @@ const MCP_BEARER_TOKEN_RE = /^[A-Za-z0-9._~+/=-]{32,512}$/;
 export const MCP_BEARER_TOKEN_ENV = 'AGENTIC_GATEWAY_MCP_BEARER_TOKEN';
 const BEARER_RE = /^Bearer\s+([A-Za-z0-9._~+/=-]+)$/i;
 
-export function isLoopbackHost(host) {
-  return typeof host === 'string' && LOOPBACK_HOSTS.has(host.trim().toLowerCase());
-}
-
-// Tier 2 tools act with host credentials, so they never answer anonymous callers beyond this machine.
-export function resolveMcpHttpAccess(mcpServer, { callerAuth = null, env = globalThis.process?.env, loopbackBind = false } = {}) {
+// Tier 2 tools act with host credentials, so HTTP callers must authenticate even on loopback: a local proxy or
+// tunnel can forward remote callers with a local Host header. `anonymousLoopback` is an explicit development opt-in.
+export function resolveMcpHttpAccess(mcpServer, { callerAuth = null, env = globalThis.process?.env, anonymousLoopback = false } = {}) {
   let auth = callerAuth;
   const token = env?.[MCP_BEARER_TOKEN_ENV];
   if (!auth && token !== undefined && token !== '') {
@@ -34,25 +31,22 @@ export function resolveMcpHttpAccess(mcpServer, { callerAuth = null, env = globa
     }
     auth = { type: 'bearer', token };
   }
-  const anonymousTier2 = !auth && mcpServer.toolRegistry?.enableTier2 === true;
-  if (anonymousTier2 && loopbackBind !== true) {
+  // A registry that does not state its tier is treated as Tier 2.
+  const anonymousTier2 = !auth && mcpServer.toolRegistry?.enableTier2 !== false;
+  if (anonymousTier2 && anonymousLoopback !== true) {
     throw Object.assign(
-      new Error(`Tier 2 MCP tools over non-loopback HTTP require caller authentication; set ${MCP_BEARER_TOKEN_ENV} or pass callerAuth`),
+      new Error(`Tier 2 MCP tools over HTTP require caller authentication; set ${MCP_BEARER_TOKEN_ENV} or pass callerAuth`),
       { code: 'MCP_AUTH_REQUIRED' },
     );
   }
-  // A loopback socket can still sit behind a tunnel or a rebound name, so the Host header must be local too.
   return Object.freeze({ callerAuth: auth, requireLoopbackHost: anonymousTier2 });
 }
 
-function authenticateCaller(headers, callerAuth) {
+async function authenticateCaller(headers, callerAuth) {
   if (!callerAuth) return { ok: true };
+  // Only an exact true admits a caller; a failing authenticator denies instead of ending the process.
   if (typeof callerAuth === 'function') {
-    const result = callerAuth(headers);
-    if (result && typeof result.then === 'function') {
-      return result.then(ok => ok ? { ok: true } : { ok: false });
-    }
-    return result ? { ok: true } : { ok: false };
+    try { return { ok: await callerAuth(headers) === true }; } catch { return { ok: false }; }
   }
   const auth = headers?.authorization;
   if (typeof auth !== 'string') return { ok: false };
@@ -271,10 +265,11 @@ export async function createGatewayMcpHttpServer(options = {}) {
   const host = typeof options.host === 'string' && options.host.trim() ? options.host.trim() : '127.0.0.1';
   const port = options.port === undefined ? 0 : Number(options.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new RangeError('Expected an HTTP port from 0 to 65535');
-  const loopbackBind = isLoopbackHost(host);
+  const loopbackBind = LOOPBACK_HOSTS.has(host.toLowerCase());
   const loopbackOnly = options.loopbackOnly ?? loopbackBind;
+  const anonymousLoopback = loopbackBind && options.anonymousLoopback === true;
   const mcpServer = options.mcpServer ?? createGatewayMcpServer(options);
-  const mcpHandler = createGatewayMcpHttpHandler(mcpServer, { ...options, loopbackOnly, loopbackBind });
+  const mcpHandler = createGatewayMcpHttpHandler(mcpServer, { ...options, loopbackOnly, anonymousLoopback });
   const startedAt = Date.now();
 
   const httpServer = createServer(async (request, response) => {

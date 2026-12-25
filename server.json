@@ -112,7 +112,7 @@
         },
         {
           "name": "AGENTIC_GATEWAY_MCP_BEARER_TOKEN",
-          "description": "Bearer token (32 to 512 characters) that HTTP MCP callers must present; required to serve Tier 2 tools beyond loopback",
+          "description": "Bearer token (32 to 512 characters) that HTTP MCP callers must present; required to serve Tier 2 tools over HTTP",
           "isRequired": false,
           "isSecret": true
         },
