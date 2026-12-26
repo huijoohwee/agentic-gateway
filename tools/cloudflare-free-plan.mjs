@@ -1,9 +1,22 @@
 import { createHash } from 'node:crypto';
-import { assertAccountAllowance } from 'agentic-os/context/json';
+import { assertAccountAllowance, assertFreeAllowances } from 'agentic-os/context/json';
 import { MAX_VERIFICATION_REQUESTS } from './cloudflare-deployment.mjs';
+
+const RECEIPT_V1 = 'agentic-gateway/cloudflare-account/v1';
+const RECEIPT_V2 = 'agentic-gateway/cloudflare-account/v2';
+const FREE_PLANS = ['Workers Free', 'Free Plan', 'Free Website'];
+const R2_PLAN_ID = 'r2_paid';
+// The only accepted metered plan. https://developers.cloudflare.com/r2/pricing/#free-tier
+// Cloudflare bills the average of daily storage peaks. The highest peak of the window can only overstate that.
+const R2_FREE_LIMITS = Object.freeze({
+  'r2-standard-peak-bytes/31-days': 10_000_000_000,
+  'r2-class-a-operations/31-days': 1_000_000,
+  'r2-class-b-operations/31-days': 10_000_000,
+});
 
 // Hash the exact UTF-8 receipt bytes, with no trailing newline. The protected
 // receipt covers all subscriptions and all workloads, including in-flight usage.
+// Version 1 is for an account that cannot bill. Version 2 also states that R2 can bill, and its measured usage.
 export function verifyGatewayFreePlan({ accountId, revision, receipt, digest, inventory, scripts, now = Date.now() }) {
   if (typeof receipt !== 'string' || receipt.length > 16384 ||
       createHash('sha256').update(receipt).digest('hex') !== digest) {
@@ -12,28 +25,54 @@ export function verifyGatewayFreePlan({ accountId, revision, receipt, digest, in
   let proof;
   try { proof = JSON.parse(receipt); }
   catch { throw new Error('Malformed Cloudflare account receipt'); }
-  const { allowance, observedAt, expiresAt } = proof;
-  if (!/^[a-f0-9]{40}$/.test(revision) || proof.schema !== 'agentic-gateway/cloudflare-account/v1' || proof.revision !== revision ||
-      proof.workersPlan !== 'Free' || proof.accountHardCapUsd !== 0 ||
+  const { allowance, observedAt, expiresAt } = proof ?? {};
+  const metered = proof?.schema === RECEIPT_V2;
+  if (!/^[a-f0-9]{40}$/.test(revision) || ![RECEIPT_V1, RECEIPT_V2].includes(proof?.schema) || proof.revision !== revision ||
+      proof.workersPlan !== 'Free' || proof.accountHardCapUsd !== (metered ? null : 0) ||
       proof.paidPlanActive !== false || proof.addOnsActive !== false ||
-      proof.overagesEnabled !== false || proof.autoUpgradeEnabled !== false ||
+      proof.overagesEnabled !== metered || proof.autoUpgradeEnabled !== false ||
       ![observedAt, expiresAt, now].every(Number.isSafeInteger) ||
       observedAt > now || expiresAt <= now || expiresAt - observedAt > 3600000 ||
       Math.floor(observedAt / 86400000) !== Math.floor(now / 86400000) ||
       allowance?.unit !== 'requests/day' || allowance.limit > 100000 || allowance.requested < MAX_VERIFICATION_REQUESTS) {
     throw new Error('Unverified, stale or insufficient account-wide Free evidence');
   }
+  if (metered) assertR2FreeAllowance(proof, accountId);
+  else if (proof.r2 !== undefined) throw new Error('R2 usage needs a version 2 receipt');
   if (inventory?.success !== true || !Array.isArray(scripts) ||
       scripts.some(script => !script?.id || !['standard', 'free'].includes(script.usage_model))) {
     throw new Error('Cloudflare inventory or Worker usage model is not supported');
   }
   return assertCloudflareFreeAccount({ accountId, subscriptions: inventory.result,
-    resultInfo: inventory.result_info, allowance });
+    resultInfo: inventory.result_info, allowance, metered });
+}
+
+// The Gateway does not use R2, so the receipt only shows that the account stays well inside the free tier.
+function assertR2FreeAllowance({ r2 }, accountId) {
+  const meters = assertFreeAllowances(r2?.freeAllowances);
+  if (Object.keys(r2).sort().join() !== 'freeAllowances,infrequentAccessOperations,infrequentAccessPeakBytes' ||
+      r2.infrequentAccessPeakBytes !== 0 || r2.infrequentAccessOperations !== 0) {
+    throw new Error('R2 Infrequent Access has no free tier, so the receipt must show that it is unused');
+  }
+  if (meters.length !== Object.keys(R2_FREE_LIMITS).length ||
+      meters.some(meter => meter.accountId !== accountId || meter.limit !== R2_FREE_LIMITS[meter.unit])) {
+    throw new Error('R2 usage must cover storage and both operation classes at the current free limits');
+  }
+}
+
+// A usage component has a unit price even while its usage is free. Anything else with a price is a fixed fee.
+function isFree(sub) {
+  const plan = sub?.rate_plan, r2 = plan?.id === R2_PLAN_ID;
+  return (r2 ? ['Provisioned', 'Paid'].includes(sub.state) : sub?.state === 'Provisioned' && FREE_PLANS.includes(plan?.public_name)) &&
+    sub.price === 0 && Boolean(plan.id) && plan.is_contract === false && plan.externally_managed === false &&
+    (sub.component_values === undefined || (Array.isArray(sub.component_values) &&
+      sub.component_values.every(component => component?.price === 0 ||
+        (r2 && component?.kind === 'usage' && Number.isFinite(component.price) && component.price > 0))));
 }
 
 // The caller authenticates the account snapshot and fetches the live subscription
 // inventory. Usage models describe scripts and cannot establish billing status.
-function assertCloudflareFreeAccount({ accountId, subscriptions, allowance, resultInfo }) {
+function assertCloudflareFreeAccount({ accountId, subscriptions, allowance, resultInfo, metered }) {
   const checked = assertAccountAllowance(allowance);
   if (checked.accountId !== accountId || !/^[0-9a-f]{32}$/.test(accountId)
     || !Array.isArray(subscriptions) || subscriptions.length === 0 || !resultInfo
@@ -42,20 +81,23 @@ function assertCloudflareFreeAccount({ accountId, subscriptions, allowance, resu
     || resultInfo.per_page < subscriptions.length || resultInfo.per_page > 50) {
     throw new Error('Incomplete Cloudflare account inventory or account mismatch');
   }
+  // Reject paid products even at zero current spend, trials and unknown plans.
   for (const sub of subscriptions) {
-    // Reject paid products even at zero current spend, trials and unknown plans.
-    const name = sub?.rate_plan?.public_name;
-    if (sub?.state !== 'Provisioned' || sub.price !== 0
-      || !['Workers Free', 'Free Plan', 'Free Website'].includes(name)
-      || !sub.rate_plan.id || sub.rate_plan.is_contract !== false
-      || sub.rate_plan.externally_managed !== false
-      || (sub.component_values !== undefined && (!Array.isArray(sub.component_values)
-        || sub.component_values.some(component => component?.price !== 0)))) {
-      throw new Error('Cloudflare account has a paid or unverified subscription');
-    }
+    if (!isFree(sub)) throw new Error(`Cloudflare account has a paid or unverified subscription (${planLabel(sub)})`);
   }
-  if (!subscriptions.some(sub => sub.rate_plan.public_name === 'Workers Free')) {
+  if (!subscriptions.some(sub => sub.rate_plan.public_name === 'Workers Free' && sub.rate_plan.id !== R2_PLAN_ID)) {
     throw new Error('Active Workers Free subscription was not established');
   }
+  const r2Plans = subscriptions.filter(sub => sub.rate_plan.id === R2_PLAN_ID).length;
+  if (r2Plans !== (metered ? 1 : 0)) {
+    throw new Error(metered ? 'The receipt covers R2, but the account does not have exactly one R2 plan'
+      : 'The account has an R2 plan, so the receipt must cover R2');
+  }
   return checked;
+}
+
+// Enough to correct a refused plan, and nothing about prices or customers.
+function planLabel(sub) {
+  const word = value => typeof value === 'string' && /^[\w -]{1,40}$/.test(value) ? value : 'unknown';
+  return `plan ${word(sub?.rate_plan?.id)}, state ${word(sub?.state)}`;
 }

@@ -170,7 +170,7 @@ This reference implementation is **locally runtime-ready** for the Node router a
 
 Run the guarded Cloudflare workflow from the exact `main` SHA only after:
 - `verify_whatsapp_runtime=true`
-- Workers Free plan, $0 billing, and hard quota rejection have current evidence
+- Workers Free plan, $0 billing, and hard quota rejection have current evidence. R2 may stay on the account as the one metered plan while its measured usage is at most half of each free limit (user decision, 2026-12-26)
 - Cloudflare deploy credentials and a rollback target are configured in GitHub
 - real GitHub Actions secrets for Meta/WhatsApp runtime binding
 

@@ -159,22 +159,28 @@ test('the workflow check step passes a good Gateway and refuses an open one', { 
   assert.match(refused.output, /anonymous caller/);
 });
 
+const r2Usage = (accountId, used) => ({ infrequentAccessPeakBytes: 0, infrequentAccessOperations: 0, freeAllowances: [
+  ['r2-standard-peak-bytes/31-days', 10_000_000_000, used], ['r2-class-a-operations/31-days', 1_000_000, 35],
+  ['r2-class-b-operations/31-days', 10_000_000, 23],
+].map(([unit, limit, amount]) => ({ scope: 'account', accountId, cap: 'owner-margin', unit, limit, used: amount, reserved: 0, requested: 0 })) });
+
 test('the workflow preflight step finds the rollback version of an existing Worker', { timeout: 20_000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'preflight-'));
   t.after(() => rm(directory, { recursive: true }));
   const id = 'd92ac28c-812a-4c48-a8f0-1507efe821ee', account = 'a'.repeat(32), revision = 'b'.repeat(40);
-  const run = async (existing, requested) => {
-    const now = Date.now(), output = join(directory, `${existing}-${requested}`);
+  const run = async (existing, requested, r2Used = null) => {
+    const now = Date.now(), output = join(directory, `${existing}-${requested}-${r2Used}`), metered = r2Used !== null;
     const receipt = JSON.stringify({
-      schema: 'agentic-gateway/cloudflare-account/v1', revision, workersPlan: 'Free', accountHardCapUsd: 0, paidPlanActive: false,
-      overagesEnabled: false, addOnsActive: false, autoUpgradeEnabled: false, observedAt: now, expiresAt: now + 60_000,
+      schema: `agentic-gateway/cloudflare-account/v${metered ? 2 : 1}`, revision, workersPlan: 'Free', accountHardCapUsd: metered ? null : 0,
+      paidPlanActive: false, overagesEnabled: metered, ...(metered ? { r2: r2Usage(account, r2Used) } : {}), addOnsActive: false, autoUpgradeEnabled: false, observedAt: now, expiresAt: now + 60_000,
       allowance: { scope: 'account', accountId: account, cap: 'provider-deny', unit: 'requests/day', limit: 100_000, used: 0, reserved: 0, requested: 24 },
     });
     const answers = {
       '/scripts': { result: [{ id: existing ? 'agentic-gateway' : 'other', usage_model: 'standard' }] },
       '/subscriptions': {
-        result: [{ state: 'Provisioned', price: 0, rate_plan: { id: 'free', public_name: 'Workers Free', is_contract: false, externally_managed: false } }],
-        result_info: { page: 1, count: 1, total_count: 1, per_page: 20 },
+        result: ['free', ...(metered ? ['r2_paid'] : [])].map(plan => ({ state: 'Provisioned', price: 0,
+          rate_plan: { id: plan, public_name: plan === 'free' ? 'Workers Free' : 'R2', is_contract: false, externally_managed: false } })),
+        result_info: { page: 1, count: metered ? 2 : 1, total_count: metered ? 2 : 1, per_page: 20 },
       },
       '/versions?deployable=true': { result: { items: [{ id }] } },
     };
@@ -190,4 +196,6 @@ test('the workflow preflight step finds the rollback version of an existing Work
   assert.deepEqual(await run(true, id), [0, `existing_worker=true\nrollback_version_id=${id}\n`]);
   assert.deepEqual(await run(false, 'NO_PREVIOUS_WORKER'), [0, 'existing_worker=false\nrollback_version_id=NO_PREVIOUS_WORKER\n']);
   assert.deepEqual(await run(true, 'NO_PREVIOUS_WORKER'), [1, '']);
+  assert.deepEqual(await run(false, 'NO_PREVIOUS_WORKER', 108_796_587), [0, 'existing_worker=false\nrollback_version_id=NO_PREVIOUS_WORKER\n']);
+  assert.deepEqual(await run(false, 'NO_PREVIOUS_WORKER', 5_000_000_001), [1, '']);
 });

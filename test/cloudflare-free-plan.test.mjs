@@ -44,3 +44,59 @@ test('unknown plan, partial inventory and a receipt for another account fail clo
   ]) assert.throws(() => verifyGatewayFreePlan({ ...fixture(), inventory }));
   assert.throws(() => verifyGatewayFreePlan({ ...fixture(), accountId: 'c'.repeat(32) }));
 });
+
+const meter = (unit, limit, used) => ({ scope: 'account', accountId, cap: 'owner-margin', unit, limit, used, reserved: 0, requested: 0 });
+const r2 = { infrequentAccessPeakBytes: 0, infrequentAccessOperations: 0, freeAllowances: [
+  meter('r2-standard-peak-bytes/31-days', 10_000_000_000, 108_796_587),
+  meter('r2-class-a-operations/31-days', 1_000_000, 35),
+  meter('r2-class-b-operations/31-days', 10_000_000, 23),
+] };
+const r2Plan = { state: 'Paid', price: 0, rate_plan: { id: 'r2_paid', public_name: 'R2 Storage', is_contract: false, externally_managed: false },
+  component_values: [{ name: 'r2_storage', kind: 'usage', price: 0.015 }] };
+const v2 = { schema: 'agentic-gateway/cloudflare-account/v2', accountHardCapUsd: null, overagesEnabled: true, r2 };
+const withPlans = (receipt, plans) => ({ ...fixture(receipt),
+  inventory: { success: true, result: plans, result_info: { count: plans.length, total_count: plans.length, page: 1, per_page: 25 } } });
+
+test('an R2 plan inside half its free tier is accepted, with a receipt that says it can bill', () => {
+  assert.deepEqual(verifyGatewayFreePlan(withPlans(v2, [free, r2Plan])), allowance);
+  assert.deepEqual(verifyGatewayFreePlan(withPlans(v2, [{ ...r2Plan, state: 'Provisioned', component_values: undefined }, free])), allowance);
+  for (const receipt of [{}, { r2 }, { ...v2, overagesEnabled: false }, { ...v2, accountHardCapUsd: 0 }, { ...v2, paidPlanActive: true },
+    { ...v2, schema: 'agentic-gateway/cloudflare-account/v3' }, { ...v2, expiresAt: now + 3_600_001 }]) {
+    assert.throws(() => verifyGatewayFreePlan(withPlans(receipt, [free, r2Plan])), JSON.stringify(receipt).slice(0, 60));
+  }
+  assert.throws(() => verifyGatewayFreePlan(withPlans(v2, [free])), /exactly one R2 plan/);
+  assert.throws(() => verifyGatewayFreePlan(withPlans({}, [free, r2Plan])), /receipt must cover R2/);
+});
+
+test('R2 usage must be complete, measured for this account and at most half of the real limits', () => {
+  const [bytes, classA, classB] = r2.freeAllowances;
+  const run = patch => verifyGatewayFreePlan(withPlans({ ...v2, r2: { ...r2, ...patch } }, [free, r2Plan]));
+  run({ freeAllowances: [{ ...bytes, used: 5_000_000_000 }, classA, classB] });
+  for (const patch of [{ infrequentAccessPeakBytes: 1 }, { infrequentAccessPeakBytes: undefined }, { infrequentAccessOperations: 1 }, { note: 'x' }, { freeAllowances: undefined },
+    { freeAllowances: [bytes, classA] }, { freeAllowances: [{ ...bytes, used: 5_000_000_001 }, classA, classB] },
+    { freeAllowances: [bytes, { ...classA, used: 500_001 }, classB] }, { freeAllowances: [bytes, classA, { ...classB, used: null }] },
+    { freeAllowances: [{ ...bytes, limit: 100_000_000_000 }, classA, classB] }, { freeAllowances: [bytes, classA, { ...classB, unit: 'other' }] },
+    { freeAllowances: r2.freeAllowances.map(item => ({ ...item, accountId: 'c'.repeat(32) })) }]) {
+    assert.throws(() => run(patch), JSON.stringify(patch)?.slice(0, 80));
+  }
+  assert.throws(() => verifyGatewayFreePlan(withPlans({ ...v2, r2: undefined }, [free, r2Plan])));
+});
+
+test('R2 stays the only metered plan, and a refused plan is named without its price', () => {
+  const { rate_plan: plan } = r2Plan;
+  for (const bad of [{ price: 5 }, { state: 'Trial' }, { state: 'AwaitingPayment' }, { rate_plan: { ...plan, is_contract: true } },
+    { rate_plan: { ...plan, externally_managed: undefined } }, { rate_plan: { ...plan, id: 'workers_paid' } },
+    { component_values: [{ kind: 'sum', price: 1 }] }, { component_values: [{ kind: 'usage', price: -1 }] },
+    { component_values: [{ kind: 'usage' }] }, { component_values: {} }]) {
+    assert.throws(() => verifyGatewayFreePlan(withPlans(v2, [free, { ...r2Plan, ...bad }])), /paid or unverified subscription/);
+  }
+  assert.throws(() => verifyGatewayFreePlan(withPlans(v2, [free, r2Plan, { ...free, component_values: [{ kind: 'usage', price: 1 }] }])), /plan free, state Provisioned/);
+  assert.throws(() => verifyGatewayFreePlan(withPlans(v2, [free, r2Plan, { state: 'Paid\n::error', price: 77, rate_plan: { id: 'x' } }])),
+    error => /plan x, state unknown/.test(error.message) && !error.message.includes('77'));
+  assert.throws(() => verifyGatewayFreePlan(withPlans(v2, [free, r2Plan, r2Plan])), /exactly one R2 plan/);
+  assert.throws(() => verifyGatewayFreePlan(withPlans(v2, [{ ...r2Plan, rate_plan: { ...plan, public_name: 'Workers Free' } }])), /Active Workers Free/);
+  assert.throws(() => verifyGatewayFreePlan(withPlans({ r2 }, [free])), /version 2 receipt/);
+  assert.throws(() => verifyGatewayFreePlan(withPlans({}, [{ ...free, state: 'Trial' }])), /plan free, state Trial/);
+  for (const flag of ['addOnsActive', 'autoUpgradeEnabled']) assert.throws(() => verifyGatewayFreePlan(withPlans({ ...v2, [flag]: true }, [free, r2Plan])));
+  for (const odd of [null, {}, { rate_plan: null }, { state: { toString: 1 } }]) assert.throws(() => verifyGatewayFreePlan(withPlans(v2, [free, r2Plan, odd])), /plan unknown/);
+});
