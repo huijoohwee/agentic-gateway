@@ -129,14 +129,21 @@ jobs:
             if (pkg.mcpName !== srv.name) throw new Error(`package.json mcpName (${pkg.mcpName}) !== ${srv.name}`);
             if (!pkg.bin || !Object.keys(pkg.bin).length) throw new Error("package.json missing bin entrypoint");
           '
-      - name: Publish package to npm with OIDC provenance
-        run: npm publish --provenance --access public
-      - name: Install mcp-publisher and register in Official MCP Registry
+      - name: Install the pinned mcp-publisher before anything is published
         shell: bash
+        env:
+          PUBLISHER_VERSION: v1.8.1
+          PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
         run: |
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" \
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz" \
             -o "$RUNNER_TEMP/mcp-publisher.tar.gz"
+          printf '%s  %s\n' "$PUBLISHER_SHA256" "$RUNNER_TEMP/mcp-publisher.tar.gz" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/mcp-publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
           chmod +x "$RUNNER_TEMP/mcp-publisher"
+      - name: Publish package to npm with OIDC provenance
+        run: npm publish --provenance --access public
+      - name: Register in Official MCP Registry
+        shell: bash
+        run: |
           "$RUNNER_TEMP/mcp-publisher" login github-oidc
           "$RUNNER_TEMP/mcp-publisher" publish

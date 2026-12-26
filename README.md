@@ -1,6 +1,6 @@
 # agentic-gateway
 
-A headless JavaScript resolver, zero-dependency MCP Server (`stdio`, stateless Streamable HTTP `/mcp`, and browser WebMCP), and `$0` capability/open-data connector suite. It runs offline or over allowlisted `$0` read-only endpoints in a browser, edge worker, or Node.js (`>=22.4.0`) host with zero runtime npm dependencies.
+A headless JavaScript resolver, zero-dependency MCP Server (`stdio`, stateless Streamable HTTP `/mcp`, and browser WebMCP), and `$0` capability/open-data connector suite. It runs offline or over allowlisted `$0` read-only endpoints in a browser, edge worker, or Node.js (`>=22.23.0`) host with zero runtime npm dependencies.
 
 ## Quick start: MCP Server, Profiles & Portable Skills
 

@@ -5,7 +5,7 @@
 1. **`connectors/browser-extension.mjs`** (`connectors/browser-extension.d.mts`) — Pure local/device MV3 manifest builder and compliance validator, `[a-p]{32}` extension ID and origin derivation from SPKI public keys, bidirectional `_locales` checker, deterministic zero-dependency `STORE` ZIP packer and archive preflight inspector, and a bounded `chrome.runtime` <-> `agentic-gateway` local capability bridge.
 2. **`connectors/chrome-web-store.mjs`** (`connectors/chrome-web-store.d.mts`) — Canonical `chromewebstore.google.com` and Developer Console URL builders/parsers, Store Listing & Privacy/Limited-Use review readiness validator, offline Chrome Web Store API v2 request builders and response projectors (`upload`, `fetchStatus`, `publish`, `cancelSubmission`, `setPublishedDeployPercentage`), and `createChromeWebStoreClient` host-reserved single-call `$0` transport.
 
-Both modules run offline in browser documents, MV3 extension service workers, and Node.js `>=22.22.0` without ambient credentials or network side effects on import.
+Both modules run offline in browser documents, MV3 extension service workers, and Node.js `>=22.23.0` without ambient credentials or network side effects on import.
 
 ---
 

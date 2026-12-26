@@ -5,19 +5,22 @@
 `agentic-gateway` provides a zero-dependency, dual-era Model Context Protocol (`MCP`) server over newline-delimited
 UTF-8 `stdio` (`bin/agentic-gateway-mcp.mjs`), stateless Streamable HTTP (`mcp/http.mjs`, `POST /mcp`), a reusable
 JSON-RPC 2.0 handler (`mcp/server.mjs`), and a browser WebMCP registrar (`mcp/webmcp.mjs`). Runtime modules require
-Node `>=22.4.0` and zero external npm packages.
+Node `>=22.23.0` and zero external npm packages.
 
 ## Host configuration (`mcpServers`) & Streamable HTTP
 
-Use `npx -y agentic-gateway` once published to npm (or `node /path/to/agentic-gateway/bin/agentic-gateway-mcp.mjs` from
-a local checkout). Configure Claude Desktop, Cursor, Antigravity, or `agentic-os` with:
+The npm package is not published yet, so run from a local checkout and do not `npx` the name.
+Configure Claude Desktop, Cursor, Antigravity, or `agentic-os` with:
 
 ```json
 {
   "mcpServers": {
     "agentic-gateway": {
-      "command": "npx",
-      "args": ["-y", "agentic-gateway", "--stdio", "--profile=open-data", "--enable-open-data"],
+      "command": "node",
+      "args": [
+        "/path/to/agentic-gateway/bin/agentic-gateway-mcp.mjs",
+        "--stdio", "--profile=open-data", "--enable-open-data"
+      ],
       "env": {
         "AGENTIC_GATEWAY_OWNERS_DIR": "/path/to/local/workspace"
       }
@@ -26,8 +29,9 @@ a local checkout). Configure Claude Desktop, Cursor, Antigravity, or `agentic-os
 }
 ```
 
-For stateless Streamable HTTP (`POST /mcp` + `GET /healthz`), start `agentic-gateway-mcp --http --host=127.0.0.1
---port=3000` (or `node server.mjs`) and point HTTP MCP clients at `http://127.0.0.1:3000/mcp`.
+For stateless Streamable HTTP (`POST /mcp` + `GET /healthz`), start
+`node bin/agentic-gateway-mcp.mjs --http --host=127.0.0.1 --port=3000` (or `node server.mjs`)
+and point HTTP MCP clients at `http://127.0.0.1:3000/mcp`.
 
 CLI flags supported by `bin/agentic-gateway-mcp.mjs`:
 
@@ -160,5 +164,5 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   `agentic-skills` at an exact revision and is read on demand through
   `gateway://references/entry/skill%2Fcode-review` when `--owners` points to a local workspace containing the
   pinned checkout. Gateway verifies the returned bytes against the index digest and performs no fetch. The
-  `io.github.huijoohwee/agentic-gateway` manifest remains in `server.json` (`stdio` + `streamable-http`),
+  `io.github.huijoohwee/agentic-gateway` manifest remains in `server.json` (`stdio`; add a remote once one is public),
   `plugins/agentic-gateway`, `.claude-plugin`, `.cursor-plugin`, and `.mcp.json`.

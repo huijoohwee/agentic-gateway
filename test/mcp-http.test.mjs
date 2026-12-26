@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
@@ -207,6 +208,28 @@ test('server.mjs mounts stateless /mcp alongside /healthz and Reference Browser 
   const body = await callRes.json();
   assert.equal(body.result.isError, false);
   assert.ok(body.result.structuredContent.recommendations.length >= 2);
+});
+
+test('CLI output larger than a pipe buffer reaches a slow reader whole', { timeout: 15000, skip: process.platform === 'win32' }, () => {
+  const output = execFileSync('sh', ['-c', '"$0" "$1" --list-tools --enable-tier2 | (sleep 1; cat)', process.execPath, BIN_PATH], {
+    cwd: ROOT_DIR,
+    encoding: 'utf8',
+  });
+  assert.ok(Buffer.byteLength(output) > 65_536);
+  const listed = JSON.parse(output);
+  assert.equal(listed.tools.length, listed.count);
+});
+
+test('CLI exit codes survive pipes, early-closing readers and lost output', { timeout: 15000, skip: process.platform === 'win32' }, () => {
+  const run = script => spawnSync('sh', ['-c', script, process.execPath, BIN_PATH], { cwd: ROOT_DIR, encoding: 'utf8' });
+  assert.equal(spawnSync(process.execPath, [BIN_PATH, '--call=nope'], { cwd: ROOT_DIR }).status, 1);
+  assert.equal(run('{ "$0" "$1" --list-tools --enable-tier2; echo "code $?" >&2; } | head -c 1').stderr, 'code 0\n');
+  assert.equal(run('{ "$0" "$1" --call=nope; echo "code $?" >&2; } | true').stderr, 'code 1\n');
+  if (existsSync('/dev/full')) {
+    const lost = run('"$0" "$1" --version > /dev/full');
+    assert.equal(lost.status, 1);
+    assert.match(lost.stderr, /cannot write output \(ENOSPC\)/);
+  }
 });
 
 test('bin/agentic-gateway-mcp.mjs supports --list-tools, --call, --profile, and --http', { timeout: 15000 }, async t => {
