@@ -117,6 +117,12 @@
           "isSecret": true
         },
         {
+          "name": "AGENTIC_GATEWAY_RATE_LIMIT_CLIENT",
+          "description": "Turns on per-client HTTP limits: socket, or the header in which a trusted proxy puts the client address",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
           "name": "HITPAY_WEBHOOK_SALT",
           "description": "Server-side HitPay webhook endpoint HMAC-SHA256 salt for gateway.hitpay.verify_webhook",
           "isRequired": false,

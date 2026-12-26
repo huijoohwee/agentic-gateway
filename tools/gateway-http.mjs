@@ -61,6 +61,11 @@ const REFUSED_CHALLENGE = new Set([
   'WHATSAPP_INVALID_CHALLENGE_MODE', 'WHATSAPP_INVALID_CHALLENGE',
 ]);
 
+// One JSON line per failure. Arguments, tokens, addresses and error text stay out of logs.
+export function logFailure(event, fields = {}) {
+  console.error(JSON.stringify({ event, ...fields }));
+}
+
 export function parseListenPort(value) {
   if (typeof value === 'number') {
     if (!Number.isInteger(value) || value < 0 || value > 65535) {
@@ -157,6 +162,7 @@ export async function createGatewayHandler({
   ]);
   const mcpServer = createGatewayMcpServer(mcpOptions);
   const mcpHandler = createGatewayMcpHttpHandler(mcpServer, {
+    logFailure,
     ...mcpOptions,
     extraHeaders,
     anonymousLoopback,
@@ -397,7 +403,8 @@ export async function createGatewayHandler({
       }
 
       return sendError(request, response, 404, 'not_found');
-    } catch {
+    } catch (error) {
+      logFailure('gateway_http_error', { code: typeof error?.code === 'string' ? error.code.slice(0, 64) : error?.name ?? 'Error' });
       if (!response.headersSent) {
         return sendError(request, response, 500, 'internal_error');
       }

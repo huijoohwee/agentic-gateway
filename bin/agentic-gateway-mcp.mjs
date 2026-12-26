@@ -28,6 +28,8 @@ Options:
 Environment:
   AGENTIC_GATEWAY_MCP_BEARER_TOKEN  Bearer token (32-512 characters) required from --http callers;
                                     --http refuses to start with --enable-tier2 without it
+  AGENTIC_GATEWAY_RATE_LIMIT_CLIENT Limit --http requests per client: "socket", or the header in which
+                                    a trusted proxy puts the client address
 `;
 
 let parsed;
@@ -148,6 +150,7 @@ try {
       ...serverOptions,
       host: values.host ?? process.env.HOST ?? '127.0.0.1',
       port: Number(portStr),
+      logFailure: (event, fields) => process.stderr.write(`${JSON.stringify({ event, ...fields })}\n`),
     });
     let shuttingDown = false;
     const shutdown = () => {

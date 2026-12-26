@@ -36,6 +36,7 @@ import {
   toolMatchesProfile,
   validateGatewayProfile,
 } from './profiles.mjs';
+import { describeParameters } from './parameter-descriptions.mjs';
 import { buildOpenDataTier1Specs, buildOpenDataTier2Specs } from './tools-open-data.mjs';
 import {
   MAX_WIRE_BYTES, STRUCTURED_OUTPUT_SCHEMA, TIER1_ANNOTATIONS, TIER2_READ_ANNOTATIONS,
@@ -94,6 +95,8 @@ function describeMarketTool(tool) {
   }
   return { tool, route: marketRestRoutes[tool] };
 }
+
+const hasText = value => typeof value === 'string' && value.trim() !== '';
 
 function boundSlice(collection, offset, limit, wrap) {
   const totalCount = collection.length, sliced = collection.slice(offset, offset + limit);
@@ -495,7 +498,7 @@ export function createGatewayToolRegistry(options = {}) {
     ...buildOpenDataTier1Specs(),
     ...(enableTier2 ? buildTier2Specs(ctx) : []),
     ...(enableOpenData ? buildOpenDataTier2Specs(ctx) : []),
-  ];
+  ].filter(item => !(options.omitUnavailableTools === true && item.requiredEnv && !hasText(env?.[item.requiredEnv])));
   allNames = Object.freeze(rawSpecs.map(item => normalizeMcpToolName(item.name)));
 
   const byName = new Map();
@@ -504,7 +507,7 @@ export function createGatewayToolRegistry(options = {}) {
     .map(item => {
       const descriptor = deepFreeze({
         name: normalizeMcpToolName(item.name), title: item.title, description: item.description,
-        inputSchema: item.inputSchema, outputSchema: STRUCTURED_OUTPUT_SCHEMA, annotations: item.annotations,
+        inputSchema: describeParameters(item.name, item.inputSchema), outputSchema: STRUCTURED_OUTPUT_SCHEMA, annotations: item.annotations,
       });
       byName.set(descriptor.name, { descriptor, handler: item.handler });
       return descriptor;

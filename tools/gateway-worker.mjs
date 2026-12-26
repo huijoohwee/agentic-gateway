@@ -1,8 +1,11 @@
 // Cloudflare Worker adapter for the shared Gateway router.
-import { createGatewayHandler, MAX_ASSET_BYTES } from './gateway-http.mjs';
+import { createRateLimiter } from '../mcp/rate-limit.mjs';
+import { createGatewayHandler, logFailure, MAX_ASSET_BYTES } from './gateway-http.mjs';
 
 const MAX_REQUEST_BYTES = 262_144;
 const gatewayByEnv = new WeakMap();
+// One limiter per isolate, even when the runtime passes a new env object for each request.
+const rateLimiter = createRateLimiter();
 
 const PACKAGE_FILES = new Set([
   'references/index.json',
@@ -46,7 +49,7 @@ async function readAsset(env, key) {
   if (!env?.ASSETS || typeof env.ASSETS.fetch !== 'function') {
     throw new Error('Cloudflare ASSETS binding is unavailable');
   }
-  const response = await env.ASSETS.fetch(new Request(`https://gateway-assets.invalid/${key}`));
+  const response = await env.ASSETS.fetch(new Request(`https://gateway-assets.localhost/${key}`));
   if (!response.ok) throw new Error(`Gateway asset is unavailable (${response.status})`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength >= MAX_ASSET_BYTES) throw new RangeError('Gateway asset exceeds the byte budget');
@@ -86,6 +89,9 @@ async function getGateway(env) {
       mcpOptions: {
         env: safeEnv,
         ownersDir: null,
+        omitUnavailableTools: true,
+        rateLimitClient: 'cf-connecting-ip',
+        rateLimiter,
         readPackageText: createPackageReader(env),
       },
     });
@@ -248,7 +254,7 @@ function jsonError(status, error) {
 
 // A refused configuration (for example Tier 2 without caller authentication) answers plainly instead of crashing.
 function unavailable(error) {
-  console.error(JSON.stringify({ event: 'gateway_unavailable', code: typeof error?.code === 'string' ? error.code : 'GATEWAY_START_FAILED' }));
+  logFailure('gateway_unavailable', { code: typeof error?.code === 'string' ? error.code : 'GATEWAY_START_FAILED' });
   return jsonError(503, 'gateway_unavailable');
 }
 

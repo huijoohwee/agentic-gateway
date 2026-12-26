@@ -17,6 +17,8 @@ export interface GatewayToolRegistryOptions {
   enableTier2?: boolean;
   enableOpenData?: boolean;
   allowDevPresets?: boolean;
+  /** Leaves out tools whose required credential is missing from env. */
+  omitUnavailableTools?: boolean;
   env?: Record<string, string | undefined>;
   resourceStore?: GatewayResourceStore | null;
   promptStore?: GatewayPromptStore | null;
