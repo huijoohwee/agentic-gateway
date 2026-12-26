@@ -7,7 +7,7 @@ const accountId = 'a'.repeat(32);
 const revision = 'b'.repeat(40);
 const now = Date.UTC(2026, 11, 26, 1);
 const allowance = { scope: 'account', accountId, cap: 'provider-deny', unit: 'requests/day',
-  limit: 100000, used: 300, reserved: 10, requested: 6 };
+  limit: 100000, used: 300, reserved: 10, requested: 24 };
 const free = { state: 'Provisioned', price: 0, rate_plan: { id: 'free', public_name: 'Workers Free', is_contract: false, externally_managed: false } };
 function fixture(overrides = {}) {
   const receipt = JSON.stringify({ schema: 'agentic-gateway/cloudflare-account/v1', revision,
@@ -27,7 +27,7 @@ test('reject unrelated paid accounts, incomplete billing and unbound or stale pr
     assert.throws(() => verifyGatewayFreePlan({ ...fixture(), ...patch }));
   }
   for (const patch of [{ paidPlanActive: true }, { accountHardCapUsd: null },
-    { allowance: { ...allowance, reserved: 99700 } }, { allowance: { ...allowance, scope: 'worker' } }]) {
+    { allowance: { ...allowance, reserved: 99700 } }, { allowance: { ...allowance, requested: 23 } }, { allowance: { ...allowance, scope: 'worker' } }]) {
     assert.throws(() => verifyGatewayFreePlan(fixture(patch)));
   }
 });
