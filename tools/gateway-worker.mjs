@@ -130,7 +130,8 @@ async function readRequestBody(request) {
 function createNodeRequest(request, body) {
   const listeners = new Map();
   const headers = Object.fromEntries(request.headers.entries());
-  headers.host ??= new URL(request.url).host;
+  const { host, pathname, search } = new URL(request.url);
+  headers.host ??= host;
   let bodyStarted = false;
   let destroyed = false;
 
@@ -140,7 +141,8 @@ function createNodeRequest(request, body) {
 
   const adapted = {
     method: request.method,
-    url: request.url,
+    // The shared router takes the path form that Node supplies, not an absolute URL.
+    url: pathname + search,
     headers,
     on(name, listener) {
       const group = listeners.get(name) ?? new Set();
@@ -229,7 +231,11 @@ function createNodeResponse() {
 
 function requestError(error) {
   const status = error?.status === 413 ? 413 : 400;
-  return new Response(JSON.stringify({ error: status === 413 ? 'request_too_large' : 'invalid_request' }), {
+  return jsonError(status, status === 413 ? 'request_too_large' : 'invalid_request');
+}
+
+function jsonError(status, error) {
+  return new Response(JSON.stringify({ error }), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
@@ -240,6 +246,12 @@ function requestError(error) {
   });
 }
 
+// A refused configuration (for example Tier 2 without caller authentication) answers plainly instead of crashing.
+function unavailable(error) {
+  console.error(JSON.stringify({ event: 'gateway_unavailable', code: typeof error?.code === 'string' ? error.code : 'GATEWAY_START_FAILED' }));
+  return jsonError(503, 'gateway_unavailable');
+}
+
 export default {
   async fetch(request, env) {
     let body;
@@ -248,7 +260,12 @@ export default {
     } catch (error) {
       return requestError(error);
     }
-    const gateway = await getGateway(env);
+    let gateway;
+    try {
+      gateway = await getGateway(env);
+    } catch (error) {
+      return unavailable(error);
+    }
     const nodeRequest = createNodeRequest(request, body);
     const nodeResponse = createNodeResponse();
     const handling = gateway.handler(nodeRequest, nodeResponse);

@@ -36,7 +36,8 @@ Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` f
 - `/mcp` serves stateless Streamable HTTP MCP (`POST /mcp`, `OPTIONS /mcp`, and `405` `Allow: POST, OPTIONS` on `GET`/`DELETE /mcp`).
 - Run the Cloudflare Worker locally with `npm run dev:cloudflare`; `npm run build:cloudflare` stages the bounded static/runtime assets and runs `cf build` without uploading. The Node HTTP server remains available through `node server.mjs` and `npm run dev` for local runtime work.
 - `.github/workflows/deploy-cloudflare-worker.yml` is manual and requires an exact `main` revision, Cloudflare credentials, a rollback target, and explicit Free-plan/$0/quota evidence. Deployment stays blocked until the account proves Workers Free hard rejection and zero billing; the connected account currently reports Standard usage and billing-read access is unavailable.
-- For a later remote WhatsApp proof, provide GitHub secrets for `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID`, `AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN`, and `AGENTIC_GATEWAY_WHATSAPP_APP_SECRET`, then opt in with `verify_whatsapp_runtime=true`. The workflow targets Cloudflare and verifies remote `/mcp` plus `/webhooks/whatsapp-cloud`; it is not enabled by this local implementation.
+- `/mcp` refuses to start with Tier 2 tools unless callers must authenticate, loopback included. Set `AGENTIC_GATEWAY_MCP_BEARER_TOKEN`; see [caller authentication](docs/MCP.md#caller-authentication-over-http).
+- For a later remote WhatsApp proof, provide GitHub secrets for `AGENTIC_GATEWAY_MCP_BEARER_TOKEN`, `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID`, `AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN`, and `AGENTIC_GATEWAY_WHATSAPP_APP_SECRET`, then opt in with `verify_whatsapp_runtime=true`. The workflow targets Cloudflare and verifies remote `/mcp` plus `/webhooks/whatsapp-cloud`; it is not enabled by this local implementation.
 
 ## WhatsApp replies
 

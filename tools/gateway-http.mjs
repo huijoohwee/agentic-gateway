@@ -108,6 +108,7 @@ export async function createGatewayHandler({
   mcpOptions = {},
   assetReader = null,
   messageChannel = null,
+  anonymousLoopback = false,
 } = {}) {
   const env = mcpOptions?.env ?? process.env;
   const readRef = name => readBoundedBytes(new URL('../references/' + name, import.meta.url), '/references/' + name, assetReader);
@@ -158,6 +159,7 @@ export async function createGatewayHandler({
   const mcpHandler = createGatewayMcpHttpHandler(mcpServer, {
     ...mcpOptions,
     extraHeaders,
+    anonymousLoopback,
   });
 
   const baseCss = assetReader ? '/shared/base.css' : new URL(import.meta.resolve('@agentic-base/views-react/browser.css'));

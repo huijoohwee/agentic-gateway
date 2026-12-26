@@ -111,6 +111,12 @@
           "isSecret": false
         },
         {
+          "name": "AGENTIC_GATEWAY_MCP_BEARER_TOKEN",
+          "description": "Bearer token (32 to 512 characters) that HTTP MCP callers must present; required to serve Tier 2 tools over HTTP",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
           "name": "HITPAY_WEBHOOK_SALT",
           "description": "Server-side HitPay webhook endpoint HMAC-SHA256 salt for gateway.hitpay.verify_webhook",
           "isRequired": false,
