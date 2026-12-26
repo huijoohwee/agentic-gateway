@@ -29,7 +29,8 @@ environment variables, or Streamable HTTP headers.
    `HITPAY_WEBHOOK_SALT`) strictly via host environment variables.
 5. **Respect dual-era protocol bounds**:
    - Modern stateless `2026-07-28`: supply `params._meta['io.modelcontextprotocol/protocolVersion']`
-     and `params._meta['io.modelcontextprotocol/clientCapabilities']`; use `server/discover`.
+     and `params._meta['io.modelcontextprotocol/clientCapabilities']`; use `server/discover`. Over HTTP, also send
+     matching `MCP-Protocol-Version`, `Mcp-Method` and, for named calls, `Mcp-Name` headers.
    - Legacy `2025-11-25`: run `initialize` -> `notifications/initialized` on `stdio`, or stateless
      JSON-RPC `POST /mcp` over HTTP (`<= 262,144` bytes per payload).
 6. **Verify via CLI before host registration**: Use `agentic-gateway-mcp --list-tools` and

@@ -100,7 +100,10 @@ test('createGatewayMcpHttpServer serves 2026-07-28 and sessionless 2025-11-25 co
   // Modern 2026-07-28 stateless discovery & tool call
   const discoverRes = await fetch(handle.endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: {
+      'Content-Type': 'application/json', Accept: 'application/json',
+      'MCP-Protocol-Version': MODERN_PROTOCOL_VERSION, 'Mcp-Method': 'server/discover',
+    },
     body: JSON.stringify({ jsonrpc: '2.0', id: 'm1', method: 'server/discover', params: { _meta: MODERN_META } }),
   });
   assert.equal(discoverRes.status, 200);
@@ -185,7 +188,10 @@ test('server.mjs mounts stateless /mcp alongside /healthz and Reference Browser 
 
   const callRes = await fetch(`${gateway.url}/mcp`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json', 'MCP-Protocol-Version': MODERN_PROTOCOL_VERSION,
+      'Mcp-Method': 'tools/call', 'Mcp-Name': 'gateway.tools.recommend',
+    },
     body: JSON.stringify({
       jsonrpc: '2.0',
       id: 7,

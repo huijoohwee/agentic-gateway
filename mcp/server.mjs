@@ -34,6 +34,10 @@ export const DEFAULT_SERVER_INFO = deepFreeze({
   version: packageJson.version,
 });
 
+// 2026-07-28 requires cache hints here. Lists do not vary by caller; bodies may come from a local owners directory.
+const LIST_CACHE = Object.freeze({ ttlMs: 300_000, cacheScope: 'public' });
+const READ_CACHE = Object.freeze({ ttlMs: 300_000, cacheScope: 'private' });
+
 export const DEFAULT_INSTRUCTIONS =
   'Use resources/* and gateway.* Tier 1 read-only offline tools at $0 cost; credentials and live dispatch stay host-owned.';
 
@@ -73,7 +77,7 @@ export function validateModernMeta(params) {
 
 export function hasModernMetadata(message) {
   const meta = message?.params?._meta;
-  return isPlainObject(meta) && (Object.hasOwn(meta, VERSION_KEY) || Object.hasOwn(meta, CLIENT_CAPABILITIES_KEY));
+  return isPlainObject(meta) && [VERSION_KEY, CLIENT_CAPABILITIES_KEY, CLIENT_INFO_KEY].some(key => Object.hasOwn(meta, key));
 }
 
 export function hasValidModernMetadata(message) {
@@ -112,10 +116,14 @@ function validateLegacyInitialize(params) {
   validateImplementation(params.clientInfo, 'clientInfo');
 }
 
+// Any legacy request may carry _meta, for example a progress token.
+function hasOptionalMeta(params) {
+  return params._meta === undefined || isPlainObject(params._meta);
+}
+
 function validateListParams(params, modern) {
   const p = params ?? {};
-  const allowed = modern ? ['_meta', 'cursor'] : ['cursor'];
-  if (!isPlainObject(p) || !onlyKeys(p, allowed)) {
+  if (!isPlainObject(p) || !onlyKeys(p, ['_meta', 'cursor']) || (!modern && !hasOptionalMeta(p))) {
     throw invalidParams('Unexpected list parameters');
   }
   if (Object.hasOwn(p, 'cursor') && p.cursor !== undefined) {
@@ -162,8 +170,7 @@ export function createGatewayMcpServer(options = {}) {
           capabilities,
           _meta: serverMeta,
           instructions,
-          ttlMs: 300_000,
-          cacheScope: 'public',
+          ...LIST_CACHE,
         };
       case 'ping':
         if (!onlyKeys(params, ['_meta'])) throw invalidParams('ping accepts only _meta');
@@ -173,8 +180,7 @@ export function createGatewayMcpServer(options = {}) {
         return {
           resultType: 'complete',
           tools: toolRegistry.listTools(),
-          ttlMs: 300_000,
-          cacheScope: 'public',
+          ...LIST_CACHE,
           _meta: serverMeta,
         };
       case 'tools/call':
@@ -184,6 +190,7 @@ export function createGatewayMcpServer(options = {}) {
         return {
           resultType: 'complete',
           ...resourceStore.listResources({ signal }),
+          ...LIST_CACHE,
           _meta: serverMeta,
         };
       case 'resources/templates/list':
@@ -191,12 +198,14 @@ export function createGatewayMcpServer(options = {}) {
         return {
           resultType: 'complete',
           ...resourceStore.listResourceTemplates({ signal }),
+          ...LIST_CACHE,
           _meta: serverMeta,
         };
       case 'resources/read':
         return {
           resultType: 'complete',
           ...(await resourceStore.readResource(params, { signal })),
+          ...READ_CACHE,
           _meta: serverMeta,
         };
       case 'prompts/list':
@@ -204,6 +213,7 @@ export function createGatewayMcpServer(options = {}) {
         return {
           resultType: 'complete',
           ...(await promptStore.listPrompts({ signal })),
+          ...LIST_CACHE,
           _meta: serverMeta,
         };
       case 'prompts/get':
@@ -230,7 +240,7 @@ export function createGatewayMcpServer(options = {}) {
       };
     }
     if (message.method === 'ping') {
-      if (!onlyKeys(params, [])) throw invalidParams('ping accepts no parameters');
+      if (!onlyKeys(params, ['_meta']) || !hasOptionalMeta(params)) throw invalidParams('ping accepts only _meta');
       return {};
     }
     if (!legacyReady) {

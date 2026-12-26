@@ -1,7 +1,12 @@
 // Stateless Streamable HTTP MCP transport (2026-07-28 & 2025-11-25) with DNS-rebinding & Origin guards.
 import { createServer } from 'node:http';
-import { createGatewayMcpServer, hasModernMetadata, LEGACY_PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION } from './server.mjs';
-import { formatRpcError, invalidRequest, isAbortError, isPlainObject, MAX_WIRE_BYTES, parseError, RPC_CODES, RpcError } from './schemas.mjs';
+import {
+  createGatewayMcpServer, hasModernMetadata, hasValidModernMetadata, LEGACY_PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOL_VERSIONS,
+} from './server.mjs';
+import {
+  formatRpcError, invalidRequest, isAbortError, isPlainObject, MAX_WIRE_BYTES, parseError, RPC_CODES, RpcError, unsupportedProtocolVersion,
+} from './schemas.mjs';
 
 export const MCP_HTTP_PATH = '/mcp';
 export const MCP_HTTP_MAX_BYTES = MAX_WIRE_BYTES;
@@ -139,6 +144,34 @@ function isModernMessage(item, headerVersion) {
   return isPlainObject(item) && (hasModernMetadata(item) || item.method === 'server/discover' || headerVersion === MODERN_PROTOCOL_VERSION);
 }
 
+const NAME_FIELD = Object.freeze({ 'tools/call': 'name', 'prompts/get': 'name', 'resources/read': 'uri' });
+const BASE64_HEADER_RE = /^=\?base64\?([A-Za-z0-9+/]*={0,2})\?=$/;
+
+function headerMatches(header, value) {
+  if (typeof header !== 'string' || !/^[\t\x20-\x7e]*$/.test(header)) return false;
+  const encoded = BASE64_HEADER_RE.exec(header);
+  return (encoded ? Buffer.from(encoded[1], 'base64').toString('utf8') : header) === value;
+}
+
+// 2026-07-28 mirrors body fields into headers so that intermediaries can route on them. The two must agree.
+function modernHeaderError(item, headers, headerVersion) {
+  const mismatch = name => new RpcError(RPC_CODES.HEADER_MISMATCH, `Header mismatch: ${name} is missing or does not match the request body`);
+  if (!headerVersion) return mismatch('MCP-Protocol-Version');
+  const bodyVersion = item.params?._meta?.['io.modelcontextprotocol/protocolVersion'];
+  if (bodyVersion !== undefined && bodyVersion !== headerVersion) return mismatch('MCP-Protocol-Version');
+  if (typeof item.method !== 'string') return null; // The dispatcher reports an invalid envelope.
+  if (headers['mcp-method'] !== item.method) return mismatch('Mcp-Method');
+  const name = Object.hasOwn(NAME_FIELD, item.method) ? item.params?.[NAME_FIELD[item.method]] : undefined;
+  return typeof name === 'string' && !headerMatches(headers['mcp-name'], name) ? mismatch('Mcp-Name') : null;
+}
+
+function modernStatus(item, reply) {
+  const code = reply?.error?.code;
+  if (code === RPC_CODES.METHOD_NOT_FOUND) return 404;
+  if ([RPC_CODES.INVALID_REQUEST, RPC_CODES.UNSUPPORTED_PROTOCOL_VERSION].includes(code)) return 400;
+  return code === RPC_CODES.INVALID_PARAMS && !hasValidModernMetadata(item) ? 400 : 200;
+}
+
 export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
   const server = mcpServer ?? createGatewayMcpServer(options);
   const maxBytes = Number.isSafeInteger(options.maxBytes) && options.maxBytes > 0 ? options.maxBytes : MCP_HTTP_MAX_BYTES;
@@ -214,6 +247,21 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
       const headerVersion = String(request.headers['mcp-protocol-version'] ?? '').trim();
       const items = isBatch ? parsed : [parsed];
       const useModern = items.some(item => isModernMessage(item, headerVersion));
+
+      // A legacy initialize negotiates its version in the body, so only later requests are held to the header.
+      if (headerVersion && !SUPPORTED_PROTOCOL_VERSIONS.includes(headerVersion)
+        && (useModern || parsed.method !== 'initialize')) {
+        sendJson(response, 400, formatRpcError(parsed.id, unsupportedProtocolVersion(headerVersion, SUPPORTED_PROTOCOL_VERSIONS)), headersBase);
+        return;
+      }
+      if (useModern && isBatch) {
+        sendJson(response, 400, formatRpcError(null, invalidRequest(`${MODERN_PROTOCOL_VERSION} accepts one message per request`)), headersBase);
+        return;
+      }
+      if (useModern && Object.hasOwn(parsed, 'id')) {
+        const headerError = modernHeaderError(parsed, request.headers, headerVersion);
+        if (headerError) { sendJson(response, 400, formatRpcError(parsed.id, headerError), headersBase); return; }
+      }
       const protocolHeader = useModern ? MODERN_PROTOCOL_VERSION : LEGACY_PROTOCOL_VERSION;
 
       const replies = [];
@@ -239,13 +287,14 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
       }
 
       const outPayload = isBatch ? replies : replies[0];
+      const status = useModern ? modernStatus(parsed, outPayload) : 200;
       if (mode === 'sse') {
         const ssePayload = Buffer.from(`event: message\ndata: ${JSON.stringify(outPayload)}\n\n`, 'utf8');
-        response.writeHead(200, { ...MCP_HTTP_SECURITY_HEADERS, ...headersBase, 'MCP-Protocol-Version': protocolHeader, 'Content-Type': 'text/event-stream; charset=utf-8', 'Content-Length': String(ssePayload.byteLength) });
+        response.writeHead(status, { ...MCP_HTTP_SECURITY_HEADERS, ...headersBase, 'MCP-Protocol-Version': protocolHeader, 'Content-Type': 'text/event-stream; charset=utf-8', 'Content-Length': String(ssePayload.byteLength) });
         response.end(ssePayload);
         return;
       }
-      sendJson(response, 200, outPayload, { ...headersBase, 'MCP-Protocol-Version': protocolHeader });
+      sendJson(response, status, outPayload, { ...headersBase, 'MCP-Protocol-Version': protocolHeader });
     } catch (err) {
       if (response.headersSent) { response.destroy(); return; }
       if (isAbortError(err)) {
