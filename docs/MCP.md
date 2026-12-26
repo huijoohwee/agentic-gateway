@@ -46,8 +46,8 @@ CLI flags supported by `bin/agentic-gateway-mcp.mjs`:
 
 `createGatewayMcpServer(options)` in `mcp/server.mjs` negotiates both MCP protocol eras without session drift:
 
-1. **Modern stateless `2026-07-28`**: selected when `params._meta['io.modelcontextprotocol/protocolVersion']` or
-   `params._meta['io.modelcontextprotocol/clientCapabilities']` is supplied. Supports `server/discover` (returning
+1. **Modern stateless `2026-07-28`**: selected when `params._meta` holds `io.modelcontextprotocol/protocolVersion`,
+   `clientCapabilities` or `clientInfo`. Supports `server/discover` (returning
    `resultType: 'complete'`, `supportedVersions`, `capabilities`, `_meta['io.modelcontextprotocol/serverInfo']`,
    `instructions`, `ttlMs`, and `cacheScope: 'public'`), `ping`, `tools/list`, `tools/call`, `resources/list`,
    `resources/templates/list`, `resources/read`, `prompts/list`, and `prompts/get`. Rejects `initialize` (`-32601`) and
@@ -62,6 +62,14 @@ Wire and HTTP transport bounds (`mcp/stdio.mjs` & `mcp/http.mjs`):
 - `POST /mcp` enforces `<= 262,144` bytes (`413` on overflow), loopback `Host` & same-origin `Origin` DNS-rebinding
   guards (`403` on cross-origin/untrusted hosts), `202` empty body for notifications, `405` (`Allow: POST, OPTIONS`) on
   `GET`/`DELETE /mcp`, and `Cache-Control: no-store` + strict CSP security headers.
+
+### Protocol checks over HTTP
+
+- `2026-07-28` requests are single messages. `MCP-Protocol-Version` and `Mcp-Method`, plus `Mcp-Name` for `tools/call`,
+  `prompts/get` and `resources/read`, must match the body; otherwise the answer is `400` with `-32020`. `Mcp-Name`
+  accepts the `=?base64?...?=` form. Missing `_meta` fields return `400`, and an unknown method returns `404`.
+- An unsupported `MCP-Protocol-Version` returns `400` with `-32022` and the supported versions. `initialize` is exempt
+  because it negotiates in the body. Legacy requests may omit the header, send `_meta` and use batches.
 
 ### Caller authentication over HTTP
 
