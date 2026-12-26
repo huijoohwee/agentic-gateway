@@ -1,7 +1,7 @@
 export const MCP_PACKAGE_NAME: 'io.github.huijoohwee/agentic-gateway';
 export const MCP_BIN_NAME: 'agentic-gateway-mcp';
 export const MCP_BIN_PATH: './bin/agentic-gateway-mcp.mjs';
-export const MCP_NODE_ENGINE: '>=22.4.0';
+export const MCP_NODE_ENGINE: '>=22.23.0';
 export const MCP_HOMEPAGE: 'https://github.com/huijoohwee/agentic-gateway#readme';
 export const MCP_BUGS_URL: 'https://github.com/huijoohwee/agentic-gateway/issues';
 export const MCP_KEYWORDS: readonly string[];
@@ -30,7 +30,7 @@ export interface UpgradedGatewayPackageManifest {
   exports: Record<string, string | { types: string; default: string; [key: string]: unknown }>;
   files: string[];
   scripts: Record<string, string> & { test: string };
-  engines: Record<string, string> & { node: '>=22.4.0' };
+  engines: Record<string, string> & { node: '>=22.23.0' };
   keywords: string[];
   homepage: string;
   bugs: { url: string; [key: string]: unknown };

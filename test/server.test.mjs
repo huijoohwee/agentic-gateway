@@ -364,8 +364,13 @@ test('Dockerfile and .dockerignore keep the local runtime image least-privileged
     assert.ok(ignoredEntries.has(requiredIgnore), `.dockerignore missing ${requiredIgnore}`);
   }
 
-  assert.match(dockerfileText, /^FROM node:22\.22\.3-alpine AS deps$/m);
-  assert.match(dockerfileText, /^FROM node:22\.22\.3-alpine$/m);
+  const images = [...dockerfileText.matchAll(/^FROM (node:(\d+)\.(\d+)\.(\d+)-alpine[\d.]*)(?: AS deps)?$/gm)];
+  assert.equal(images.length, 2);
+  assert.equal(images[0][1], images[1][1]);
+  const minimum = JSON.parse(await readRepoText('package.json')).engines.node.match(/^>=(\d+)\.(\d+)\.(\d+)$/).slice(1).map(Number);
+  const [major, minor, patch] = images[0].slice(2).map(Number);
+  assert.ok(major === minimum[0] && (minor > minimum[1] || (minor === minimum[1] && patch >= minimum[2])),
+    `${images[0][1]} is older than package.json engines`);
   assert.match(dockerfileText, /^RUN npm ci --ignore-scripts --no-audit --no-fund$/m);
   assert.match(dockerfileText, /\bHOST=0\.0\.0\.0\b/);
   assert.match(dockerfileText, /\bPORT=8080\b/);

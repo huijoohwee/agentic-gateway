@@ -46,7 +46,7 @@
         {
           "type": "named",
           "name": "--profile",
-          "description": "Filter exposed tools by profile (all, core, open-data, environment, economy, mobility, spatial, presets)",
+          "description": "Filter exposed tools by profile (all, core, open-data, environment, economy, commerce, mobility, spatial, presets)",
           "isRequired": false
         },
         {
@@ -87,6 +87,7 @@
             "open-data",
             "environment",
             "economy",
+            "commerce",
             "mobility",
             "spatial",
             "presets"
@@ -141,12 +142,6 @@
           "isSecret": false
         }
       ]
-    }
-  ],
-  "remotes": [
-    {
-      "type": "streamable-http",
-      "url": "http://127.0.0.1:3000/mcp"
     }
   ],
   "_meta": {

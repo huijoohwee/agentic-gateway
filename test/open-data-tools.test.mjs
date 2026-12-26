@@ -268,8 +268,8 @@ test('portable SKILL.md assets and multi-host plugin/registry manifests obey str
     assert.ok(parsed && typeof parsed === 'object');
   }
   const srv = JSON.parse(readFileSync(join(ROOT_DIR, 'server.json'), 'utf8'));
-  assert.equal(srv.remotes[0].type, 'streamable-http');
-  assert.ok(srv.remotes[0].url.endsWith('/mcp'));
+  // The registry lists public endpoints only. Add a remote here once one is deployed.
+  for (const remote of srv.remotes ?? []) assert.match(remote.url, /^https:\/\/(?!localhost|127\.|\[)/);
   const optCreds = srv._meta['io.modelcontextprotocol.registry/publisher-provided'].optionalCredentials;
   assert.equal(optCreds.length, 3);
   assert.ok(optCreds.every(c => c.isRequired === false && c.isSecret === true));

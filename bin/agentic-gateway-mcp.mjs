@@ -32,6 +32,20 @@ Environment:
                                     a trusted proxy puts the client address
 `;
 
+// Exit only after stdout is flushed: process.exit() cuts piped output at the pipe buffer size.
+function finish(text, code = 0) {
+  // A reader that stops early, such as `head`, is normal. Any other write error means the output was lost.
+  const done = error => {
+    if (error && error.code !== 'EPIPE') {
+      process.stderr.write(`agentic-gateway-mcp: cannot write output (${error.code})\n`);
+      process.exit(1);
+    }
+    process.exit(code);
+  };
+  process.stdout.on('error', done);
+  return new Promise(() => process.stdout.write(text, done));
+}
+
 let parsed;
 try {
   parsed = parseArgs({
@@ -63,13 +77,11 @@ try {
 const { values, positionals } = parsed;
 
 if (values.help) {
-  process.stdout.write(USAGE);
-  process.exit(0);
+  await finish(USAGE);
 }
 
 if (values.version) {
-  process.stdout.write(`${packageJson.version}\n`);
-  process.exit(0);
+  await finish(`${packageJson.version}\n`);
 }
 
 if (values.stdio && values.http) {
@@ -99,8 +111,7 @@ try {
   if (values['list-tools']) {
     const server = createGatewayMcpServer(serverOptions);
     const tools = server.listTools();
-    process.stdout.write(`${JSON.stringify({ profile: server.toolRegistry.profile, count: tools.length, tools }, null, 2)}\n`);
-    process.exit(0);
+    await finish(`${JSON.stringify({ profile: server.toolRegistry.profile, count: tools.length, tools }, null, 2)}\n`);
   }
 
   if (values.call !== undefined) {
@@ -132,12 +143,10 @@ try {
       },
     });
     if (response?.error) {
-      process.stdout.write(`${JSON.stringify(response.error)}\n`);
-      process.exit(1);
+      await finish(`${JSON.stringify(response.error)}\n`, 1);
     }
     const result = response?.result ?? {};
-    process.stdout.write(`${JSON.stringify(result.structuredContent ?? result, null, 2)}\n`);
-    process.exit(result.isError ? 1 : 0);
+    await finish(`${JSON.stringify(result.structuredContent ?? result, null, 2)}\n`, result.isError ? 1 : 0);
   }
 
   if (values.http) {

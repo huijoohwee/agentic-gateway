@@ -1,6 +1,6 @@
 # Universal Open-Data Connectors & `$0` Public-API Suite
 
-`agentic-gateway` ships a modular, zero-dependency, pure Web-standard (`fetch`, `URL`, `AbortSignal`, `crypto.subtle`, zero `node:*` imports) open-data connector stack designed to run identically in browsers, edge workers, and Node.js `>=22.4.0` under a strict `$0.00` cost ceiling.
+`agentic-gateway` ships a modular, zero-dependency, pure Web-standard (`fetch`, `URL`, `AbortSignal`, `crypto.subtle`, zero `node:*` imports) open-data connector stack designed to run identically in browsers, edge workers, and Node.js `>=22.23.0` under a strict `$0.00` cost ceiling.
 
 ## Module Architecture
 
