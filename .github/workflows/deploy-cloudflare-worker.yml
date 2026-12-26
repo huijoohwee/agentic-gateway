@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       confirm_free_plan_zero_cost:
-        description: Confirm the attached Free-plan, hard-quota and $0 billing receipt is current
+        description: Confirm that the attached billing receipt is current and that this account is not being charged
         required: true
         default: false
         type: boolean
