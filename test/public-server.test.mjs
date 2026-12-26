@@ -286,3 +286,34 @@ test('the Worker offers only usable open-data tools and limits each client', asy
   }), { ...env });
   assert.equal(fresh.status, 429);
 });
+
+test('a tool request on a cold Worker loads no web page assets, and bad setups are still refused', async () => {
+  const loaded = [];
+  const cold = extra => ({ ...OPEN_DATA, ASSETS: { async fetch(request) { loaded.push(request.url); return new Response('', { status: 404 }); } }, ...extra });
+  const send = (path, env, method = 'tools/list') => worker.fetch(new Request(`https://gateway.example${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.40' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method }),
+  }), env);
+  const env = cold();
+  const response = await send('/mcp', env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).result.tools.length, 15);
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(loaded, []);
+  // The web pages still need their assets, and Tier 2 still needs caller authentication.
+  assert.equal((await worker.fetch(new Request('https://gateway.example/'), env)).status, 503);
+  assert.ok(loaded.length > 0);
+  assert.equal((await send('/mcp', cold({ AGENTIC_GATEWAY_ENABLE_TIER2: '1' }))).status, 503);
+});
+
+test('Worker environments never share a caller token, and /mcp refuses a query', async () => {
+  const send = (token, env, path = '/mcp') => worker.fetch(new Request(`https://gateway.example${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.41', Authorization: `Bearer ${token}` }, body: ping,
+  }), env);
+  const [first, second] = ['a', 'b'].map(letter => ({ ...OPEN_DATA, ASSETS: {}, AGENTIC_GATEWAY_MCP_BEARER_TOKEN: letter.repeat(40) }));
+  assert.equal((await send('a'.repeat(40), first)).status, 200);
+  assert.equal((await send('b'.repeat(40), second)).status, 200);
+  assert.equal((await send('a'.repeat(40), second)).status, 401);
+  // A query leaves the fast route, so these missing web assets show which route answered.
+  assert.equal((await send('a'.repeat(40), first, '/mcp?a=1')).status, 503);
+});

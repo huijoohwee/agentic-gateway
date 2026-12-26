@@ -1,9 +1,12 @@
 // Cloudflare Worker adapter for the shared Gateway router.
+import { createGatewayMcpHttpHandler, MCP_HTTP_PATH } from '../mcp/http.mjs';
 import { createRateLimiter } from '../mcp/rate-limit.mjs';
+import { createGatewayMcpServer } from '../mcp/server.mjs';
 import { createGatewayHandler, logFailure, MAX_ASSET_BYTES } from './gateway-http.mjs';
 
 const MAX_REQUEST_BYTES = 262_144;
 const gatewayByEnv = new WeakMap();
+const mcpByEnv = new WeakMap();
 // One limiter per isolate, even when the runtime passes a new env object for each request.
 const rateLimiter = createRateLimiter();
 
@@ -78,22 +81,41 @@ function createReadOnlyEnv(env) {
   });
 }
 
-async function getGateway(env) {
+function mcpOptionsFor(env) {
+  return {
+    env: createReadOnlyEnv(env),
+    ownersDir: null,
+    omitUnavailableTools: true,
+    rateLimitClient: 'cf-connecting-ip',
+    rateLimiter,
+    readPackageText: createPackageReader(env),
+  };
+}
+
+function requireEnv(env) {
   if (!env || typeof env !== 'object') throw new TypeError('Cloudflare Worker env is required');
+}
+
+// Workers Free allows 10 ms of CPU per request, so a tool request must not wait for the web pages to be prepared.
+function getMcpHandler(env) {
+  requireEnv(env);
+  let handler = mcpByEnv.get(env);
+  if (!handler) {
+    const options = mcpOptionsFor(env);
+    handler = createGatewayMcpHttpHandler(createGatewayMcpServer(options), { logFailure, ...options });
+    mcpByEnv.set(env, handler);
+  }
+  return handler;
+}
+
+async function getGateway(env) {
+  requireEnv(env);
   let pending = gatewayByEnv.get(env);
   if (!pending) {
-    const safeEnv = createReadOnlyEnv(env);
     const readAssetByLabel = label => readAsset(env, assetKeyForLabel(label));
     pending = createGatewayHandler({
       assetReader: readAssetByLabel,
-      mcpOptions: {
-        env: safeEnv,
-        ownersDir: null,
-        omitUnavailableTools: true,
-        rateLimitClient: 'cf-connecting-ip',
-        rateLimiter,
-        readPackageText: createPackageReader(env),
-      },
+      mcpOptions: mcpOptionsFor(env),
     });
     gatewayByEnv.set(env, pending);
     void pending.catch(() => gatewayByEnv.delete(env));
@@ -266,17 +288,23 @@ export default {
     } catch (error) {
       return requestError(error);
     }
-    let gateway;
+    const { pathname, search } = new URL(request.url);
+    let handler;
     try {
-      gateway = await getGateway(env);
+      handler = pathname === MCP_HTTP_PATH && !search ? getMcpHandler(env) : (await getGateway(env)).handler;
     } catch (error) {
       return unavailable(error);
     }
     const nodeRequest = createNodeRequest(request, body);
     const nodeResponse = createNodeResponse();
-    const handling = gateway.handler(nodeRequest, nodeResponse);
+    const handling = handler(nodeRequest, nodeResponse);
     nodeRequest.startBody();
-    await handling;
+    try {
+      await handling;
+    } catch (error) {
+      logFailure('gateway_http_error', { code: typeof error?.code === 'string' ? error.code.slice(0, 64) : 'Error' });
+      return jsonError(500, 'internal_error');
+    }
     return nodeResponse.toResponse();
   },
 };
