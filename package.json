@@ -378,7 +378,9 @@
     "references:build": "node tools/project-references.mjs",
     "references:check": "node tools/project-references.mjs --check",
     "rehearse:message-channel": "node tools/rehearse-message-channel.mjs",
-    "test:browser": "node --test test/reference-view.browser.mjs"
+    "test:browser": "node --test test/reference-view.browser.mjs",
+    "predev": "node node_modules/agentic-os/bin/installed-dependencies.mjs",
+    "predev:cloudflare": "node node_modules/agentic-os/bin/installed-dependencies.mjs"
   },
   "license": "MIT",
   "repository": {
@@ -392,7 +394,7 @@
     "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/dadc550ea021417c21c99691139d801031f62251",
     "@cloudflare/vite-plugin": "2.0.3",
     "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/20a40e75df063c251e37d158ebe4b924843bac1a",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/4c02dc6329123e36dd687cc3d3f5dc2908f62462",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/7a067c8eb6855e1ad6bf5c4bb046f08c48601150",
     "cf": "1.1.0",
     "js-yaml": "4.3.2",
     "playwright": "1.62.1",
