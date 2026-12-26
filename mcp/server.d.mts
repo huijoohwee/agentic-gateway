@@ -21,6 +21,7 @@ export interface HandleRequestOptions {
   era?: 'modern' | 'legacy';
   allowInitialize?: boolean;
   legacyReady?: boolean;
+  onInternalError?: (error: unknown) => void;
   signal?: AbortSignal;
 }
 

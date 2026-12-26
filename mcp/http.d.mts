@@ -6,6 +6,7 @@ export const MCP_HTTP_MAX_BYTES: number;
 export const MCP_HTTP_DEFAULT_TIMEOUT_MS: number;
 export const MCP_HTTP_SECURITY_HEADERS: Readonly<Record<string, string>>;
 
+export const RATE_LIMIT_CLIENT_ENV: 'AGENTIC_GATEWAY_RATE_LIMIT_CLIENT';
 export const MCP_BEARER_TOKEN_ENV: 'AGENTIC_GATEWAY_MCP_BEARER_TOKEN';
 
 export interface OriginHostValidationResult {
@@ -26,6 +27,12 @@ export interface GatewayMcpHttpHandlerOptions extends GatewayMcpServerOptions {
   allowedOrigins?: readonly string[] | null;
   extraHeaders?: Record<string, string>;
   callerAuth?: McpCallerAuth | null;
+  /** Turns on per-client limits. `socket`, or the header in which a trusted proxy puts the client address. */
+  rateLimitClient?: string;
+  /** Shares one limiter between handlers. Returns 0 when admitted, otherwise the seconds to wait. */
+  rateLimiter?: (address: unknown, cost?: number) => number;
+  /** Receives failures without arguments, tokens, addresses or error text. The library itself writes nothing. */
+  logFailure?: (event: string, fields: Record<string, unknown>) => void;
   /**
    * Development opt-in: serve Tier 2 without caller authentication to a local Host header. Set it only for a socket that is
    * bound to loopback and that no proxy or tunnel forwards to. Defaults to false.
@@ -34,6 +41,8 @@ export interface GatewayMcpHttpHandlerOptions extends GatewayMcpServerOptions {
 }
 
 export interface GatewayMcpHttpServerOptions extends GatewayMcpHttpHandlerOptions {
+  /** Milliseconds that close() waits before it ends open connections, running calls included. Default 8000. */
+  drainTimeoutMs?: number;
   host?: string;
   port?: number;
   mcpServer?: GatewayMcpServer;

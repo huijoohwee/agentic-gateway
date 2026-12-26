@@ -74,7 +74,7 @@ function boundWireProjection(result) {
     current = {
       ...current,
       returnedCount: sliced.length,
-      hasMore: current.offset + sliced.length < current.totalCount,
+      hasMore: true,
       records: sliced,
     };
   }
@@ -319,6 +319,8 @@ export function buildOpenDataTier2Specs(ctx) {
       wire: res.data,
       limit: sliceOpts.limit ?? 25,
       offset: sliceOpts.offset ?? 0,
+      offsetApplied: built.query.offset !== undefined,
+      columnLimit: sliceOpts.columnLimit,
       retrievedAt: res.retrievedAt,
       cached: res.cached,
       extraCaveats: built.caveats,
@@ -439,22 +441,15 @@ export function buildOpenDataTier2Specs(ctx) {
             ...(args.seriesNoOrRowNo ? { seriesNoOrRowNo: args.seriesNoOrRowNo } : {}),
           },
         });
-        const projected = await executeBuiltRequest(
+        return executeBuiltRequest(
           built,
           { headers: null, authScopeSecret: '' },
-          { limit: args.limit ?? 25, offset: args.offset ?? 0 },
+          { limit: args.limit ?? 25, offset: args.offset ?? 0, columnLimit: args.periods ?? 24 },
           signal,
         );
-        const periodCap = args.periods ?? 24;
-        return boundWireProjection({
-          ...projected,
-          records: projected.records.map(r => (r && Array.isArray(r.columns)
-            ? { ...r, columns: r.columns.slice(-periodCap) }
-            : r)),
-        });
       },
     ),
-    spec(
+    { requiredEnv: 'LTA_ACCOUNT_KEY', ...spec(
       'gateway.open_data.lta_query',
       'Query LTA DataMall Live Land Transport',
       'Fetch live bus arrivals, bus stops, traffic incidents/images, carpark availability, or taxi coordinates (requires LTA_ACCOUNT_KEY env).',
@@ -488,7 +483,7 @@ export function buildOpenDataTier2Specs(ctx) {
           signal,
         );
       },
-    ),
+    ) },
     spec(
       'gateway.open_data.onemap_query',
       'Query OneMap Search, Reverse Geocoding, Routing & Themes',

@@ -120,6 +120,10 @@ export function projectOpenDataWire(input: {
   wire: string | Record<string, unknown>;
   limit?: number;
   offset?: number;
+  /** The wire already starts at `offset`, as in a live query. Without it, `offset` pages through the wire. */
+  offsetApplied?: boolean;
+  /** Most recent periods kept in each SingStat series. Defaults to `limit`. */
+  columnLimit?: number;
   retrievedAt?: string;
   cached?: boolean;
   nowMs?: number;

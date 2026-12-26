@@ -325,6 +325,8 @@ export function createGatewayMcpServer(options = {}) {
       return formatRpcSuccess(id, result);
     } catch (error) {
       if (isAbortError(error)) throw error;
+      // Only unexpected failures reach here without a protocol code; their detail never goes to the caller.
+      if (!Number.isInteger(error?.code)) callOptions.onInternalError?.(error);
       return formatRpcError(id, error);
     }
   }

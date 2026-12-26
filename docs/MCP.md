@@ -88,6 +88,20 @@ Tier 1 and `--enable-open-data` stay available without authentication. When `LTA
 
 The token is one shared credential: it does not identify the calling user and is not OAuth.
 
+### Public deployment
+
+The Cloudflare Worker serves the `open-data` profile only, so its tools use no private account. It leaves out
+`lta_query` until `LTA_ACCOUNT_KEY` is set. Every parameter in this profile has a description.
+
+- **Limits.** Each client gets 60 requests, refilled at 2 a second; hosted Claude users share 600, refilled at 100.
+  Over the limit is `429` with `Retry-After`. The Worker always limits. Other hosts opt in with
+  `AGENTIC_GATEWAY_RATE_LIMIT_CLIENT`: `socket`, or the header in which a trusted proxy puts the client address.
+  Limits apply to one process or isolate, so they slow bursts but are not a global quota. They run before
+  authentication, so callers behind one address share a limit. If the header is missing, all callers share one.
+- **Logs.** HTTP servers write one JSON line for each timeout, server error and failed tool call, with the tool name and
+  an error code only. Refused and unidentified clients are counted in at most one line a minute each.
+  Embedding hosts pass `logFailure`; the library writes nothing itself.
+
 ## Programmatic server & browser WebMCP
 
 ```js
