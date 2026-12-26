@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { assertAccountAllowance } from 'agentic-os/context/json';
+import { MAX_VERIFICATION_REQUESTS } from './cloudflare-deployment.mjs';
 
 // Hash the exact UTF-8 receipt bytes, with no trailing newline. The protected
 // receipt covers all subscriptions and all workloads, including in-flight usage.
@@ -19,7 +20,7 @@ export function verifyGatewayFreePlan({ accountId, revision, receipt, digest, in
       ![observedAt, expiresAt, now].every(Number.isSafeInteger) ||
       observedAt > now || expiresAt <= now || expiresAt - observedAt > 3600000 ||
       Math.floor(observedAt / 86400000) !== Math.floor(now / 86400000) ||
-      allowance?.unit !== 'requests/day' || allowance.limit > 100000 || allowance.requested < 6) {
+      allowance?.unit !== 'requests/day' || allowance.limit > 100000 || allowance.requested < MAX_VERIFICATION_REQUESTS) {
     throw new Error('Unverified, stale or insufficient account-wide Free evidence');
   }
   if (inventory?.success !== true || !Array.isArray(scripts) ||

@@ -34,7 +34,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Check exact release authority
         env:
@@ -98,6 +98,7 @@ jobs:
           const account = process.env.ACCOUNT_ID;
           const token = process.env.API_TOKEN;
           import { verifyGatewayFreePlan } from './tools/cloudflare-free-plan.mjs';
+          import { resolveRollbackVersion } from './tools/cloudflare-deployment.mjs';
           async function read(path, envelope = false) {
             const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
               headers: { Authorization: `Bearer ${token}` },
@@ -114,14 +115,11 @@ jobs:
           verifyGatewayFreePlan({ accountId: account, revision: process.env.GITHUB_SHA,
             receipt: process.env.ACCOUNT_RECEIPT, digest: process.env.RECEIPT_DIGEST, inventory, scripts });
           const gateway = scripts.find(item => item.id === 'agentic-gateway');
-          let rollbackVersion = process.env.ROLLBACK_VERSION_ID;
-          if (gateway) {
-            if (!/^[0-9a-f-]{36}$/i.test(rollbackVersion)) throw new Error('An existing Worker requires an exact rollback version UUID');
-            const versions = await read(`/accounts/${account}/workers/scripts/agentic-gateway/versions`);
-            if (!versions.some(version => version.id === rollbackVersion)) throw new Error('Rollback version is not present on the Worker');
-          } else if (rollbackVersion !== 'NO_PREVIOUS_WORKER') {
-            throw new Error('Initial deployment must use the NO_PREVIOUS_WORKER rollback marker');
-          }
+          const rollbackVersion = resolveRollbackVersion({
+            existing: Boolean(gateway),
+            requested: process.env.ROLLBACK_VERSION_ID,
+            versions: gateway ? await read(`/accounts/${account}/workers/scripts/agentic-gateway/versions?deployable=true`) : null,
+          });
           await import('node:fs/promises').then(({ appendFile }) => appendFile(process.env.GITHUB_OUTPUT,
             `existing_worker=${Boolean(gateway)}\nrollback_version_id=${rollbackVersion}\n`));
           process.stdout.write(`Cloudflare preflight passed for account; existing gateway=${Boolean(gateway)}.\n`);
@@ -170,6 +168,8 @@ jobs:
 
       - name: Verify remote health, MCP and optional signed WhatsApp webhook
         id: verify
+        # A step that times out has failed, so the rollback still runs. A job that times out skips it.
+        timeout-minutes: 6
         env:
           ORIGIN: ${{ vars.CLOUDFLARE_AGENTIC_GATEWAY_ORIGIN }}
           VERIFY_WHATSAPP: ${{ inputs.verify_whatsapp_runtime }}
@@ -177,38 +177,15 @@ jobs:
           MCP_BEARER_TOKEN: ${{ secrets.AGENTIC_GATEWAY_MCP_BEARER_TOKEN }}
         run: |
           node --input-type=module <<'NODE'
-          import { createHmac } from 'node:crypto';
-          const origin = process.env.ORIGIN;
-          for (const route of ['/healthz', '/readyz']) {
-            const response = await fetch(new URL(route, origin));
-            if (!response.ok) throw new Error(`Remote ${route} failed (${response.status})`);
-          }
-          const discover = authorization => fetch(new URL('/mcp', origin), {
-            method: 'POST',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2026-07-28',
-              'Mcp-Method': 'server/discover', ...(authorization ? { Authorization: authorization } : {}) },
-            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'server/discover', params: { _meta: {
-              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-              'io.modelcontextprotocol/clientCapabilities': {},
-            } } }),
+          import { verifyGatewayDeployment } from './tools/cloudflare-deployment.mjs';
+          const whatsapp = process.env.VERIFY_WHATSAPP === 'true';
+          if (whatsapp && !process.env.WHATSAPP_APP_SECRET) throw new Error('Missing secret: AGENTIC_GATEWAY_WHATSAPP_APP_SECRET');
+          await verifyGatewayDeployment({
+            origin: process.env.ORIGIN,
+            bearer: process.env.MCP_BEARER_TOKEN,
+            whatsappAppSecret: whatsapp ? process.env.WHATSAPP_APP_SECRET : '',
+            log: console.log,
           });
-          const bearer = process.env.MCP_BEARER_TOKEN;
-          const mcpResponse = await discover(bearer ? `Bearer ${bearer}` : null);
-          const mcp = await mcpResponse.json();
-          if (!mcpResponse.ok || mcp.id !== 1 || !mcp.result) throw new Error('Remote MCP discovery failed');
-          if (process.env.VERIFY_WHATSAPP === 'true') {
-            const anonymous = await discover(null);
-            if (anonymous.status !== 401) throw new Error(`Remote MCP answered an anonymous caller (${anonymous.status})`);
-            const raw = Buffer.from(JSON.stringify({ object: 'whatsapp_business_account', entry: [] }));
-            const signature = `sha256=${createHmac('sha256', process.env.WHATSAPP_APP_SECRET).update(raw).digest('hex')}`;
-            const webhook = await fetch(new URL('/webhooks/whatsapp-cloud', origin), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-hub-signature-256': signature },
-              body: raw,
-            });
-            const result = await webhook.json();
-            if (!webhook.ok || result.verifiedSignature !== true) throw new Error('Remote signed WhatsApp webhook verification failed');
-          }
           process.stdout.write('Remote health, readiness and MCP checks passed.\n');
           NODE
 
