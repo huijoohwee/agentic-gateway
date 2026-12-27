@@ -178,8 +178,8 @@ test('the workflow preflight step finds the rollback version of an existing Work
     const answers = {
       '/scripts': { result: [{ id: existing ? 'agentic-gateway' : 'other', usage_model: 'standard' }] },
       '/subscriptions': {
-        result: ['free', ...(metered ? ['r2_paid'] : [])].map(plan => ({ state: 'Provisioned', price: 0,
-          rate_plan: { id: plan, public_name: plan === 'free' ? 'Workers Free' : 'R2', is_contract: false, externally_managed: false } })),
+        result: ['free', ...(metered ? ['r2_paid'] : [])].map(plan => ({ state: 'Paid', price: 0,
+          rate_plan: { id: plan, public_name: plan === 'free' ? 'Cloudflare Free Plan' : 'R2 Paid', is_contract: false, externally_managed: false } })),
         result_info: { page: 1, count: metered ? 2 : 1, total_count: metered ? 2 : 1, per_page: 20 },
       },
       '/versions?deployable=true': { result: { items: [{ id }] } },
