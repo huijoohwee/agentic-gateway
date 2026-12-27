@@ -199,7 +199,7 @@ export function findNearestSgRailStations({ latitude, longitude, maxMeters = 5_0
   ) {
     throw railError('RAIL_OUT_OF_SG_BOUNDS', 'Coordinates must lie within Singapore WGS84 bounds (lat 1.1..1.6, lng 103.5..104.1)');
   }
-  const cap = Number.isSafeInteger(limit) && limit >= 1 && limit <= 25 ? limit : 5;
+  const cap = Number.isSafeInteger(limit) && limit >= 1 && limit <= 50 ? limit : 5;
   const radius = Number.isFinite(maxMeters) && maxMeters > 0 && maxMeters <= 50_000 ? maxMeters : 5_000;
   const origin = { latitude, longitude };
 

@@ -167,6 +167,10 @@ test('.gitignore and .github/workflows/release-mcp.yml enforce hygiene and OIDC 
   assert.match(workflow, /--omit=dev/);
   assert.match(workflow, /\bnpm publish --provenance --access public\b/);
   assert.match(workflow, /\bmcp-publisher\b/);
+  assert.doesNotMatch(workflow, /releases\/latest\//, 'release tools must be pinned');
+  assert.match(workflow, /PUBLISHER_SHA256: [0-9a-f]{64}$/m);
+  assert.match(workflow, /sha256sum --check --strict/);
+  assert.ok(workflow.indexOf('sha256sum --check') < workflow.indexOf('npm publish --provenance'), 'verify release tools before publishing');
 });
 
 test('every declared .d.mts file matches its .mjs runtime value exports 1-to-1', async () => {

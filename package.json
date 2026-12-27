@@ -4,6 +4,10 @@
   "type": "module",
   "description": "Local capability discovery and invocation with native adapters",
   "exports": {
+    "./integration-catalog": {
+      "types": "./integration-catalog.d.mts",
+      "default": "./integration-catalog.mjs"
+    },
     ".": {
       "types": "./resolver.d.mts",
       "default": "./resolver.mjs"
@@ -110,6 +114,18 @@
     "./connectors/whatsapp-webhook": {
       "types": "./connectors/whatsapp-webhook.d.mts",
       "default": "./connectors/whatsapp-webhook.mjs"
+    },
+    "./connectors/whatsapp-interactive": {
+      "types": "./connectors/whatsapp-interactive.d.mts",
+      "default": "./connectors/whatsapp-interactive.mjs"
+    },
+    "./connectors/message-channel": {
+      "types": "./connectors/message-channel.d.mts",
+      "default": "./connectors/message-channel.mjs"
+    },
+    "./connectors/message-channel-store": {
+      "types": "./connectors/message-channel-store.d.mts",
+      "default": "./connectors/message-channel-store.mjs"
     },
     "./connectors/tiktok-adlib": {
       "types": "./connectors/tiktok-adlib.d.mts",
@@ -285,6 +301,10 @@
       "types": "./connectors/open-data-sg-network.d.mts",
       "default": "./connectors/open-data-sg-network.mjs"
     },
+    "./connectors/osm-street-network": {
+      "types": "./connectors/osm-street-network.d.mts",
+      "default": "./connectors/osm-street-network.mjs"
+    },
     "./connectors/transit-feed": {
       "types": "./connectors/transit-feed.d.mts",
       "default": "./connectors/transit-feed.mjs"
@@ -298,6 +318,8 @@
     "./server.json": "./server.json"
   },
   "files": [
+    "integration-catalog.mjs",
+    "integration-catalog.d.mts",
     "bin/agentic-gateway-mcp.mjs",
     "mcp",
     "skills",
@@ -355,7 +377,10 @@
     "pretest": "npm run presets:check && npm run references:check",
     "references:build": "node tools/project-references.mjs",
     "references:check": "node tools/project-references.mjs --check",
-    "test:browser": "node --test test/reference-view.browser.mjs"
+    "rehearse:message-channel": "node tools/rehearse-message-channel.mjs",
+    "test:browser": "node --test test/reference-view.browser.mjs",
+    "predev": "node node_modules/agentic-os/bin/installed-dependencies.mjs",
+    "predev:cloudflare": "node node_modules/agentic-os/bin/installed-dependencies.mjs"
   },
   "license": "MIT",
   "repository": {
@@ -368,8 +393,8 @@
   "devDependencies": {
     "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/dadc550ea021417c21c99691139d801031f62251",
     "@cloudflare/vite-plugin": "2.0.3",
-    "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/e30a5b39fc7a4b70d227b26db05ff9ea280f868a",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/3267194db8c67d885c01f4aa377270cf971d211f",
+    "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/20a40e75df063c251e37d158ebe4b924843bac1a",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/9222643c57b957307677ed4eb006706bb962d7a9",
     "cf": "1.1.0",
     "js-yaml": "4.3.2",
     "playwright": "1.62.1",

@@ -46,7 +46,7 @@
         {
           "type": "named",
           "name": "--profile",
-          "description": "Filter exposed tools by profile (all, core, open-data, environment, economy, mobility, spatial, presets)",
+          "description": "Filter exposed tools by profile (all, core, open-data, environment, economy, commerce, mobility, spatial, presets)",
           "isRequired": false
         },
         {
@@ -87,6 +87,7 @@
             "open-data",
             "environment",
             "economy",
+            "commerce",
             "mobility",
             "spatial",
             "presets"
@@ -111,6 +112,18 @@
           "isSecret": false
         },
         {
+          "name": "AGENTIC_GATEWAY_MCP_BEARER_TOKEN",
+          "description": "Bearer token (32 to 512 characters) that HTTP MCP callers must present; required to serve Tier 2 tools over HTTP",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "AGENTIC_GATEWAY_RATE_LIMIT_CLIENT",
+          "description": "Turns on per-client HTTP limits: socket, or the header in which a trusted proxy puts the client address",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
           "name": "HITPAY_WEBHOOK_SALT",
           "description": "Server-side HitPay webhook endpoint HMAC-SHA256 salt for gateway.hitpay.verify_webhook",
           "isRequired": false,
@@ -129,12 +142,6 @@
           "isSecret": false
         }
       ]
-    }
-  ],
-  "remotes": [
-    {
-      "type": "streamable-http",
-      "url": "http://127.0.0.1:3000/mcp"
     }
   ],
   "_meta": {

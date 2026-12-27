@@ -1,15 +1,17 @@
-FROM node:22.22.3-alpine AS deps
+FROM node:22.24.0-alpine3.25 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
-FROM node:22.22.3-alpine
+FROM node:22.24.0-alpine3.25
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
 WORKDIR /app
 COPY --from=deps /app/node_modules/@agentic-base ./node_modules/@agentic-base
 COPY --from=deps /app/node_modules/agentic-design-system ./node_modules/agentic-design-system
 COPY --from=deps /app/node_modules/agentic-os ./node_modules/agentic-os
 COPY package.json server.json server.mjs resolver.mjs presets.mjs references.mjs provider-profiles.mjs ./
+COPY integration-catalog.mjs ./
+COPY plugins/agentic-gateway/plugin.json ./plugins/agentic-gateway/plugin.json
 COPY catalog ./catalog
 COPY connectors ./connectors
 COPY mcp ./mcp

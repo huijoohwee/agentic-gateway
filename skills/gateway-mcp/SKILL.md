@@ -18,6 +18,8 @@ environment variables, or Streamable HTTP headers.
    `presets`, or `all`.
 2. **Orient deterministically before broad calls**: Run `gateway.profiles.list` and
    `gateway.tools.recommend` (`query`) to rank matching read-only tools without LLM or network calls.
+   When it returns `matched: false`, say that Gateway does not cover the question. Do not pick a tool from
+   `discoveryTools` as the answer; those only browse what Gateway holds.
 3. **Keep offline vs. live tiers explicit**:
    - **Tier 0 (`resources/*`) & Tier 1 (`openWorldHint: false`)**: Default-on, `$0`, pure offline
      discovery, pinned SHA-256 references, wire builders/projectors, rail lookup, and local math.
@@ -29,7 +31,8 @@ environment variables, or Streamable HTTP headers.
    `HITPAY_WEBHOOK_SALT`) strictly via host environment variables.
 5. **Respect dual-era protocol bounds**:
    - Modern stateless `2026-07-28`: supply `params._meta['io.modelcontextprotocol/protocolVersion']`
-     and `params._meta['io.modelcontextprotocol/clientCapabilities']`; use `server/discover`.
+     and `params._meta['io.modelcontextprotocol/clientCapabilities']`; use `server/discover`. Over HTTP, also send
+     matching `MCP-Protocol-Version`, `Mcp-Method` and, for named calls, `Mcp-Name` headers.
    - Legacy `2025-11-25`: run `initialize` -> `notifications/initialized` on `stdio`, or stateless
      JSON-RPC `POST /mcp` over HTTP (`<= 262,144` bytes per payload).
 6. **Verify via CLI before host registration**: Use `agentic-gateway-mcp --list-tools` and

@@ -1,6 +1,6 @@
 # agentic-gateway
 
-A headless JavaScript resolver, zero-dependency MCP Server (`stdio`, stateless Streamable HTTP `/mcp`, and browser WebMCP), and `$0` capability/open-data connector suite. It runs offline or over allowlisted `$0` read-only endpoints in a browser, edge worker, or Node.js (`>=22.4.0`) host with zero runtime npm dependencies.
+A headless JavaScript resolver, zero-dependency MCP Server (`stdio`, stateless Streamable HTTP `/mcp`, and browser WebMCP), and `$0` capability/open-data connector suite. It runs offline or over allowlisted `$0` read-only endpoints in a browser, edge worker, or Node.js (`>=22.23.0`) host with zero runtime npm dependencies.
 
 ## Quick start: MCP Server, Profiles & Portable Skills
 
@@ -35,8 +35,32 @@ Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` f
 - `GET`/`HEAD` routes serve the installable offline Reference Browser PWA (`/`, `/manifest.webmanifest`, `/sw.js`, `/icons/*`), `/healthz`, `/readyz` (`503` while draining on `SIGTERM`/`SIGINT`), `/references/*`, `/presets/*`, and `/profiles` under enforced `Content-Security-Policy` and security headers (other methods on non-`/mcp` routes return `405` with `Allow: GET, HEAD`).
 - `/mcp` serves stateless Streamable HTTP MCP (`POST /mcp`, `OPTIONS /mcp`, and `405` `Allow: POST, OPTIONS` on `GET`/`DELETE /mcp`).
 - Run the Cloudflare Worker locally with `npm run dev:cloudflare`; `npm run build:cloudflare` stages the bounded static/runtime assets and runs `cf build` without uploading. The Node HTTP server remains available through `node server.mjs` and `npm run dev` for local runtime work.
-- `.github/workflows/deploy-cloudflare-worker.yml` is manual and requires an exact `main` revision, Cloudflare credentials, a rollback target, and explicit Free-plan/$0/quota evidence. Deployment stays blocked until the account proves Workers Free hard rejection and zero billing; the connected account currently reports Standard usage and billing-read access is unavailable.
-- For a later remote WhatsApp proof, provide GitHub secrets for `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID`, `AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN`, and `AGENTIC_GATEWAY_WHATSAPP_APP_SECRET`, then opt in with `verify_whatsapp_runtime=true`. The workflow targets Cloudflare and verifies remote `/mcp` plus `/webhooks/whatsapp-cloud`; it is not enabled by this local implementation.
+- `.github/workflows/deploy-cloudflare-worker.yml` is manual and requires an exact `main` revision, Cloudflare credentials, a rollback target, and explicit Free-plan/$0/quota evidence. It first deployed the Worker to `https://agentic-gateway.huijoohwee.workers.dev` on 2026-12-27, with the read-only `open-data` tool profile, no caller authentication and WhatsApp off. Every deployment needs a new billing receipt, which is valid for at most one hour, for one revision and on one UTC day. `tools/cloudflare-free-plan.mjs` compares it with the live subscriptions and refuses paid, trial, contract and unknown plans; R2 is the only metered plan it accepts, at no more than half of each free limit. Cloudflare does not list Workers Free through its API, so the receipt must state the plan that the dashboard shows. For `rollback_version_id`, give the Worker version that is live now; `NO_PREVIOUS_WORKER` is only for an account without this Worker.
+- `/mcp` refuses to start with Tier 2 tools unless callers must authenticate, loopback included. Set `AGENTIC_GATEWAY_MCP_BEARER_TOKEN`; see [caller authentication](docs/MCP.md#caller-authentication-over-http).
+- For a later remote WhatsApp proof, provide GitHub secrets for `AGENTIC_GATEWAY_MCP_BEARER_TOKEN`, `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID`, `AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN`, and `AGENTIC_GATEWAY_WHATSAPP_APP_SECRET`, then opt in with `verify_whatsapp_runtime=true`. The workflow targets Cloudflare and verifies remote `/mcp` plus `/webhooks/whatsapp-cloud`; it is not enabled by this local implementation.
+
+## WhatsApp replies
+
+`npm run rehearse:message-channel` posts signed local fixtures through the webhook route and prints every request body and turn state. It needs no Meta account and makes no outside connection.
+
+To answer people in chat, give `createGatewayServer` a `messageChannel`. The channel accepts each message once, calls your handler, and sends at most one reply inside the 24-hour window and the monthly cap. Otherwise it records why it stayed silent. `turn.first` stays true until a reply has been sent in the conversation, so use it for a notice that must not be skipped.
+
+A draft with `control: 'handoff'` pauses the conversation. Later messages then go to `onHeld`, and a person can send one reply to each with `messageChannel.answer(turnId, draft)`. `messageChannel.resumeConversation(senderKey)` turns automatic replies back on. If a held message asks to stop, return a draft with `control: 'stop'` from `onHeld`: the conversation closes, the draft is sent once as the confirmation, and only the restart word reopens it. The channel does not recognize stop words itself.
+
+```js
+import { createMessageChannel } from 'agentic-gateway/connectors/message-channel';
+import { callWhatsAppCloudTool } from 'agentic-gateway/connectors/whatsapp-cloud';
+
+const messageChannel = createMessageChannel({
+  store,   // your durable MessageTurnStore; createMemoryTurnStore() is for tests only
+  handler: async turn => ({ kind: 'text', text: 'Which area do you mean?' }),
+  send: call => callWhatsAppCloudTool({ ...call, accessToken, phoneNumberId }),
+  onHeld: async ({ turn, reason }) => { /* show the message to a person, or return a stop draft */ },
+  policy: { phoneNumberId, senderKeySecret, timeZone: 'Asia/Singapore' },
+});
+```
+
+In your own server, pass the raw body to `receiveWhatsAppWebhook({ body, signature, appSecret, channel })`, send the answer it returns, then call `messageChannel.drain()`. Call `drain()` at start-up and about once a minute too: it resumes stored turns and deletes expired data. Turn and draft shapes are in [message-channel.d.mts](connectors/message-channel.d.mts), and store duties in [message-channel-store.d.mts](connectors/message-channel-store.d.mts). Live use is not approved; see F6 in the [specification](docs/prd-tad-adr-mvp-gtm-agentic-gateway.md#conversational-channel-turns--built-offline).
 
 ## Governing References, Prompt Presets & Hosted MCP Routing
 

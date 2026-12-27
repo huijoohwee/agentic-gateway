@@ -167,7 +167,7 @@ const INTENT_RULES = Object.freeze([
     rationale: 'Inspect a pinned UCP profile or configured ACP endpoint, build an offline native request descriptor, and project a human-gated handoff.',
   },
   {
-    keywords: ['weather', 'forecast', 'rain', 'rainfall', 'temperature', 'humidity', 'wind', 'psi', 'pm25', 'pm2.5', 'haze', 'uv', 'air quality'],
+    keywords: ['weather', 'forecast', 'rain', 'raining', 'rainfall', 'temperature', 'humidity', 'wind', 'psi', 'pm25', 'pm2.5', 'haze', 'uv', 'air quality'],
     profile: 'environment',
     tools: ['gateway.open_data.realtime_environment', 'gateway.open_data.catalog', 'gateway.open_data.series_analyze'],
     rationale: 'Use NEA/MSS real-time environment feeds and local series statistics.',
@@ -185,7 +185,7 @@ const INTENT_RULES = Object.freeze([
     rationale: 'Use LTA DataMall live transport endpoints (when LTA_ACCOUNT_KEY is set) or public COE/carpark datasets.',
   },
   {
-    keywords: ['address', 'postal', 'geocode', 'reverse geocode', 'onemap', 'planning area', 'school', 'childcare', 'preschool', 'hawker', 'nearby', 'route', 'walk', 'coordinates'],
+    keywords: ['address', 'postal', 'geocode', 'reverse geocode', 'onemap', 'planning area', 'school', 'childcare', 'preschool', 'hawker', 'nearby', 'route', 'walk', 'walking', 'coordinates'],
     profile: 'spatial',
     tools: ['gateway.open_data.onemap_query', 'gateway.open_data.rail_stations', 'gateway.open_data.portal_query', 'gateway.google_maps_mcp.describe'],
     rationale: 'Use OneMap elastic search/themes, static rail coordinates, or curated civic datasets.',
@@ -209,6 +209,24 @@ const INTENT_RULES = Object.freeze([
     rationale: 'Combine public HDB/MAS rate datasets with local deterministic amortisation, stress-test, andMSR/TDSR headroom math.',
   },
   {
+    keywords: ['stripe', 'payment link', 'checkout link', 'take a payment', 'collect a payment', 'collect a deposit'],
+    profile: 'economy',
+    tools: ['gateway.stripe.build_test_payment_link', 'gateway.hitpay.build_sandbox_request'],
+    rationale: 'Build a test-mode payment link or sandbox payment request offline. Nothing is sent and no money moves.',
+  },
+  {
+    keywords: ['hitpay', 'paynow', 'payment request'],
+    profile: 'economy',
+    tools: ['gateway.hitpay.build_sandbox_request'],
+    rationale: 'Build a HitPay sandbox payment request offline. Nothing is sent and no money moves.',
+  },
+  {
+    keywords: ['payment webhook', 'webhook signature'],
+    profile: 'economy',
+    tools: ['gateway.hitpay.verify_webhook'],
+    rationale: 'Verify a received HitPay webhook signature with the server salt.',
+  },
+  {
     keywords: ['preset', 'prompt', 'skill', 'guideline', 'schema', 'dictionary', 'reference'],
     profile: 'presets',
     tools: ['gateway.references.list', 'gateway.references.get', 'gateway.presets.list'],
@@ -221,6 +239,14 @@ const INTENT_RULES = Object.freeze([
     rationale: 'Serialize structured rows and columns deterministically as formula-safe CSV, JSON, or Markdown.',
   },
 ]);
+
+// Match whole words and plain plurals, so "business" is not "bus" and "training" is not "train" or "rain".
+const keywordPattern = keyword =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?(?![\\p{L}\\p{N}])`, 'u');
+const INTENT_MATCHERS = INTENT_RULES.map(rule => ({
+  ...rule,
+  patterns: rule.keywords.map(keyword => ({ pattern: keywordPattern(keyword), weight: keyword.includes(' ') ? 2 : 1 })),
+}));
 
 export function recommendGatewayTools(query, { availableTools = null, maxResults = 6 } = {}) {
   if (typeof query !== 'string' || !query.trim() || query.length > 1024) {
@@ -235,10 +261,10 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
   let recommendedProfile = 'core';
   let bestProfileScore = 0;
 
-  for (const rule of INTENT_RULES) {
+  for (const rule of INTENT_MATCHERS) {
     let hits = 0;
-    for (const kw of rule.keywords) {
-      if (text.includes(kw)) hits += kw.includes(' ') ? 2 : 1;
+    for (const { pattern, weight } of rule.patterns) {
+      if (pattern.test(text)) hits += weight;
     }
     if (hits > 0) {
       if (hits > bestProfileScore) {
@@ -255,12 +281,18 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
   }
 
   if (scores.size === 0) {
-    scores.set('gateway.open_data.catalog', 5);
-    reasons.set('gateway.open_data.catalog', 'Browse curated open-data portals, datasets, tables, and auth tiers first.');
-    scores.set('gateway.references.list', 4);
-    reasons.set('gateway.references.list', 'Inspect pinned workspace schemas, guidelines, and skills.');
-    scores.set('gateway.profiles.discover', 3);
-    reasons.set('gateway.profiles.discover', 'Check local capability manifests and route requirements.');
+    return {
+      authority: false,
+      deterministic: true,
+      llmInvoked: false,
+      networkDispatched: false,
+      matched: false,
+      recommendedProfile,
+      workflowChecklist: [],
+      recommendations: [],
+      noMatchReason: 'No Gateway rule covers this question. Say so instead of choosing a tool.',
+      discoveryTools: ['gateway.open_data.catalog', 'gateway.references.list', 'gateway.profiles.discover'],
+    };
   }
 
   const ranked = [...scores.entries()]
@@ -278,6 +310,7 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
     deterministic: true,
     llmInvoked: false,
     networkDispatched: false,
+    matched: true,
     recommendedProfile,
     workflowChecklist: [
       '1. Inspect catalog/metadata & freshness before broad row queries.',

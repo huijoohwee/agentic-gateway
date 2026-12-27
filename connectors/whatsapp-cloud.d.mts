@@ -1,3 +1,9 @@
+import type {
+  WhatsAppButtonsContent,
+  WhatsAppListContent,
+  WhatsAppLocationRequestContent,
+} from './whatsapp-interactive.mjs';
+
 export declare const WHATSAPP_CLOUD_PROVIDER: 'whatsapp-cloud';
 export declare const WHATSAPP_CLOUD_VERSION: 'v23.0';
 export declare const WHATSAPP_CLOUD_BASE_URL: string;
@@ -24,6 +30,17 @@ export interface WhatsAppCloudSendTextArguments {
   preview_url?: boolean;
   reply_to_message_id?: string;
 }
+
+/** Exactly one of `to` (phone number) or `recipient` (business-scoped ID, including its period). */
+export interface WhatsAppCloudInteractiveTarget {
+  to?: string;
+  recipient?: string;
+  reply_to_message_id?: string;
+}
+
+export type WhatsAppCloudSendButtonsArguments = WhatsAppCloudInteractiveTarget & WhatsAppButtonsContent;
+export type WhatsAppCloudSendListArguments = WhatsAppCloudInteractiveTarget & WhatsAppListContent;
+export type WhatsAppCloudRequestLocationArguments = WhatsAppCloudInteractiveTarget & WhatsAppLocationRequestContent;
 
 export interface WhatsAppCloudSendTemplateArguments {
   to?: string;
@@ -86,6 +103,7 @@ export declare function projectWhatsAppCloudResponse(
   responsePayload: string | Record<string, unknown>,
 ): Readonly<Record<string, unknown>>;
 
+/** A failed HTTP response rejects with `status` set, so a caller can tell a refusal from an unknown result. */
 export declare function callWhatsAppCloudTool(options: {
   tool: string;
   arguments?: Record<string, unknown>;

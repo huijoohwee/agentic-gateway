@@ -1,7 +1,13 @@
 // Stateless Streamable HTTP MCP transport (2026-07-28 & 2025-11-25) with DNS-rebinding & Origin guards.
 import { createServer } from 'node:http';
-import { createGatewayMcpServer, hasModernMetadata, LEGACY_PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION } from './server.mjs';
-import { formatRpcError, invalidRequest, isAbortError, isPlainObject, MAX_WIRE_BYTES, parseError, RPC_CODES, RpcError } from './schemas.mjs';
+import { canonicalAddress, createRateLimiter } from './rate-limit.mjs';
+import {
+  createGatewayMcpServer, hasModernMetadata, hasValidModernMetadata, LEGACY_PROTOCOL_VERSION, MODERN_PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOL_VERSIONS,
+} from './server.mjs';
+import {
+  formatRpcError, invalidRequest, isAbortError, isPlainObject, MAX_WIRE_BYTES, parseError, RPC_CODES, RpcError, unsupportedProtocolVersion,
+} from './schemas.mjs';
 
 export const MCP_HTTP_PATH = '/mcp';
 export const MCP_HTTP_MAX_BYTES = MAX_WIRE_BYTES;
@@ -16,16 +22,38 @@ export const MCP_HTTP_SECURITY_HEADERS = Object.freeze({
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const MCP_BEARER_TOKEN_RE = /^[A-Za-z0-9._~+/=-]{32,512}$/;
+export const RATE_LIMIT_CLIENT_ENV = 'AGENTIC_GATEWAY_RATE_LIMIT_CLIENT';
+export const MCP_BEARER_TOKEN_ENV = 'AGENTIC_GATEWAY_MCP_BEARER_TOKEN';
 const BEARER_RE = /^Bearer\s+([A-Za-z0-9._~+/=-]+)$/i;
 
-function authenticateCaller(headers, callerAuth) {
-  if (!callerAuth) return { ok: true };
-  if (typeof callerAuth === 'function') {
-    const result = callerAuth(headers);
-    if (result && typeof result.then === 'function') {
-      return result.then(ok => ok ? { ok: true } : { ok: false });
+// Tier 2 tools act with host credentials, so HTTP callers must authenticate even on loopback: a local proxy or
+// tunnel can forward remote callers with a local Host header. `anonymousLoopback` is an explicit development opt-in.
+export function resolveMcpHttpAccess(mcpServer, { callerAuth = null, env = globalThis.process?.env, anonymousLoopback = false } = {}) {
+  let auth = callerAuth;
+  const token = env?.[MCP_BEARER_TOKEN_ENV];
+  if (!auth && token !== undefined && token !== '') {
+    if (typeof token !== 'string' || !MCP_BEARER_TOKEN_RE.test(token)) {
+      throw Object.assign(new Error(`${MCP_BEARER_TOKEN_ENV} must be 32 to 512 bearer-token characters`), { code: 'MCP_BEARER_TOKEN_INVALID' });
     }
-    return result ? { ok: true } : { ok: false };
+    auth = { type: 'bearer', token };
+  }
+  // A registry that does not state its tier is treated as Tier 2.
+  const anonymousTier2 = !auth && mcpServer.toolRegistry?.enableTier2 !== false;
+  if (anonymousTier2 && anonymousLoopback !== true) {
+    throw Object.assign(
+      new Error(`Tier 2 MCP tools over HTTP require caller authentication; set ${MCP_BEARER_TOKEN_ENV} or pass callerAuth`),
+      { code: 'MCP_AUTH_REQUIRED' },
+    );
+  }
+  return Object.freeze({ callerAuth: auth, requireLoopbackHost: anonymousTier2 });
+}
+
+async function authenticateCaller(headers, callerAuth) {
+  if (!callerAuth) return { ok: true };
+  // Only an exact true admits a caller; a failing authenticator denies instead of ending the process.
+  if (typeof callerAuth === 'function') {
+    try { return { ok: await callerAuth(headers) === true }; } catch { return { ok: false }; }
   }
   const auth = headers?.authorization;
   if (typeof auth !== 'string') return { ok: false };
@@ -75,8 +103,8 @@ function buildCorsHeaders(corsOrigin) {
   return {
     'Access-Control-Allow-Origin': corsOrigin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
-    'Access-Control-Expose-Headers': 'MCP-Protocol-Version',
+    'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
+    'Access-Control-Expose-Headers': 'MCP-Protocol-Version, Retry-After',
     Vary: 'Origin',
   };
 }
@@ -118,14 +146,84 @@ function isModernMessage(item, headerVersion) {
   return isPlainObject(item) && (hasModernMetadata(item) || item.method === 'server/discover' || headerVersion === MODERN_PROTOCOL_VERSION);
 }
 
+const NAME_FIELD = Object.freeze({ 'tools/call': 'name', 'prompts/get': 'name', 'resources/read': 'uri' });
+const BASE64_HEADER_RE = /^=\?base64\?([A-Za-z0-9+/]*={0,2})\?=$/;
+
+function headerMatches(header, value) {
+  if (typeof header !== 'string' || !/^[\t\x20-\x7e]*$/.test(header)) return false;
+  const encoded = BASE64_HEADER_RE.exec(header);
+  return (encoded ? Buffer.from(encoded[1], 'base64').toString('utf8') : header) === value;
+}
+
+// 2026-07-28 mirrors body fields into headers so that intermediaries can route on them. The two must agree.
+function modernHeaderError(item, headers, headerVersion) {
+  const mismatch = name => new RpcError(RPC_CODES.HEADER_MISMATCH, `Header mismatch: ${name} is missing or does not match the request body`);
+  if (!headerVersion) return mismatch('MCP-Protocol-Version');
+  const bodyVersion = item.params?._meta?.['io.modelcontextprotocol/protocolVersion'];
+  if (bodyVersion !== undefined && bodyVersion !== headerVersion) return mismatch('MCP-Protocol-Version');
+  if (typeof item.method !== 'string') return null; // The dispatcher reports an invalid envelope.
+  if (headers['mcp-method'] !== item.method) return mismatch('Mcp-Method');
+  const name = Object.hasOwn(NAME_FIELD, item.method) ? item.params?.[NAME_FIELD[item.method]] : undefined;
+  return typeof name === 'string' && !headerMatches(headers['mcp-name'], name) ? mismatch('Mcp-Name') : null;
+}
+
+const KNOWN_METHOD_RE = /^(?:initialize|ping|server\/discover|(?:tools|resources|prompts)\/[a-z/]{1,24})$/;
+const knownMethod = method => (typeof method === 'string' && KNOWN_METHOD_RE.test(method) ? method : 'other');
+
+function modernStatus(item, reply) {
+  const code = reply?.error?.code;
+  if (code === RPC_CODES.METHOD_NOT_FOUND) return 404;
+  if ([RPC_CODES.INVALID_REQUEST, RPC_CODES.UNSUPPORTED_PROTOCOL_VERSION].includes(code)) return 400;
+  return code === RPC_CODES.INVALID_PARAMS && !hasValidModernMetadata(item) ? 400 : 200;
+}
+
+function errorCode(error) {
+  return typeof error?.code === 'string' ? error.code.slice(0, 64) : error?.name ?? 'Error';
+}
+
+// Client addresses come from the socket, or from one header that the operator says a trusted proxy sets.
+const LOG_INTERVAL_MS = 60_000;
+
+/** Logs an event at most once a minute, with how often it happened, so a flood cannot fill the log. */
+function throttledLog(log, event) {
+  let count = 0, last = -Infinity;
+  return () => {
+    count += 1;
+    if (Date.now() - last < LOG_INTERVAL_MS) return;
+    log(event, { count });
+    count = 0;
+    last = Date.now();
+  };
+}
+
+function createClientLimiter(source, take, log) {
+  if (!source) return null;
+  const name = source.toLowerCase();
+  if (!/^[a-z][a-z0-9-]{1,63}$/.test(name) || /^(?:true|false|on|off|yes|no|none)$/.test(name)) {
+    throw new TypeError(`${RATE_LIMIT_CLIENT_ENV} must be "socket" or a header name`);
+  }
+  const logMissing = throttledLog(log, 'mcp_client_address_missing'), logRefused = throttledLog(log, 'mcp_rate_limited');
+  return (request, cost) => {
+    // A proxy appends the address it saw, so only the last entry can be trusted.
+    const address = name === 'socket' ? request.socket?.remoteAddress : String(request.headers[name] ?? '').split(',').at(-1);
+    if (!canonicalAddress(address)) logMissing();
+    const wait = take(address, cost);
+    if (wait) logRefused();
+    return wait;
+  };
+}
+
 export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
   const server = mcpServer ?? createGatewayMcpServer(options);
   const maxBytes = Number.isSafeInteger(options.maxBytes) && options.maxBytes > 0 ? options.maxBytes : MCP_HTTP_MAX_BYTES;
   const timeoutMs = Number.isSafeInteger(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : MCP_HTTP_DEFAULT_TIMEOUT_MS;
-  const loopbackOnly = Boolean(options.loopbackOnly);
+  const { callerAuth, requireLoopbackHost } = resolveMcpHttpAccess(server, options);
+  const loopbackOnly = Boolean(options.loopbackOnly) || requireLoopbackHost;
   const allowedOrigins = Array.isArray(options.allowedOrigins) ? [...options.allowedOrigins] : null;
   const extraHeaders = options.extraHeaders ?? {};
-  const callerAuth = options.callerAuth ?? null;
+  const log = options.logFailure ?? (() => {});
+  const clientSource = options.rateLimitClient ?? (options.env ?? globalThis.process?.env)?.[RATE_LIMIT_CLIENT_ENV];
+  const limit = createClientLimiter(clientSource, options.rateLimiter ?? createRateLimiter(), log);
 
   return async function handleMcpHttpRequest(request, response) {
     const guard = validateMcpHttpOriginAndHost(request.headers, { loopbackOnly, allowedOrigins });
@@ -141,6 +239,12 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
       sendJson(response, 405, { error: 'method_not_allowed' }, { ...headersBase, Allow: 'POST, OPTIONS' });
       return;
     }
+    const refuseOverLimit = cost => {
+      const wait = limit ? limit(request, cost) : 0;
+      if (wait) sendJson(response, 429, { error: 'rate_limited' }, { ...headersBase, 'Retry-After': String(wait) });
+      return wait > 0;
+    };
+    if (refuseOverLimit(1)) return;
     if (callerAuth) {
       const authResult = await authenticateCaller(request.headers, callerAuth);
       if (!authResult.ok) {
@@ -157,8 +261,10 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
     const timer = setTimeout(() => {
       controller.abort(new DOMException(`MCP HTTP request timed out after ${timeoutMs}ms`, 'AbortError'));
     }, timeoutMs);
+    let disconnected = false;
     const onClose = () => {
-      if (!response.writableEnded) controller.abort(new DOMException('HTTP client disconnected', 'AbortError'));
+      disconnected = !response.writableEnded;
+      if (disconnected) controller.abort(new DOMException('HTTP client disconnected', 'AbortError'));
     };
     response.once('close', onClose);
 
@@ -192,7 +298,23 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
 
       const headerVersion = String(request.headers['mcp-protocol-version'] ?? '').trim();
       const items = isBatch ? parsed : [parsed];
+      if (items.length > 1 && refuseOverLimit(items.length - 1)) return;
       const useModern = items.some(item => isModernMessage(item, headerVersion));
+
+      // A legacy initialize negotiates its version in the body, so only later requests are held to the header.
+      if (headerVersion && !SUPPORTED_PROTOCOL_VERSIONS.includes(headerVersion)
+        && (useModern || parsed.method !== 'initialize')) {
+        sendJson(response, 400, formatRpcError(parsed.id, unsupportedProtocolVersion(headerVersion, SUPPORTED_PROTOCOL_VERSIONS)), headersBase);
+        return;
+      }
+      if (useModern && isBatch) {
+        sendJson(response, 400, formatRpcError(null, invalidRequest(`${MODERN_PROTOCOL_VERSION} accepts one message per request`)), headersBase);
+        return;
+      }
+      if (useModern && Object.hasOwn(parsed, 'id')) {
+        const headerError = modernHeaderError(parsed, request.headers, headerVersion);
+        if (headerError) { sendJson(response, 400, formatRpcError(parsed.id, headerError), headersBase); return; }
+      }
       const protocolHeader = useModern ? MODERN_PROTOCOL_VERSION : LEGACY_PROTOCOL_VERSION;
 
       const replies = [];
@@ -207,7 +329,11 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
           allowInitialize: item.method === 'initialize',
           legacyReady: item.method !== 'initialize',
           signal: controller.signal,
+          onInternalError: error => log('mcp_internal_error', { method: knownMethod(item.method), code: errorCode(error) }),
         });
+        if (reply?.result?.isError === true && item.method === 'tools/call') {
+          log('mcp_tool_error', { tool: item.params.name, code: String(reply.result.structuredContent?.code ?? '').slice(0, 64) });
+        }
         if (reply !== null) replies.push(reply);
       }
 
@@ -218,20 +344,25 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
       }
 
       const outPayload = isBatch ? replies : replies[0];
+      const status = useModern ? modernStatus(parsed, outPayload) : 200;
       if (mode === 'sse') {
         const ssePayload = Buffer.from(`event: message\ndata: ${JSON.stringify(outPayload)}\n\n`, 'utf8');
-        response.writeHead(200, { ...MCP_HTTP_SECURITY_HEADERS, ...headersBase, 'MCP-Protocol-Version': protocolHeader, 'Content-Type': 'text/event-stream; charset=utf-8', 'Content-Length': String(ssePayload.byteLength) });
+        response.writeHead(status, { ...MCP_HTTP_SECURITY_HEADERS, ...headersBase, 'MCP-Protocol-Version': protocolHeader, 'Content-Type': 'text/event-stream; charset=utf-8', 'Content-Length': String(ssePayload.byteLength) });
         response.end(ssePayload);
         return;
       }
-      sendJson(response, 200, outPayload, { ...headersBase, 'MCP-Protocol-Version': protocolHeader });
+      sendJson(response, status, outPayload, { ...headersBase, 'MCP-Protocol-Version': protocolHeader });
     } catch (err) {
       if (response.headersSent) { response.destroy(); return; }
+      // The client left, during its upload or while waiting. Nobody is there to answer.
+      if (disconnected || (!controller.signal.aborted && request.destroyed && request.complete === false)) { response.destroy(); return; }
       if (isAbortError(err)) {
+        log('mcp_timeout', { timeoutMs });
         const rpcErr = new RpcError(RPC_CODES.INTERNAL_ERROR, `Request timed out after ${timeoutMs}ms`, { code: 'MCP_TIMEOUT' });
         sendJson(response, 504, formatRpcError(null, rpcErr), headersBase);
         return;
       }
+      log('mcp_http_error', { code: errorCode(err) });
       sendJson(response, 500, formatRpcError(null, err), headersBase);
     } finally {
       clearTimeout(timer);
@@ -244,9 +375,11 @@ export async function createGatewayMcpHttpServer(options = {}) {
   const host = typeof options.host === 'string' && options.host.trim() ? options.host.trim() : '127.0.0.1';
   const port = options.port === undefined ? 0 : Number(options.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new RangeError('Expected an HTTP port from 0 to 65535');
-  const loopbackOnly = options.loopbackOnly ?? LOOPBACK_HOSTS.has(host.toLowerCase());
+  const loopbackBind = LOOPBACK_HOSTS.has(host.toLowerCase());
+  const loopbackOnly = options.loopbackOnly ?? loopbackBind;
+  const anonymousLoopback = loopbackBind && options.anonymousLoopback === true;
   const mcpServer = options.mcpServer ?? createGatewayMcpServer(options);
-  const mcpHandler = createGatewayMcpHttpHandler(mcpServer, { ...options, loopbackOnly });
+  const mcpHandler = createGatewayMcpHttpHandler(mcpServer, { ...options, loopbackOnly, anonymousLoopback });
   const startedAt = Date.now();
 
   const httpServer = createServer(async (request, response) => {
@@ -301,9 +434,14 @@ export async function createGatewayMcpHttpServer(options = {}) {
   const bracketed = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
   const origin = `http://${bracketed}:${boundPort}`;
   let closePromise = null;
+  const drainTimeoutMs = options.drainTimeoutMs ?? 8_000;
   const close = () => (closePromise ??= new Promise(resolveClose => {
-    httpServer.close(() => resolveClose());
-    httpServer.closeIdleConnections?.();
+    // A connection that never sends a request is not idle to Node, so shutdown must not wait for it for ever.
+    const force = setTimeout(() => httpServer.closeAllConnections(), drainTimeoutMs);
+    // Connections turn idle as their last answer goes out.
+    const sweep = setInterval(() => httpServer.closeIdleConnections(), 100);
+    httpServer.close(() => { clearTimeout(force); clearInterval(sweep); resolveClose(); });
+    httpServer.closeIdleConnections();
   }));
 
   return Object.freeze({ server: httpServer, mcpServer, host, port: boundPort, origin, endpoint: `${origin}${MCP_HTTP_PATH}`, close });

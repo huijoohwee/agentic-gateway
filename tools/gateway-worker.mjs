@@ -1,8 +1,14 @@
 // Cloudflare Worker adapter for the shared Gateway router.
-import { createGatewayHandler, MAX_ASSET_BYTES } from './gateway-http.mjs';
+import { createGatewayMcpHttpHandler, MCP_HTTP_PATH } from '../mcp/http.mjs';
+import { createRateLimiter } from '../mcp/rate-limit.mjs';
+import { createGatewayMcpServer } from '../mcp/server.mjs';
+import { createGatewayHandler, logFailure, MAX_ASSET_BYTES } from './gateway-http.mjs';
 
 const MAX_REQUEST_BYTES = 262_144;
 const gatewayByEnv = new WeakMap();
+const mcpByEnv = new WeakMap();
+// One limiter per isolate, even when the runtime passes a new env object for each request.
+const rateLimiter = createRateLimiter();
 
 const PACKAGE_FILES = new Set([
   'references/index.json',
@@ -46,7 +52,7 @@ async function readAsset(env, key) {
   if (!env?.ASSETS || typeof env.ASSETS.fetch !== 'function') {
     throw new Error('Cloudflare ASSETS binding is unavailable');
   }
-  const response = await env.ASSETS.fetch(new Request(`https://gateway-assets.invalid/${key}`));
+  const response = await env.ASSETS.fetch(new Request(`https://gateway-assets.localhost/${key}`));
   if (!response.ok) throw new Error(`Gateway asset is unavailable (${response.status})`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength >= MAX_ASSET_BYTES) throw new RangeError('Gateway asset exceeds the byte budget');
@@ -75,19 +81,41 @@ function createReadOnlyEnv(env) {
   });
 }
 
-async function getGateway(env) {
+function mcpOptionsFor(env) {
+  return {
+    env: createReadOnlyEnv(env),
+    ownersDir: null,
+    omitUnavailableTools: true,
+    rateLimitClient: 'cf-connecting-ip',
+    rateLimiter,
+    readPackageText: createPackageReader(env),
+  };
+}
+
+function requireEnv(env) {
   if (!env || typeof env !== 'object') throw new TypeError('Cloudflare Worker env is required');
+}
+
+// Workers Free allows 10 ms of CPU per request, so a tool request must not wait for the web pages to be prepared.
+function getMcpHandler(env) {
+  requireEnv(env);
+  let handler = mcpByEnv.get(env);
+  if (!handler) {
+    const options = mcpOptionsFor(env);
+    handler = createGatewayMcpHttpHandler(createGatewayMcpServer(options), { logFailure, ...options });
+    mcpByEnv.set(env, handler);
+  }
+  return handler;
+}
+
+async function getGateway(env) {
+  requireEnv(env);
   let pending = gatewayByEnv.get(env);
   if (!pending) {
-    const safeEnv = createReadOnlyEnv(env);
     const readAssetByLabel = label => readAsset(env, assetKeyForLabel(label));
     pending = createGatewayHandler({
       assetReader: readAssetByLabel,
-      mcpOptions: {
-        env: safeEnv,
-        ownersDir: null,
-        readPackageText: createPackageReader(env),
-      },
+      mcpOptions: mcpOptionsFor(env),
     });
     gatewayByEnv.set(env, pending);
     void pending.catch(() => gatewayByEnv.delete(env));
@@ -130,7 +158,8 @@ async function readRequestBody(request) {
 function createNodeRequest(request, body) {
   const listeners = new Map();
   const headers = Object.fromEntries(request.headers.entries());
-  headers.host ??= new URL(request.url).host;
+  const { host, pathname, search } = new URL(request.url);
+  headers.host ??= host;
   let bodyStarted = false;
   let destroyed = false;
 
@@ -140,7 +169,8 @@ function createNodeRequest(request, body) {
 
   const adapted = {
     method: request.method,
-    url: request.url,
+    // The shared router takes the path form that Node supplies, not an absolute URL.
+    url: pathname + search,
     headers,
     on(name, listener) {
       const group = listeners.get(name) ?? new Set();
@@ -229,7 +259,11 @@ function createNodeResponse() {
 
 function requestError(error) {
   const status = error?.status === 413 ? 413 : 400;
-  return new Response(JSON.stringify({ error: status === 413 ? 'request_too_large' : 'invalid_request' }), {
+  return jsonError(status, status === 413 ? 'request_too_large' : 'invalid_request');
+}
+
+function jsonError(status, error) {
+  return new Response(JSON.stringify({ error }), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
@@ -240,6 +274,12 @@ function requestError(error) {
   });
 }
 
+// A refused configuration (for example Tier 2 without caller authentication) answers plainly instead of crashing.
+function unavailable(error) {
+  logFailure('gateway_unavailable', { code: typeof error?.code === 'string' ? error.code : 'GATEWAY_START_FAILED' });
+  return jsonError(503, 'gateway_unavailable');
+}
+
 export default {
   async fetch(request, env) {
     let body;
@@ -248,12 +288,23 @@ export default {
     } catch (error) {
       return requestError(error);
     }
-    const gateway = await getGateway(env);
+    const { pathname, search } = new URL(request.url);
+    let handler;
+    try {
+      handler = pathname === MCP_HTTP_PATH && !search ? getMcpHandler(env) : (await getGateway(env)).handler;
+    } catch (error) {
+      return unavailable(error);
+    }
     const nodeRequest = createNodeRequest(request, body);
     const nodeResponse = createNodeResponse();
-    const handling = gateway.handler(nodeRequest, nodeResponse);
+    const handling = handler(nodeRequest, nodeResponse);
     nodeRequest.startBody();
-    await handling;
+    try {
+      await handling;
+    } catch (error) {
+      logFailure('gateway_http_error', { code: typeof error?.code === 'string' ? error.code.slice(0, 64) : 'Error' });
+      return jsonError(500, 'internal_error');
+    }
     return nodeResponse.toResponse();
   },
 };

@@ -298,7 +298,8 @@ export function buildOpenDataRequest({ provider, operation, params = {} } = {}) 
       }
       query.offset = params.offset;
     }
-    if (params.q !== undefined && params.q !== '') query.q = cleanQueryText(params.q, 160);
+    const text = params.q ?? params.query;
+    if (text !== undefined && text !== '') query.q = cleanQueryText(text, 160);
     if (params.uen !== undefined) {
       const uen = cleanQueryText(params.uen, 16).toUpperCase();
       if (!UEN_RE.test(uen)) throw catalogError('OPEN_DATA_INVALID_UEN', 'UEN must match /^[0-9A-Z]{8,10}$/');
@@ -411,6 +412,8 @@ export function projectOpenDataWire({
   wire,
   limit = 50,
   offset = 0,
+  offsetApplied = false,
+  columnLimit,
   retrievedAt = new Date().toISOString(),
   cached = false,
   nowMs = Date.now(),
@@ -420,6 +423,7 @@ export function projectOpenDataWire({
   if (!source) throw catalogError('OPEN_DATA_UNKNOWN_PROVIDER', `Unknown open-data provider: ${String(provider)}`);
   const cap = Number.isSafeInteger(limit) && limit >= 1 && limit <= 100 ? limit : 50;
   const start = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
+  const columnCap = Number.isSafeInteger(columnLimit) && columnLimit >= 1 ? columnLimit : cap;
 
   let parsed = wire;
   if (typeof wire === 'string') {
@@ -434,6 +438,7 @@ export function projectOpenDataWire({
 
   let records = [];
   let totalCount = 0;
+  let reachable = null;
   let observedPeriod = null;
   let unit = null;
   let sourceId = `${provider}:${operation}`;
@@ -441,8 +446,10 @@ export function projectOpenDataWire({
   if (provider === 'data_gov_sg_ckan') {
     const res = parsed.result ?? {};
     const allRows = Array.isArray(res.records) ? res.records : [];
-    records = allRows.slice(0, cap);
+    // A live query already skipped the offset upstream; a saved payload is paged here.
+    records = offsetApplied ? allRows.slice(0, cap) : allRows.slice(start, start + cap);
     totalCount = Number.isInteger(res.total) ? res.total : allRows.length;
+    if (!offsetApplied) reachable = allRows.length;
     sourceId = String(res.resource_id ?? sourceId);
     const sampleRow = records[0] ?? {};
     observedPeriod = sampleRow.month ?? sampleRow.quarter ?? sampleRow.year ?? null;
@@ -454,6 +461,7 @@ export function projectOpenDataWire({
     } else if (Array.isArray(data.rows)) {
       totalCount = Number.isInteger(data.total) ? data.total : data.rows.length;
       records = data.rows.slice(start, start + cap);
+      reachable = data.rows.length;
     } else {
       records = [data];
       totalCount = 1;
@@ -475,7 +483,7 @@ export function projectOpenDataWire({
       rowNo: r.rowNo ?? null,
       rowText: r.rowText ?? null,
       uom: r.uom ?? unit,
-      columns: Array.isArray(r.columns) ? r.columns.slice(-cap) : [],
+      columns: Array.isArray(r.columns) ? r.columns.slice(-columnCap) : [],
     }));
     const lastCols = rows[0]?.columns;
     if (Array.isArray(lastCols) && lastCols.length > 0) {
@@ -522,7 +530,7 @@ export function projectOpenDataWire({
     totalCount,
     returnedCount: records.length,
     offset: start,
-    hasMore: start + records.length < totalCount,
+    hasMore: records.length > 0 && start + records.length < (reachable ?? totalCount),
     provenance,
     records,
   };

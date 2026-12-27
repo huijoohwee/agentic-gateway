@@ -2,9 +2,9 @@
 
 ## CLI & Transport Modes (`bin/agentic-gateway-mcp.mjs`)
 
-- **Stdio (default)**: `npx -y agentic-gateway --stdio --profile=core`
+- **Stdio (default)**: `node bin/agentic-gateway-mcp.mjs --stdio --profile=core`
   - NDJSON UTF-8 on `stdin`/`stdout`; diagnostics only on `stderr`; `256 KiB` frame cap; `8` max in-flight.
-- **Stateless Streamable HTTP**: `npx -y agentic-gateway --http --host=127.0.0.1 --port=3000 --profile=open-data --enable-open-data`
+- **Stateless Streamable HTTP**: `node bin/agentic-gateway-mcp.mjs --http --host=127.0.0.1 --port=3000 --profile=open-data --enable-open-data`
   - `POST /mcp`: accepts `application/json` (`<= 262,144 B`), responds `200` JSON (or `text/event-stream` when requested) for calls and `202` empty body for notifications.
   - `GET /mcp` & `DELETE /mcp`: returns `405` with `Allow: POST, OPTIONS`.
   - `GET /healthz`: returns `200` `{ status: "ok", transport: "streamable-http", endpoint: "/mcp", profile, toolCount }`.

@@ -4,7 +4,7 @@
 
 ## Design Rules
 
-- **Zero runtime dependencies & $0 cost**: Pure Web-standard JavaScript (`URL`, `TextEncoder`, `Blob`, `FormData`) with zero `node:*` imports in connector modules. Runs offline in browsers, Service Workers, and Node `>=22.22.0`.
+- **Zero runtime dependencies & $0 cost**: Pure Web-standard JavaScript (`URL`, `TextEncoder`, `Blob`, `FormData`) with zero `node:*` imports in connector modules. Runs offline in browsers, Service Workers, and Node `>=22.23.0`.
 - **Standards feature detection over sniffing**: `collectWebAppHostFacts(host)` inspects injected host interfaces without reading `navigator.userAgent`, opening network ports, or triggering permission prompts.
 - **Timestamp-driven multi-input hysteresis**: `createInputModeTracker({ hysteresisMs, now })` implements O(1) active-input prioritization (`touch` / `pen` `>` `keyboard` / `mouse` `>` `gamepad`) without `setTimeout` or `setInterval`. Action handlers remain active for every input method simultaneously.
 

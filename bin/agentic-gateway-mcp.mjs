@@ -24,7 +24,27 @@ Options:
   --args=<json>          JSON object arguments for --call
   -h, --help             Print this usage guide and exit
   -v, --version          Print package version and exit
+
+Environment:
+  AGENTIC_GATEWAY_MCP_BEARER_TOKEN  Bearer token (32-512 characters) required from --http callers;
+                                    --http refuses to start with --enable-tier2 without it
+  AGENTIC_GATEWAY_RATE_LIMIT_CLIENT Limit --http requests per client: "socket", or the header in which
+                                    a trusted proxy puts the client address
 `;
+
+// Exit only after stdout is flushed: process.exit() cuts piped output at the pipe buffer size.
+function finish(text, code = 0) {
+  // A reader that stops early, such as `head`, is normal. Any other write error means the output was lost.
+  const done = error => {
+    if (error && error.code !== 'EPIPE') {
+      process.stderr.write(`agentic-gateway-mcp: cannot write output (${error.code})\n`);
+      process.exit(1);
+    }
+    process.exit(code);
+  };
+  process.stdout.on('error', done);
+  return new Promise(() => process.stdout.write(text, done));
+}
 
 let parsed;
 try {
@@ -57,13 +77,11 @@ try {
 const { values, positionals } = parsed;
 
 if (values.help) {
-  process.stdout.write(USAGE);
-  process.exit(0);
+  await finish(USAGE);
 }
 
 if (values.version) {
-  process.stdout.write(`${packageJson.version}\n`);
-  process.exit(0);
+  await finish(`${packageJson.version}\n`);
 }
 
 if (values.stdio && values.http) {
@@ -93,8 +111,7 @@ try {
   if (values['list-tools']) {
     const server = createGatewayMcpServer(serverOptions);
     const tools = server.listTools();
-    process.stdout.write(`${JSON.stringify({ profile: server.toolRegistry.profile, count: tools.length, tools }, null, 2)}\n`);
-    process.exit(0);
+    await finish(`${JSON.stringify({ profile: server.toolRegistry.profile, count: tools.length, tools }, null, 2)}\n`);
   }
 
   if (values.call !== undefined) {
@@ -126,12 +143,10 @@ try {
       },
     });
     if (response?.error) {
-      process.stdout.write(`${JSON.stringify(response.error)}\n`);
-      process.exit(1);
+      await finish(`${JSON.stringify(response.error)}\n`, 1);
     }
     const result = response?.result ?? {};
-    process.stdout.write(`${JSON.stringify(result.structuredContent ?? result, null, 2)}\n`);
-    process.exit(result.isError ? 1 : 0);
+    await finish(`${JSON.stringify(result.structuredContent ?? result, null, 2)}\n`, result.isError ? 1 : 0);
   }
 
   if (values.http) {
@@ -144,6 +159,7 @@ try {
       ...serverOptions,
       host: values.host ?? process.env.HOST ?? '127.0.0.1',
       port: Number(portStr),
+      logFailure: (event, fields) => process.stderr.write(`${JSON.stringify({ event, ...fields })}\n`),
     });
     let shuttingDown = false;
     const shutdown = () => {
