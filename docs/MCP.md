@@ -131,7 +131,8 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   `gateway://examples/hyperframes/{cards,open-studio}`.
 - **Tier 1 (Default-On Pure Offline Tools — `readOnlyHint: true, destructiveHint: false, idempotentHint: true,
   openWorldHint: false`)**: capability/profile discovery (`gateway.profiles.discover`, `gateway.profiles.list`,
-  `gateway.tools.recommend`), references/presets/CSV-JSON-Markdown serialization, offline open-data catalog/request
+  `gateway.tools.recommend`, which returns `matched: false` and no tools when no rule covers the question),
+  references/presets/CSV-JSON-Markdown serialization, offline open-data catalog/request
   builders/wire projectors, bundled Singapore MRT/LRT rail lookup, local series stats/alignment/correlation, local
   amortisation/stress-test/headroom math, offline Moomoo request builders and response projectors, UCP/ACP
   checkout descriptors and handoff projections, sandbox/test HitPay & Stripe builders,

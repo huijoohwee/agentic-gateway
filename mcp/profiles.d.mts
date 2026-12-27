@@ -12,6 +12,8 @@ export interface ToolRecommendationItem {
 }
 
 export interface ToolRecommendationResult {
+  /** False when no rule covers the question. `recommendations` is then empty. */
+  matched: boolean;
   authority: false;
   deterministic: true;
   llmInvoked: false;
@@ -19,6 +21,10 @@ export interface ToolRecommendationResult {
   recommendedProfile: string;
   workflowChecklist: string[];
   recommendations: ToolRecommendationItem[];
+  /** Present only when `matched` is false. */
+  noMatchReason?: string;
+  /** Present only when `matched` is false: tools for browsing what the Gateway holds, not an answer to the question. */
+  discoveryTools?: string[];
 }
 
 export const GATEWAY_TOOL_PROFILES: readonly GatewayToolProfileDescriptor[];
