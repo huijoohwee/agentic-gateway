@@ -5,6 +5,8 @@ import { MAX_VERIFICATION_REQUESTS } from './cloudflare-deployment.mjs';
 const RECEIPT_V1 = 'agentic-gateway/cloudflare-account/v1';
 const RECEIPT_V2 = 'agentic-gateway/cloudflare-account/v2';
 const FREE_PLANS = ['Workers Free', 'Free Plan', 'Free Website'];
+// Cloudflare lists a $0 website plan with this name and the state "Paid".
+const FREE_WEBSITE = Object.freeze({ id: 'free', public_name: 'Cloudflare Free Plan', state: 'Paid' });
 const R2_PLAN_ID = 'r2_paid';
 // The only accepted metered plan. https://developers.cloudflare.com/r2/pricing/#free-tier
 // Cloudflare bills the average of daily storage peaks. The highest peak of the window can only overstate that.
@@ -63,11 +65,25 @@ function assertR2FreeAllowance({ r2 }, accountId) {
 // A usage component has a unit price even while its usage is free. Anything else with a price is a fixed fee.
 function isFree(sub) {
   const plan = sub?.rate_plan, r2 = plan?.id === R2_PLAN_ID;
-  return (r2 ? ['Provisioned', 'Paid'].includes(sub.state) : sub?.state === 'Provisioned' && FREE_PLANS.includes(plan?.public_name)) &&
+  const website = plan?.id === FREE_WEBSITE.id && plan.public_name === FREE_WEBSITE.public_name && sub.state === FREE_WEBSITE.state;
+  return (r2 ? ['Provisioned', 'Paid'].includes(sub.state)
+    : website || (sub?.state === 'Provisioned' && FREE_PLANS.includes(plan?.public_name))) &&
     sub.price === 0 && Boolean(plan.id) && plan.is_contract === false && plan.externally_managed === false &&
     (sub.component_values === undefined || (Array.isArray(sub.component_values) &&
       sub.component_values.every(component => component?.price === 0 ||
-        (r2 && component?.kind === 'usage' && Number.isFinite(component.price) && component.price > 0))));
+        (r2 && component?.kind === 'usage' && Number.isFinite(component.price) && component.price > 0) ||
+        (component?.price === undefined && (r2 ? isUnpricedR2(component) : website && isIncludedInFreeWebsite(component))))));
+}
+
+// Cloudflare leaves the price out of these components. The subscription price above must still be 0.
+function isUnpricedR2(component) {
+  return typeof component?.name === 'string' && component.name.startsWith('r2') &&
+    (component.kind === 'usage' || component.name === 'r2_ia_enabled');
+}
+
+// A Free website includes three page rules. Any other component that is switched on is an add-on.
+function isIncludedInFreeWebsite(component) {
+  return component?.value === 0 || (component?.name === 'page_rules' && [1, 2, 3].includes(component.value));
 }
 
 // The caller authenticates the account snapshot and fetches the live subscription
@@ -85,9 +101,8 @@ function assertCloudflareFreeAccount({ accountId, subscriptions, allowance, resu
   for (const sub of subscriptions) {
     if (!isFree(sub)) throw new Error(`Cloudflare account has a paid or unverified subscription (${planLabel(sub)})`);
   }
-  if (!subscriptions.some(sub => sub.rate_plan.public_name === 'Workers Free' && sub.rate_plan.id !== R2_PLAN_ID)) {
-    throw new Error('Active Workers Free subscription was not established');
-  }
+  // Cloudflare does not list Workers Free. A paid Workers plan would be listed, and the loop above refuses it.
+  // The receipt states the Workers plan that the dashboard shows, and verifyGatewayFreePlan requires it to be Free.
   const r2Plans = subscriptions.filter(sub => sub.rate_plan.id === R2_PLAN_ID).length;
   if (r2Plans !== (metered ? 1 : 0)) {
     throw new Error(metered ? 'The receipt covers R2, but the account does not have exactly one R2 plan'
