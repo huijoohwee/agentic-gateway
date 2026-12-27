@@ -288,6 +288,12 @@ SHA-256 `1200307f09d5da30c1374d35e0b0a7ba4177fbd59a1de8d9017cb35f47b487be`
 
 SHA-256 `31a9b451df6bc1e001d89b9a60e507d976ed8cae6d4d78a87eebb89734290cbb`
 
+### skill/lifecycle
+
+[agentic-os/skills/lifecycle/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/lifecycle/SKILL.md)
+
+SHA-256 `5eadadab1126d3e9d89698464a14801df752bc640117101327268affd9d3447c`
+
 ### skill/orchestration
 
 [agentic-os/skills/orchestration/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/orchestration/SKILL.md)
