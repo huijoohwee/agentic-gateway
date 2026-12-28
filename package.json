@@ -398,7 +398,7 @@
     "@agentic-base/views-react": "https://codeload.github.com/huijoohwee/agentic-base/tar.gz/dadc550ea021417c21c99691139d801031f62251",
     "@cloudflare/vite-plugin": "2.0.3",
     "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/18b786747aada86515dc76e7fc1912de56df695e",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/e06e4676f260e3a0e61554593511e3857106b6c9",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/c4afab4ba7a0a0adffbca54e2bfa97d793922cb6",
     "cf": "1.1.0",
     "js-yaml": "4.3.2",
     "playwright": "1.62.1",
