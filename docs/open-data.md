@@ -24,3 +24,10 @@
    - Walking and cycling use `highway`, `access`, `foot`, `vehicle`, `bicycle`, `oneway` and `barrier` tags. A specific tag wins over a general one. A closed barrier becomes a dead end on each side for the mode it refuses.
    - `review` accounts for every `highway` way as accepted or excluded by reason: mapped area, unknown kind, no access or missing nodes. Ways with `:conditional` rules are listed because those rules are not evaluated. Turn restrictions, opening hours, gradients, widths and lifts are outside the result.
    - The network carries `© OpenStreetMap contributors` and the ODbL 1.0 licence. A compiled network is a derivative database. Review share-alike and access obligations before publishing it or combining it with other data.
+6. **`agentic-gateway/connectors/social-posts`** (`connectors/social-posts.mjs`):
+   - `createSocialPosts().search({ queries, tags, days, limit, perAuthor, pictured })` reads public posts from Bluesky's post search and Mastodon's hashtag timelines. Neither needs an account, key or fee, and no credential is sent. Each network fails on its own: `networks[].status` is `ok`, `partial`, `busy`, `unavailable` or `not-asked`.
+   - Posts come back with the most reactions first. `reactions` adds likes, reposts, quotes and replies. Neither search reports views. Bluesky matches loosely, so a post is kept only when it holds the whole phrase or every word.
+   - Posts are left out when the author asks not to be shown to signed-out readers, when they are marked sensitive, adult or automated, or when they repeat another post.
+   - `thumbnail(url)` returns one picture from the two networks' own picture hosts, up to 1,000,000 bytes. A host serves it to its own page, so a reader's browser contacts no network.
+   - `socialSearchLinks(text)` builds search addresses for apps that require their own site or a paid or approved API. It requests nothing.
+   - Results stay in memory for 15 minutes and nothing is written to disk. A match on a name is not proof that a post is about that place, and reactions are not evidence of demand. Check each network's terms before republishing a post.
