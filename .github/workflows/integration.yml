@@ -42,8 +42,12 @@ jobs:
             git init -q "$repo"
             git -C "$repo" remote add origin "https://github.com/huijoohwee/$owner.git"
             git -C "$repo" fetch -q --no-tags --depth=1 --filter=blob:none origin "$pin"
-            jq -r --arg owner "$owner" '.[$owner].entries[].path | "/" + .' references/owners.json |
-              git -C "$repo" sparse-checkout set --no-cone --stdin
+            {
+              jq -r --arg owner "$owner" '.[$owner].entries[].path | "/" + .' references/owners.json
+              if [[ "$owner" == "agentic-skills" ]]; then
+                printf '%s\n' '/catalog/skills.json' '/catalog/agents.json'
+              fi
+            } | git -C "$repo" sparse-checkout set --no-cone --stdin
             git -C "$repo" checkout -q --detach FETCH_HEAD
           done
           GIT_NO_LAZY_FETCH=1 npm run references:check -- --owners "$owners"
