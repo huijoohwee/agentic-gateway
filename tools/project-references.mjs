@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { load } from 'js-yaml';
+import { projectPortableCatalogs, readPortableCatalogs } from './refresh-agentic-skills.mjs';
 import { openReferenceIndex } from '../references.mjs';
 import { digest, projectBrowse, readBrowseProjection } from './reference-catalog.mjs';
 
@@ -18,6 +19,7 @@ for (const file of readdirSync(directory, {withFileTypes: true})) {
   if (!file.isFile() || !files.includes(file.name)) throw Error('Unexpected reference package content: ' + file.name);
 }
 const entries = [];
+const dependencies = [];
 const dictionary = new Map();
 for (const [owner, pin] of Object.entries(pins)) {
   if (!/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(owner) || !/^[a-f0-9]{40}$/.test(pin.revision)
@@ -27,6 +29,7 @@ for (const [owner, pin] of Object.entries(pins)) {
     const head = git('rev-parse', 'HEAD').toString().trim();
     if (head !== pin.revision) console.warn(owner + ' HEAD differs from pin: ' + head + ' (pin ' + pin.revision + ')');
   }
+  const portable = owners && owner === 'agentic-skills' ? new Map() : null;
   for (const {id, path, aliases = [], tokens = [], ...extra} of pin.entries) {
     if (Object.keys(extra).length || !path.split('/').every(part => /^[\w-][\w.-]*$/.test(part))) throw Error('Invalid source: ' + id);
     const [kind] = id.split('/');
@@ -34,6 +37,7 @@ for (const [owner, pin] of Object.entries(pins)) {
     const entry = {base, tokens};
     if (owners) {
       const bytes = git('cat-file', 'blob', pin.revision + ':' + path);
+      portable?.set(path, bytes);
       const source = bytes.toString('utf8');
       const metadata = path.endsWith('.md') ? load(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source)?.[1]) : JSON.parse(source);
       if (!metadata) throw Error('Missing owner metadata: ' + id);
@@ -49,6 +53,15 @@ for (const [owner, pin] of Object.entries(pins)) {
       }
     }
     entries.push(entry);
+  }
+  if (portable) {
+    const projection = projectPortableCatalogs({
+      ...readPortableCatalogs(resolve(owners, owner), pin.revision),
+      readSource: path => portable.get(path),
+    });
+    if (JSON.stringify(projection.entries) !== JSON.stringify(pin.entries))
+      throw Error('Portable references differ from the pinned source catalogs');
+    dependencies.push(...projection.dependencies);
   }
 }
 
@@ -67,7 +80,7 @@ if (owners) {
 
 const index = JSON.stringify({schema: 'gateway/reference-index/v1', entries: rows}) + '\n';
 const indexDigest = digest(index);
-const browse = owners ? projectBrowse(entries, indexDigest) : read('browse.json');
+const browse = owners ? projectBrowse(entries, indexDigest, dependencies) : read('browse.json');
 const pin = {indexDigest, ownersDigest: digest(seed), browseDigest: digest(browse)};
 readBrowseProjection(browse, check ? JSON.parse(read('pin.json')) : pin);
 await openReferenceIndex(index, pin);

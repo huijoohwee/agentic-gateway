@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { refreshFromGit, updateAgenticSkillsPin } from '../tools/refresh-agentic-skills.mjs';
+import { projectPortableCatalogs, refreshFromGit, updateAgenticSkillsPin } from '../tools/refresh-agentic-skills.mjs';
 
 const bytes = text => Buffer.from(text);
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -78,6 +78,25 @@ test('projects agent definitions and preserves exact skill references', () => {
     revision: '3'.repeat(40),
     readSource: path => ({ [procedure.path]: bytes('procedure'), [role.path]: bytes('role') })[path],
   }), /Invalid or duplicate catalog agent/u);
+});
+
+test('builds role links only from verified source catalogs and enforces the portable bounds', () => {
+  const a = skill('code-review', 'procedure'), b = skill('review-plan', 'plan');
+  const role = agent('reviewer', 'role', [a.id, b.id]);
+  const inputs = { catalog: catalog([a, b]), agentsCatalog: agentsCatalog([role]),
+    readSource: path => ({ [a.path]: bytes('procedure'), [b.path]: bytes('plan'), [role.path]: bytes('role') })[path] };
+  const projection = projectPortableCatalogs(inputs);
+  assert.deepEqual(projection.dependencies, [
+    { agent: 'agent/reviewer', skill: 'skill/code-review' },
+    { agent: 'agent/reviewer', skill: 'skill/review-plan' },
+  ]);
+  assert.deepEqual(projectPortableCatalogs({ ...inputs, agentsCatalog: null }).dependencies, []);
+  for (const skills of [[], [a.id, a.id], ['absent'], Array.from({ length: 33 }, (_, i) => 'test-' + i)]) {
+    assert.throws(() => projectPortableCatalogs({ ...inputs, agentsCatalog: agentsCatalog([{ ...role, skills }]) }),
+      /Invalid or duplicate catalog agent/u);
+  }
+  assert.throws(() => projectPortableCatalogs({ ...inputs,
+    readSource: path => path === role.path ? bytes('fake') : inputs.readSource(path) }), /do not match/u);
 });
 
 test('reads portable catalogs and bodies from one exact protected Git revision', () => {

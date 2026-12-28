@@ -14,6 +14,10 @@ const source = selection.querySelector('a');
 const selectedTitle = selection.querySelector('span');
 const details = section.querySelector('#reference-details');
 const detailBody = details.querySelector('pre');
+const guidance = section.querySelector('#reference-guidance');
+const purpose = guidance.querySelector('#guidance-summary');
+const coverage = guidance.querySelector('#guidance-coverage');
+const relations = guidance.querySelector('#guidance-relations');
 const sourceLinks = new Map();
 
 const VALID_LAYOUTS = new Set(['table', 'multiDimensional', 'kanban']);
@@ -26,7 +30,7 @@ const columns = [
   { id: 'owner', name: 'Owner', kind: 'select' },
   { id: 'summary', name: 'Description' },
 ];
-const [{ entries }, { descriptions, records }] = await Promise.all(
+const [{ entries }, { descriptions, records, dependencies }] = await Promise.all(
   ['index.json', 'browse.json'].map(async name => {
     const response = await fetch(new URL('./references/' + name, import.meta.url));
     if (!response.ok) throw new Error('Could not load Gateway references: ' + name);
@@ -38,6 +42,16 @@ for (const { id, owner, revision, path } of entries) {
   const encodedPath = path.split('/').map(encodeURIComponent).join('/');
   sourceLinks.set(id, `https://github.com/huijoohwee/${encodeURIComponent(owner)}/blob/${revision}/${encodedPath}`);
 }
+const portable = new Map(entries.filter(entry => ['skill', 'agent'].includes(entry.kind))
+  .map(entry => [entry.id, entry]));
+const declarations = new Map();
+for (const { name, kind, declaration, details } of records) {
+  if (kind !== 'binding' || declaration !== 'Invocation catalog' || !['@agent:', '@skill:'].includes(name)) continue;
+  for (const item of [details.descriptor, ...(details.sharedDescriptors ?? []), ...(details.localDescriptors ?? [])]) {
+    if (item) declarations.set(name.slice(1, -1) + '/' + item.id, item);
+  }
+}
+
 const inventory = [
   ...entries.map(({ id, kind, version }) => ({
     id, name: id, kind, referenceId: id, summary: [version, descriptions[id]].filter(Boolean).join(' · '),
@@ -58,9 +72,12 @@ let exportActions = undefined;
 function computeMatching() {
   const query = search.value.trim().toLowerCase();
   const selectedKind = category.value;
-  const next = inventory.filter(({ kind, name, type, owner, summary }) =>
-    (selectedKind === 'all' || selectedKind === kind) &&
-    [name, type, owner, summary].some(value => value.toLowerCase().includes(query)));
+  const terms = query.split(/\s+/u);
+  const next = inventory.filter(({ kind, name, type, owner, summary }) => {
+    if (selectedKind !== 'all' && selectedKind !== kind) return false;
+    const fields = [name, type, owner, summary].map(value => value.toLowerCase());
+    return terms.every(term => fields.some(value => value.includes(term)));
+  });
   if (query) {
     next.sort((left, right) => Number(right.name.toLowerCase() === query) - Number(left.name.toLowerCase() === query));
   }
@@ -83,7 +100,48 @@ function syncUrlState() {
   }
 }
 
+function showGuidance(entry) {
+  guidance.hidden = !entry;
+  relations.replaceChildren();
+  if (!entry) return;
+  purpose.textContent = descriptions[entry.id] ?? entry.id;
+  const declared = declarations.get(entry.id);
+  const sameSource = declared && (entry.owner === 'agentic-os'
+    ? declared.owner === entry.owner && declared.source === entry.id
+    : declared.owner === 'github.com/huijoohwee/' + entry.owner && declared.source === entry.path);
+  coverage.textContent = !sameSource ? 'No matching source in the pinned OS catalog.'
+    : declared.digest === 'sha256:' + entry.digest ? 'The pinned OS catalog lists the same digest.'
+    : 'The pinned OS catalog lists a different content digest.';
+
+  if (!Array.isArray(dependencies)) {
+    relations.textContent = 'Dependency information unavailable. Refresh the catalog when online.';
+    return;
+  }
+  const role = entry.kind === 'agent';
+  const targets = dependencies.filter(link => (role ? link.agent : link.skill) === entry.id)
+    .map(link => portable.get(role ? link.skill : link.agent));
+  if (!targets.length) return;
+  const label = document.createElement('strong');
+  label.textContent = role ? 'Required skills' : 'Used by';
+  relations.append(label);
+  for (const target of targets) {
+    if (!target || target.kind !== (role ? 'skill' : 'agent')
+      || target.owner !== entry.owner || target.revision !== entry.revision) {
+      relations.append('Reference unavailable');
+      continue;
+    }
+    const link = document.createElement('a');
+    const params = new URLSearchParams({ kind: target.kind, ref: target.id });
+    if (layout !== 'table') params.set('layout', layout);
+    if (layout === 'multiDimensional') params.set('orientation', orientation);
+    link.href = '?' + params + '#gateway-reference-browser';
+    link.textContent = target.id;
+    relations.append(link);
+  }
+}
+
 function applySelectionRecord(record) {
+  showGuidance(portable.get(record.id));
   selectedRowId = record.id;
   selectedTitle.textContent = record.name;
   source.href = sourceLinks.get(record.referenceId) + (record.anchor ? '#' + record.anchor : '');
@@ -111,6 +169,7 @@ function viewState() {
     ...(layout === 'kanban' && { groupByColumnId: 'kind' }),
     ...(layout === 'multiDimensional' && { orientation, onOrientationChange: next => {
       orientation = next;
+      showGuidance(portable.get(selectedRowId));
       dataView.update(viewState());
       syncUrlState();
     } }),
@@ -129,6 +188,7 @@ function toolbarState() {
     status: total + (total === 1 ? ' reference' : ' references'),
     onLayoutChange: next => {
       layout = next;
+      showGuidance(portable.get(selectedRowId));
       dataView.update(viewState());
       controls.update(toolbarState());
       syncUrlState();
@@ -138,6 +198,7 @@ function toolbarState() {
 
 function refreshResults() {
   selectedRowId = null;
+  showGuidance(null);
   selectedTitle.textContent = 'Select a reference to see its pinned source.';
   source.hidden = true;
   details.hidden = true;
