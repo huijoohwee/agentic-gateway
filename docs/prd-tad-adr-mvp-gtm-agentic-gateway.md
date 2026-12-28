@@ -1,14 +1,14 @@
 ---
 title: "Capability gateway — reference implementation: agentic-gateway"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "1.4.2"
-revision: "1.4.2"
-prd_revision: "1.4.2"
-tad_revision: "1.4.2"
-adr_revision: "1.4.2"
-mvp_revision: "1.4.2"
-gtm_revision: "1.4.2"
-date: "2026-12-25"
+version: "1.4.3"
+revision: "1.4.3"
+prd_revision: "1.4.3"
+tad_revision: "1.4.3"
+adr_revision: "1.4.3"
+mvp_revision: "1.4.3"
+gtm_revision: "1.4.3"
+date: "2026-12-28"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
@@ -17,7 +17,7 @@ local_rung: "runtime-ready"
 delivered_rung: "undocumented"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--message-channel"
+worktree_id: "device-0232231d4a19--portable-skill-discovery"
 agent_id: "integration-engineer"
 agenticOsCanvasRenderMode: "2d"
 agenticOsCanvas2dRenderer: "d3"
@@ -53,9 +53,9 @@ Add a read-only Pages export at `/agentic-gateway/` using the existing renderer,
 
 Protected Skills `main` runs `validate.yml`: `check`/`test`, exact SHA pin comparison, then skip if current. On drift it checks catalog digests, updates `owners.json`/projections from pinned Git objects and opens a Gateway PR. Pull requests skip. Publishing needs Gateway Contents/Pull requests write; HTTP 403 blocks `gateway-refresh` and END. After exact merge, rerun validation; `check`, `test` and `gateway-refresh` must pass on one SHA/attempt. END requires one standalone `updated — skills/<slug>/SKILL.md` or `no-change — <reason>` line. Deployment stays separate.
 
-Gateway retains catalog IDs, paths, revisions and digests only; skill bodies stay in Skills.
+Gateway retains pinned metadata and role dependencies. Users can find guidance by task and check the declared source and digest against the pinned OS catalog. Local availability and host permissions remain unverified.
 
-Shared-skill disposition: updated — skills/adlc-closeout/SKILL.md at protected revision a088ae2dadec1f77b260d27b73e6a29662c42251; Gateway stores generated metadata only.
+Shared-skill disposition: no-change — Gateway projects existing source relationships. Portable instructions stay with their owner.
 
 ### Revision delta — 2026-12-25
 
@@ -92,7 +92,7 @@ These scoped pains are request-grounded, not measured economic pain. This increm
 | V6 / F4 | Given manifest pins, references and host facts, when discovered or selected, then native resolver/reference/preset tests pass | Discovery grants no invocation; metadata fallback is not verified body selection; E2 |
 | V7 / F4 | Given the exact candidate and this document, when owner, scope and document checks run, then tests pass and prior implementation bytes remain unchanged | Canonical checkout read-only; one admitted new file; E1, E2, E5 |
 | V8 / follow-on | Given a clean approved environment, when a new operator performs each journey, then steps and elapsed time meet the targets below | Unsatisfied; no Phase 3 sign-off; G1 |
-| V10 / F4 | Given a checked Skills commit, when portable refs refresh, exact catalog paths and digests update Gateway's Skills owner; END records one standalone path or reason; check refresh tests and `npm run references:check` | No body copy, invocation authority, downstream pin, deployment or external calls |
+| V10 / F4 | Verify pinned role and skill references, reject missing links, then search and follow both directions on desktop and mobile offline | Refresh, reference and browser tests. No body copy, host grants or external calls |
 | V11 / F6 | Given signed fixtures, when a delivery is new, repeated, malformed, oversized or wrongly signed, then each message ID reaches the handler once. A bad signature returns 401 and a bad verify token 403. A signed but unusable body returns 200 with a recorded refusal. A failed turn store returns 503 so the provider retries | Accept before acknowledging; same ID with different bytes is refused; zero external calls |
 | V12 / F6 | Given multi-line text, a button or list reply, a shared location, unsupported media, or a sender with no phone number, when projected, then the turn carries its kind, content, time, message ID, sender key and whether the conversation still awaits its first reply | Nothing is dropped silently; unsupported kinds are named; no message content or address in logs |
 | V13 / F6 | Given text, up to three buttons, up to ten list rows or a location request, when built, then the request is valid for a phone or a business-scoped recipient | Over-limit fields are refused by name before dispatch |
@@ -133,7 +133,7 @@ Exact source base `B0` and candidate `K0` resolve in Grounding; source paths are
 | T6 local transfer | `transfer/record-export.mjs`: `serializeRecordView`, `downloadRecordView`; existing browser-file helpers | Reuse; operator accepts local files and controls retention; CSV/JSON/Markdown only, not an XLSX serializer | V1, V4 / E1–E3 / dev-proven |
 | T7 consumer handoff | Existing Base relational, Sheets relational/typed-cell, Graph document contracts at SRC2–SRC4 | Reuse without pin changes; consumers own local persistence and presentation; assurance role checks fidelity | V5 / E4 / dev-proven for selected rehearsal only |
 | T8 static Pages export | `tools/build-pages.mjs`: allowlisted export, source revision and per-file hashes; Graph route/header/artifact owner | Reuse one read-only projection at `/agentic-gateway/`; no API, provider call, Worker deployment, or consumer pin; Pages release requires separate authority and rollback evidence | V9 / local artifact and smoke readback only |
-| T9 portable Skills refresh | `tools/refresh-agentic-skills.mjs`; `references.mjs` | Project only catalog-listed IDs/paths from an exact checked protected source revision; no skill bodies or invocation authority | V10 / refresh tests and reference gate / candidate-only |
+| T9 portable Skills refresh | `tools/refresh-agentic-skills.mjs`, `tools/project-references.mjs`, `tools/reference-view.mjs` | Derive role links from one protected revision and compare source digests with pinned OS declarations | V10 / refresh, projection and browser tests |
 | T10 channel turn | Extend `connectors/whatsapp-webhook.mjs`, `tools/gateway-http.mjs` | One normalized turn per message ID; this route alone reads up to the provider's 3 MB and answers 413 above it | V11–V12 / E10 / dev-proven |
 | T11 reply builders | New `connectors/whatsapp-interactive.mjs`, called by `connectors/whatsapp-cloud.mjs` | Multi-line text, buttons, lists and location request; phone or business-scoped recipient | V13 / E10 / dev-proven |
 | T12 reply gate | New `connectors/message-channel.mjs` | Window, opt-out, handoff, one automatic reply per turn, one from a person, and monthly reservation before any send | V14 / E10 / dev-proven |

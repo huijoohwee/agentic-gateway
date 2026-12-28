@@ -16,6 +16,11 @@ export function updateAgenticSkillsPin({ owners, catalog, agentsCatalog = null, 
   if (!isRecord(owners) || !revisionPattern.test(revision ?? '') || typeof readSource !== 'function') {
     throw new TypeError('A valid owners object, source revision, and source reader are required');
   }
+  const { entries } = projectPortableCatalogs({ catalog, agentsCatalog, readSource });
+  return { ...owners, [ownerName]: { revision, entries } };
+}
+
+export function projectPortableCatalogs({ catalog, agentsCatalog = null, readSource }) {
   if (!exactKeys(catalog, ['schema', 'version', 'skills']) || catalog.schema !== 'agentic-skills/catalog/v1'
     || !/^\d+\.\d+\.\d+$/u.test(catalog.version ?? '') || !Array.isArray(catalog.skills) || !catalog.skills.length) {
     throw new TypeError('Unsupported agentic-skills catalog');
@@ -23,7 +28,7 @@ export function updateAgenticSkillsPin({ owners, catalog, agentsCatalog = null, 
   const ids = new Set(), paths = new Set();
   const skills = catalog.skills.map(skill => {
     const { id, description, path, sizeBytes, sha256 } = skill ?? {};
-    if (!contentIdPattern.test(id ?? '') || path !== `skills/${id}/SKILL.md`
+    if (typeof id !== 'string' || !contentIdPattern.test(id) || path !== `skills/${id}/SKILL.md`
       || !exactKeys(skill, ['id', 'description', 'path', 'sizeBytes', 'sha256'])
       || typeof description !== 'string' || !description.trim()
       || ids.has(id) || paths.has(path) || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1
@@ -38,7 +43,7 @@ export function updateAgenticSkillsPin({ owners, catalog, agentsCatalog = null, 
     }
     return { id: `skill/${id}`, path };
   });
-  const knownSkills = new Set(catalog.skills.map(skill => skill.id));
+  const dependencies = [];
   const agents = agentsCatalog === null ? [] : (() => {
     if (!exactKeys(agentsCatalog, ['schema', 'version', 'agents']) || agentsCatalog.schema !== 'agentic-skills/agents/v1'
       || !/^\d+\.\d+\.\d+$/u.test(agentsCatalog.version ?? '') || !Array.isArray(agentsCatalog.agents)
@@ -48,13 +53,14 @@ export function updateAgenticSkillsPin({ owners, catalog, agentsCatalog = null, 
     const agentIds = new Set(), agentPaths = new Set();
     return agentsCatalog.agents.map(agent => {
       const { id, description, path, sizeBytes, sha256, skills: skillIds } = agent ?? {};
-      if (!contentIdPattern.test(id ?? '') || path !== `agents/${id}/AGENT.md`
+      if (typeof id !== 'string' || !contentIdPattern.test(id) || path !== `agents/${id}/AGENT.md`
         || !exactKeys(agent, ['id', 'description', 'path', 'sizeBytes', 'sha256', 'skills'])
         || typeof description !== 'string' || !description.trim()
         || agentIds.has(id) || agentPaths.has(path) || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1
         || sizeBytes >= 8192 || !/^[a-f0-9]{64}$/u.test(sha256 ?? '')
-        || !Array.isArray(skillIds) || new Set(skillIds).size !== skillIds.length
-        || skillIds.some(skillId => !knownSkills.has(skillId))) {
+        || !Array.isArray(skillIds) || skillIds.length < 1 || skillIds.length > 32
+        || new Set(skillIds).size !== skillIds.length
+        || skillIds.some(skillId => !ids.has(skillId))) {
         throw new TypeError(`Invalid or duplicate catalog agent: ${id ?? '<missing>'}`);
       }
       agentIds.add(id);
@@ -63,10 +69,11 @@ export function updateAgenticSkillsPin({ owners, catalog, agentsCatalog = null, 
       if (!Buffer.isBuffer(bytes) || bytes.length !== sizeBytes || digest(bytes) !== sha256) {
         throw new Error(`Source bytes do not match the agent catalog: ${path}`);
       }
+      for (const skill of skillIds) dependencies.push({ agent: `agent/${id}`, skill: `skill/${skill}` });
       return { id: `agent/${id}`, path };
     });
   })();
-  return { ...owners, [ownerName]: { revision, entries: [...skills, ...agents] } };
+  return { entries: [...skills, ...agents], dependencies };
 }
 
 function git(repository, ...args) {
@@ -77,6 +84,25 @@ function sourceObject(repository, revision, path) {
   const mode = git(repository, 'ls-tree', '--format=%(objectmode) %(objecttype)', revision, '--', path).toString().trim();
   if (mode !== '100644 blob') throw new Error(`Pinned source must be a regular Git file: ${path}`);
   return git(repository, 'show', `${revision}:${path}`);
+}
+
+export function readPortableCatalogs(sourceRoot, revision) {
+  const parseCanonicalCatalog = (path, bytes) => {
+    if (bytes.length > 256 * 1024) throw new Error(`Oversized catalog: ${path}`);
+    const value = JSON.parse(bytes.toString('utf8'));
+    if (!Buffer.from(`${JSON.stringify(value, null, 2)}\n`, 'utf8').equals(bytes)) {
+      throw new Error(`Pinned catalog is not canonical JSON: ${path}`);
+    }
+    return value;
+  };
+  const catalog = parseCanonicalCatalog('catalog/skills.json', sourceObject(sourceRoot, revision, 'catalog/skills.json'));
+  const agentCatalogMode = git(sourceRoot, 'ls-tree', '--format=%(objectmode) %(objecttype)', revision,
+    '--', 'catalog/agents.json').toString().trim();
+  const agentsCatalog = agentCatalogMode === '' ? null
+    : agentCatalogMode === '100644 blob'
+      ? parseCanonicalCatalog('catalog/agents.json', sourceObject(sourceRoot, revision, 'catalog/agents.json'))
+      : (() => { throw new Error('Pinned agent catalog must be a regular Git file'); })();
+  return { catalog, agentsCatalog };
 }
 
 export function refreshFromGit({ gatewayRoot, sourceRepository, revision }) {
@@ -95,20 +121,7 @@ export function refreshFromGit({ gatewayRoot, sourceRepository, revision }) {
   } catch {
     throw new Error('Source revision is not in the checked out protected portable-content history');
   }
-  const parseCanonicalCatalog = (path, bytes) => {
-    const value = JSON.parse(bytes.toString('utf8'));
-    if (!Buffer.from(`${JSON.stringify(value, null, 2)}\n`, 'utf8').equals(bytes)) {
-      throw new Error(`Pinned catalog is not canonical JSON: ${path}`);
-    }
-    return value;
-  };
-  const catalog = parseCanonicalCatalog('catalog/skills.json', sourceObject(sourceRoot, revision, 'catalog/skills.json'));
-  const agentCatalogMode = git(sourceRoot, 'ls-tree', '--format=%(objectmode) %(objecttype)', revision,
-    '--', 'catalog/agents.json').toString().trim();
-  const agentsCatalog = agentCatalogMode === '' ? null
-    : agentCatalogMode === '100644 blob'
-      ? parseCanonicalCatalog('catalog/agents.json', sourceObject(sourceRoot, revision, 'catalog/agents.json'))
-      : (() => { throw new Error('Pinned agent catalog must be a regular Git file'); })();
+  const { catalog, agentsCatalog } = readPortableCatalogs(sourceRoot, revision);
   const ownersPath = resolve(gatewayRoot, 'references/owners.json');
   const priorText = readFileSync(ownersPath, 'utf8');
   const owners = JSON.parse(priorText);

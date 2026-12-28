@@ -140,6 +140,9 @@ test('shared reference views support desktop and mobile annotation, deep links, 
         assert.equal(await page.locator('#reference-selection span').textContent(), 'skill/canvas');
         assert.ok((await source.getAttribute('href')).endsWith('/skills/canvas/SKILL.md'));
 
+        assert.match(await page.locator('#guidance-coverage').textContent(), /No matching source/u);
+        assert.equal(await page.locator('#guidance-relations a').count(), 0);
+
         // URL-only Web Share Target payloads remain visible as safe outbound links.
         const sharedUrl = 'https://example.com/shared';
         const unsafeTitle = '<img src=x onerror=alert(1)>';
@@ -182,6 +185,37 @@ test('shared reference views support desktop and mobile annotation, deep links, 
         assert.ok(swState.scope.endsWith('/'));
         assert.ok(swState.cachedCount >= 17, `Expected >= 17 precached PWA assets, got ${swState.cachedCount}`);
 
+        // Inspect the role offline, then follow its dependency in both directions through the PWA.
+        await context.setOffline(true);
+        await category.selectOption('agent');
+        await search.fill('plan REVIEW');
+        const role = table.getByRole('row').filter({ hasText: 'agent/code-reviewer' });
+        if (profile.hasTouch) await role.tap();
+        else await role.press('Enter');
+        const guidance = page.getByRole('region', { name: 'Portable guidance' });
+        assert.match(await guidance.textContent(), /Required skills/u);
+        assert.match(await guidance.textContent(), /Your host checks availability and controls access/u);
+        assert.match(await guidance.textContent(), /pinned OS catalog lists the same digest/u);
+        const follow = async (id, kind) => {
+          const link = guidance.getByRole('link', { name: id, exact: true });
+          assert.ok((await link.boundingBox()).height >= 44);
+          if (profile.hasTouch) await link.tap();
+          else await link.press('Enter');
+          await picker.waitFor();
+          await page.locator('#reference-selection span').getByText(id, { exact: true }).waitFor();
+          assert.equal(await category.inputValue(), kind);
+          assert.equal(await search.inputValue(), '');
+          assert.equal(new URL(page.url()).searchParams.get('ref'), id);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+        };
+        await follow('skill/code-review', 'skill');
+        assert.match(await guidance.textContent(), /Used by/u);
+        assert.match(await page.locator('#guidance-summary').textContent(), /bounded change/u);
+        assert.match(await source.getAttribute('href'), /skills\/code-review\/SKILL\.md$/u);
+        await follow('agent/code-reviewer', 'agent');
+        await search.fill('no such role');
+        assert.equal(await guidance.isVisible(), false);
+        assert.equal(await guidance.getByRole('link').count(), 0);
         assert.deepEqual(errors, []);
         assert.deepEqual(outside, []);
       } finally {

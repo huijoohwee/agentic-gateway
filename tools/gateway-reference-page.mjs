@@ -89,6 +89,7 @@ export function renderReferenceBrowserHtml(entries, {
 <main>
 <h1>Gateway references</h1>
 <nav aria-label="Reference resources">
+<a href="#gateway-reference-browser">Browse references</a>
 <a href="#gateway-integrations">Integrations</a>
 <a href="#gateway-commerce">Commerce</a>
 <a href="${localRoute(basePath, '/references/index.json')}">Reference index</a>
@@ -108,6 +109,7 @@ ${renderIntegrationSections()}
 <option value="route-dictionary">Dictionaries</option>
 <option value="parameter">Parameters</option>
 <option value="skill">Skills</option>
+<option value="agent">Agent roles</option>
 <option value="command">/ Commands</option>
 <option value="binding">@ Bindings</option>
 <option value="semantic"># Tags</option>
@@ -122,6 +124,12 @@ ${renderIntegrationSections()}
   ${selectionTargetAttribute}="gateway-reference-views"></section>
 <p id="reference-selection"><span aria-live="polite">Select a reference to see its pinned source.</span>
 <a hidden>Open pinned source</a></p>
+<section id="reference-guidance" aria-label="Portable guidance" hidden>
+<p id="guidance-summary"></p>
+<p id="guidance-coverage"></p>
+<p>Advisory only. Your host checks availability and controls access.</p>
+<div id="guidance-relations"></div>
+</section>
 <details id="reference-details" hidden><summary>Owner declaration</summary><pre></pre></details>
 <section id="reference-view" aria-label="Reference data viewport" tabindex="0"
   ${selectionTargetAttribute}="gateway-reference-data"></section>

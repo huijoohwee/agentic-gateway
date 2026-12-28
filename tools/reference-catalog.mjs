@@ -84,14 +84,14 @@ function projectInvocationEntries({ base: { id: referenceId }, metadata }) {
   return records;
 }
 
-export function projectBrowse(documents, indexDigest) {
+export function projectBrowse(documents, indexDigest, dependencies) {
   const descriptions = Object.fromEntries(documents.flatMap(({ base, metadata }) => {
     const description = metadata.description ?? metadata['rdfs:comment'] ?? metadata.title ?? metadata['rdfs:label'];
     return typeof description === 'string' ? [[base.id, description]] : [];
   }));
   const invocation = documents.find(({ base }) => base.id === 'command-catalog/invocation');
   const records = [...projectDictionaryEntries(documents), ...projectInvocationEntries(invocation)];
-  const bytes = JSON.stringify({schema, indexDigest, descriptions, records}) + '\n';
+  const bytes = JSON.stringify({schema, indexDigest, descriptions, records, dependencies}) + '\n';
   if (Buffer.byteLength(bytes) >= maxBytes) throw new RangeError('Reference browse projection exceeds its byte budget');
   return bytes;
 }
