@@ -62,12 +62,15 @@ export function hashtagOf(name) {
   return fold(String(name ?? '')).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 100);
 }
 
+// These scripts put no space between words, so a name can only be found inside the sentence.
+const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+
 /** Whether a text holds every term as whole words, ignoring case and accents. */
 export function mentions(text, terms) {
   const words = ` ${fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
   return terms.every(term => {
     const wanted = fold(term).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    return Boolean(wanted) && words.includes(` ${wanted} `);
+    return Boolean(wanted) && words.includes(UNSPACED.test(wanted) ? wanted : ` ${wanted} `);
   });
 }
 
@@ -137,7 +140,7 @@ function readBluesky(item) {
 
 function readMastodon(item) {
   const account = item?.account, at = Date.parse(item?.created_at ?? ''), url = httpsUrl(item?.url);
-  if (!account || !url || !Number.isFinite(at) || item.visibility !== 'public' || item.sensitive || item.spoiler_text || account.bot || account.noindex) return null;
+  if (!account?.acct || !item.id || !url || !Number.isFinite(at) || item.visibility !== 'public' || item.sensitive || item.spoiler_text || account.bot || account.noindex) return null;
   const media = item.media_attachments?.[0], picture = thumbnailUrl(media?.preview_url ?? item.card?.image), text = plainText(item.content);
   return post({
     id: `mastodon-${String(item.id).replace(/[^0-9]/g, '')}`,
@@ -145,13 +148,18 @@ function readMastodon(item) {
     url,
     text: shorten(text),
     searchText: text,
-    author: { name: shorten(String(account.display_name || account.username || 'Unknown')), handle: `@${account.acct ?? account.username}` },
+    author: { name: shorten(String(account.display_name || account.username || 'Unknown')), handle: `@${account.acct}` },
     postedAt: new Date(at).toISOString(),
     likes: count(item.favourites_count),
     reposts: count(item.reblogs_count) + count(item.quotes_count),
     replies: count(item.replies_count),
     picture: picture ? { url: picture, kind: !media ? 'link' : media.type === 'image' ? 'photo' : 'video', alt: shorten(String(media?.description ?? '')) } : null,
   });
+}
+
+// People write these records, so one that is malformed is left out and never hides the rest.
+function readSafely(read, item) {
+  try { return read(item); } catch { return null; }
 }
 
 /** Searches in other apps that need their own site. Nothing is requested until a person opens one. */
@@ -181,7 +189,7 @@ export function createSocialPosts({ fetchImpl = globalThis.fetch, now = () => Da
       const { data } = await client.getJson({ origin: SOCIAL_NETWORKS[network].origin, ttlMs: SOCIAL_POST_LIMITS.cacheMs, ...request });
       const items = network === 'bluesky' ? data?.posts : data;
       if (!Array.isArray(items)) fail('SOCIAL_POSTS_UNEXPECTED_REPLY', 'The network changed its reply');
-      return items.map(read).filter(item => item && accept(item));
+      return items.map(item => readSafely(read, item)).filter(item => item && accept(item));
     }));
     const failed = replies.filter(reply => reply.status === 'rejected');
     const status = !failed.length ? 'ok' : failed.length < replies.length ? 'partial'

@@ -55,6 +55,16 @@ test('posts whose author or label asks for care are left out', async () => {
   assert.deepEqual(result.posts.map(item => item.id), ['bluesky-did:plc:a-fine']);
 });
 
+test('one malformed record is left out and never hides the rest', async () => {
+  const odd = [null, 1, {}, bluesky('labels', 'laksa', { labels: { val: 'porn' } }), bluesky('facets', 'laksa', { record: { text: 'laksa', createdAt: '2026-12-20T01:00:00Z', facets: {} } }),
+    bluesky('images', 'laksa', { embed: { images: [null] } })];
+  const { posts } = host(url => url.hostname === 'api.bsky.app' ? json({ posts: [...odd, bluesky('fine', 'laksa')] })
+    : json([null, {}, mastodon('8', 'no account', { account: {} }), mastodon('9', 'fine')]));
+  const result = await posts.search({ queries: [{ words: ['laksa'] }], tags: ['laksa'] });
+  assert.deepEqual(result.posts.map(item => item.id).sort(), ['bluesky-did:plc:a-fine', 'mastodon-9']);
+  assert.deepEqual(result.networks.map(item => item.status), ['ok', 'ok']);
+});
+
 test('repeats, busy authors and posts without a picture can be left out', async () => {
   const picture = { embed: { external: { thumb: THUMB, title: 'Laksa' } } }, author = { handle: 'one.example' };
   const { posts } = host(url => url.hostname === 'api.bsky.app' ? json({ posts: [
@@ -104,6 +114,7 @@ test('names, words and links are read the way people write them', () => {
   assert.equal(hashtagOf('People’s Park Food Centre'), 'peoplesparkfoodcentre');
   assert.equal(mentions('Café at People’s Park, Singapore!', ["people's park", 'cafe']), true);
   assert.equal(mentions('Singaporean food', ['singapore']), false);
+  assert.equal(mentions('今天去2007饮食中心吃饭', ['2007饮食中心']), true, 'Chinese has no spaces between words');
   assert.deepEqual(socialSearchLinks('Laksa & kopi').map(item => item.label), ['TikTok', 'Instagram', 'YouTube', 'Reddit']);
   assert.ok(socialSearchLinks('Laksa & kopi').every(item => item.url.endsWith('=Laksa%20%26%20kopi')));
 });
