@@ -301,6 +301,10 @@
       "types": "./connectors/open-data-sg-network.d.mts",
       "default": "./connectors/open-data-sg-network.mjs"
     },
+    "./connectors/social-posts": {
+      "types": "./connectors/social-posts.d.mts",
+      "default": "./connectors/social-posts.mjs"
+    },
     "./connectors/osm-street-network": {
       "types": "./connectors/osm-street-network.d.mts",
       "default": "./connectors/osm-street-network.mjs"
