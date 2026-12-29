@@ -31,6 +31,8 @@ const SELF_HOSTED_MAX_ARG_BYTES = 64_000;
 // Self-hosted endpoints are untrusted third-party servers; cap wall-clock below the
 // global 30s reservation so a slow/hanging host cannot exhaust the grant window.
 const SELF_HOSTED_CALL_TIMEOUT_MS = 10_000;
+// Hosts with their own reviewed contract are not reachable through the generic path.
+const DEDICATED_HOSTS = new Set(['api.x.com']);
 
 function requireValue(ok, reason) {
   if (!ok) throw new Error(reason);
@@ -101,9 +103,12 @@ function bindProvider(binding) {
     return { provider, scope: binding.advertiserId, advertiserId: binding.advertiserId, endpoint: 'https://business-api.tiktok.com/open_api/v1.3/', tools: tiktokAssetTools, reserve };
   }
   if (provider === 'self-hosted-mcp') {
-    fields(binding, ['provider', 'endpoint', 'tools', 'reserve']);
+    fields(binding, ['provider', 'endpoint', 'tools', 'readOnly', 'reserve']);
     requireValue(typeof binding.endpoint === 'string' && /^https:\/\//.test(binding.endpoint) &&
-      binding.endpoint.length <= SELF_HOSTED_ENDPOINT_MAX, 'MCP_ENDPOINT_REQUIRED');
+      binding.endpoint.length <= SELF_HOSTED_ENDPOINT_MAX && URL.canParse(binding.endpoint), 'MCP_ENDPOINT_REQUIRED');
+    const host = new URL(binding.endpoint).hostname.toLowerCase().replace(/\.+$/, '');
+    requireValue(!DEDICATED_HOSTS.has(host), 'MCP_DEDICATED_PROVIDER_REQUIRED');
+    requireValue(binding.readOnly === true, 'MCP_READ_ONLY_REQUIRED');
     requireValue(Array.isArray(binding.tools) && binding.tools.length > 0 &&
       binding.tools.length <= SELF_HOSTED_MAX_TOOLS, 'MCP_TOOLS_REQUIRED');
     requireValue(
@@ -269,10 +274,23 @@ function rpcReply(text, id, stream) {
   return result;
 }
 
+// Epoch seconds when a rate-limited caller may try again, or undefined.
+function retryAt(response) {
+  if (response.status !== 429) return undefined;
+  const seconds = name => {
+    const value = response.headers.get(name)?.trim();
+    return value && /^\d{1,11}$/.test(value) ? Number(value) : undefined;
+  };
+  const reset = seconds('x-rate-limit-reset');
+  if (reset !== undefined) return reset;
+  const after = seconds('retry-after');
+  return after === undefined ? undefined : Math.ceil(Date.now() / 1000) + after;
+}
+
 async function readReply(response, id) {
   if (!response.ok) {
     response.body?.cancel().catch(() => {});
-    throw Object.assign(new Error('MCP_HTTP_ERROR'), {status: response.status});
+    throw Object.assign(new Error('MCP_HTTP_ERROR'), {status: response.status, retryAt: retryAt(response)});
   }
   const reader = response.body?.getReader();
   requireValue(reader, 'MCP_MISSING_RESPONSE');

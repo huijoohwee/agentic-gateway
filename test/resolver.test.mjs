@@ -182,7 +182,7 @@ test('byteplus-supabase binds region/workspace/branch, pins read_only URL, and i
 test('self-hosted-mcp binds arbitrary HTTPS endpoint, host-pinned allowlist, and passes arguments through', async () => {
   const endpoint = 'https://mcp.example.com/functions/v1/mcp';
   const sent = [];
-  const binding = {provider: 'self-hosted-mcp', endpoint, tools: ['whoami', 'list_records'], reserve: freeGrant};
+  const binding = {provider: 'self-hosted-mcp', endpoint, tools: ['whoami', 'list_records'], readOnly: true, reserve: freeGrant};
   const gateway = await createHostedMcpGateway([binding], {
     fetchImpl(url, options) {
       const wire = JSON.parse(options.body);

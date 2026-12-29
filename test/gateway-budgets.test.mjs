@@ -55,6 +55,7 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'open-data/public-catalog': 'open-data-catalog.mjs',
   'data/lark-base-database': 'lark-base-database.mjs',
   'ads/tiktok-ads': 'tiktok-ads.mjs',
+  'social/x-mcp': 'x-mcp.mjs',
 });
 
 function trackedAndAuthoredFiles() {
@@ -156,7 +157,7 @@ test('self-hosted-mcp call is bounded by an AbortSignal deadline below the 30s r
   });
   const gateway = await createHostedMcpGateway([{
     provider: 'self-hosted-mcp', endpoint: 'https://mcp.example.com/mcp',
-    tools: ['whoami'], reserve: freeGrant,
+    tools: ['whoami'], readOnly: true, reserve: freeGrant,
   }], {
     fetchImpl(_url, {signal}) {
       assert.ok(signal instanceof AbortSignal);

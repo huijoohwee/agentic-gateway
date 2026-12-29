@@ -440,5 +440,39 @@
     },
     "schemaDigest": "36d1fda98e963c9254da977ec4ef35fe106d7957c372bf7e253e32ea59665b8c",
     "revision": "47934d2e07ebe0d55b95617dd39d9dd1b82d8b64"
+  },
+  {
+    "id": "social/x-mcp",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "Read-only X MCP tool arguments or draft post text",
+    "output": "Offline X MCP request preview with an estimated price, or a post link for a person to open",
+    "mode": "read",
+    "fidelity": "provider-json",
+    "locality": "device",
+    "features": [
+      "offline-request-preview",
+      "read-only-allowlist",
+      "pinned-fields",
+      "price-estimate",
+      "post-intent-link"
+    ],
+    "losses": [
+      "requests are previews only; this connector sends nothing to X",
+      "the price estimate uses published prices and grants no reservation",
+      "a post link must be reviewed and posted by a person",
+      "writes, messages, calls and livestreams are not included"
+    ],
+    "routes": [
+      "offline"
+    ],
+    "requirements": {
+      "offline": [
+        "web-standard-runtime"
+      ]
+    },
+    "schemaDigest": "597ba5f5d685f8d9f310c13607e2e7b9ba6c6eaeedf30600ea4c00f802b2dbfc",
+    "revision": "4e97b0c392eac631d3d8000a778f0a335262b963"
   }
 ]

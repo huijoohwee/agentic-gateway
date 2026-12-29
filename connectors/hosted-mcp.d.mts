@@ -32,7 +32,7 @@ export type HostedMcpBinding =
   | { provider: 'tiktok-ads'; advertiserId: string; reserve: HostedMcpReserve }
   | { provider: 'tiktok-adlib'; reserve: HostedMcpReserve }
   | { provider: 'tiktok-asset'; advertiserId: string; reserve: HostedMcpReserve }
-  | { provider: 'self-hosted-mcp'; endpoint: string; tools: readonly string[]; reserve: HostedMcpReserve }
+  | { provider: 'self-hosted-mcp'; endpoint: string; tools: readonly string[]; readOnly: true; reserve: HostedMcpReserve }
   | {
       provider: 'google-maps';
       projectId?: string;

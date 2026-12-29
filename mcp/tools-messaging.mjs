@@ -23,8 +23,45 @@ const TIER2_SEND_ANNOTATIONS = createToolAnnotations({
   openWorldHint: true,
 });
 
+const X_MCP_ACTIONS = Object.freeze({
+  describe: [],
+  build_request: ['tool', 'arguments'],
+  post_intent: ['text', 'url', 'hashtags'],
+});
+
+async function inspectXMcp({ action, ...input }, refusal) {
+  const extra = Object.keys(input).find(key => !X_MCP_ACTIONS[action].includes(key));
+  if (extra) throw refusal('X_MCP_INVALID_ARGUMENTS', `${extra} is not used by ${action}`);
+  const x = await import('../connectors/x-mcp.mjs');
+  if (action === 'describe') return { networkDispatched: false, descriptor: x.xMcp, clientConfig: x.xMcpClientConfig() };
+  return action === 'build_request' ? x.buildXMcpRequest(input) : x.xPostIntent(input);
+}
+
+const HOSTED_FAILURES = Object.freeze({ 401: 'HOSTED_MCP_UNAUTHORIZED', 403: 'HOSTED_MCP_FORBIDDEN', 429: 'HOSTED_MCP_RATE_LIMITED' });
+
+/** Names the class of an upstream HTTP failure without its body. Other errors pass through. */
+export function hostedMcpFailure(error) {
+  if (error?.message !== 'MCP_HTTP_ERROR' || !Number.isInteger(error.status)) return error;
+  const { status, retryAt } = error;
+  const code = HOSTED_FAILURES[status] ?? (status >= 500 && status <= 599 ? 'HOSTED_MCP_UNAVAILABLE' : null);
+  if (!code) return error;
+  const when = status === 429 && Number.isSafeInteger(retryAt) && retryAt > 0 && retryAt < 8.64e12
+    ? `; try again after ${new Date(retryAt * 1000).toISOString()}` : '';
+  return Object.assign(new Error(`Hosted MCP answered ${status}${when}`), { code });
+}
+
 export function buildWhatsAppTikTokTier1Specs({ spec, obj, str, dynamicBag, refusal }) {
   return [
+    spec('gateway.x_mcp.inspect', 'Inspect X MCP Reads and Prepare X Posts',
+      'Offline only: describe the bounded read-only X MCP contract, preview one read with its estimated X price, or build a post link that a person reviews and posts.',
+      obj({
+        action: { type: 'string', enum: Object.keys(X_MCP_ACTIONS), description: 'describe, build_request or post_intent.' },
+        tool: str(64, { description: 'X read tool for build_request, from describe.' }),
+        arguments: { ...dynamicBag, description: 'Arguments of that X tool, for build_request.' },
+        text: str(560, { description: 'Post text for post_intent, up to 280 characters.' }),
+        url: str(2048, { description: 'Optional https link for post_intent.' }),
+        hashtags: { type: 'array', maxItems: 4, items: str(100), description: 'Optional hashtags for post_intent.' },
+      }, ['action']), TIER1_ANNOTATIONS, args => inspectXMcp(args, refusal)),
     spec('gateway.whatsapp_cloud.describe', 'Describe WhatsApp Cloud API Tool',
       'Inspect the bounded WhatsApp Cloud API tool catalog, scope, and read/write contract without network I/O.',
       obj({ tool: { type: 'string', enum: [...whatsappCloudTools] } }), TIER1_ANNOTATIONS, async args => args.tool
