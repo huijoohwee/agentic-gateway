@@ -14,6 +14,7 @@ export const OSM_BUSINESS_CATEGORIES = Object.freeze({
   cafe: category('Cafés', { amenity: ['cafe'] }),
   restaurant: category('Restaurants', { amenity: ['restaurant'] }),
   'fast-food': category('Fast food', { amenity: ['fast_food'] }),
+  'food-court': category('Food courts', { amenity: ['food_court'] }),
   bar: category('Bars and pubs', { amenity: ['bar', 'pub'] }),
   bakery: category('Bakeries and sweets', { shop: ['bakery', 'pastry', 'confectionery'] }),
   grocery: category('Groceries and fresh food', { shop: ['convenience', 'supermarket', 'greengrocer', 'butcher', 'seafood'] }),
