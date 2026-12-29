@@ -29,7 +29,7 @@ agent_id: "integration-engineer"
 load_policy: "on-demand"
 guideline_revision: "3.6.0"
 source_docs:
-  - "huijoohwee.github.io@63cbee844f496692b0f84a9c7e89a5be43cc8927:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+  - "gateway://references/entry/guideline%2Fprd-tad-adr-mvp-gtm"
   - "agentic-gateway@3d6ab86d5867739b019804af5befc99fbfd90b97:docs/prd-tad-adr-mvp-gtm-agentic-gateway.md"
 agenticOsCanvasRenderMode: "2d"
 agenticOsCanvas2dRenderer: "local-svg"
@@ -433,7 +433,7 @@ Operations: Integration Engineering owns schema and price drift. The provider's 
 
 | Input | Owner and revision | Use |
 |---|---|---|
-| Authoring rules | `huijoohwee.github.io@63cbee844f496692b0f84a9c7e89a5be43cc8927`, guidelines 3.6.0, templates 1.6.1 | Structure |
+| Authoring rules | `huijoohwee.github.io@63cbee844f496692b0f84a9c7e89a5be43cc8927`, guidelines 3.6.0, templates 1.6.1. Gateway reference `guideline/prd-tad-adr-mvp-gtm` still pins 3.5.2 | Structure |
 | Gateway source | `agentic-gateway@3d6ab86d5867739b019804af5befc99fbfd90b97` | T1–T8 |
 | Parent record | `portable-capability-gateway@1.4.3`, SHA-256 `7ed3fb10aa26fc46114f08a5907ce688b56eab6cd46e58fabb9e5848ffa5cb7d` | ADR-3 and reservation contract |
 | Consumer | `msme-launch@6d064bf23684395191f8c7542380d14792c0333e`, pinned to `agentic-gateway@5f8f557393ff5dec011bfd207c4b7f96df17ceab` | `scripts/social-posts.mjs`, `scripts/prospects.mjs` |
