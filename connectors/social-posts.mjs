@@ -10,6 +10,8 @@ export const SOCIAL_POST_LIMITS = Object.freeze({
   cacheMs: 900_000,
   timeoutMs: 10_000,
   thumbnailMaxBytes: 1_000_000,
+  clipMaxBytes: 40_000_000,
+  clipSeconds: 12,
 });
 
 export const SOCIAL_NETWORKS = Object.freeze({
@@ -20,8 +22,15 @@ export const SOCIAL_NETWORKS = Object.freeze({
 const THUMBNAIL_PREFIXES = Object.freeze([
   'https://cdn.bsky.app/img/feed_thumbnail/plain/',
   'https://video.bsky.app/watch/',
+  'https://video.cdn.bsky.app/hls/',
   'https://files.mastodon.social/',
 ]);
+// A Bluesky clip is a playlist of short parts on its own hosts. A Mastodon clip is one MP4 file.
+const CLIP_PLAYLIST = /^https:\/\/video\.bsky\.app\/watch\/[A-Za-z0-9:%._-]+\/[a-z0-9]+\/playlist\.m3u8$/;
+const CLIP_FILE = /^https:\/\/files\.mastodon\.social\/[A-Za-z0-9/_.-]+\.mp4$/;
+const CLIP_PART = /^https:\/\/(?:video\.bsky\.app\/watch|video\.cdn\.bsky\.app\/hls)\/[A-Za-z0-9:%._/-]+\.ts(?:\?[A-Za-z0-9=&._-]*)?$/;
+const PLAYLIST_TYPE = 'application/vnd.apple.mpegurl';
+const PLAYLIST_MAX_BYTES = 100_000;
 const THUMBNAIL_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
 const BLUESKY_LIMIT = 50;
 const MASTODON_LIMIT = 30;
@@ -105,6 +114,12 @@ export function thumbnailUrl(value) {
   return href && THUMBNAIL_PREFIXES.some(prefix => href.startsWith(prefix)) ? href : null;
 }
 
+/** The address of a clip or of one part of it when this connector reads it, or null. */
+export function clipUrl(value) {
+  const href = httpsUrl(value);
+  return href && [CLIP_PLAYLIST, CLIP_FILE, CLIP_PART].some(pattern => pattern.test(href)) ? href : null;
+}
+
 const post = fields => Object.freeze({ ...fields, reactions: fields.likes + fields.reposts + fields.replies });
 
 function blueskyPicture(embed) {
@@ -115,6 +130,8 @@ function blueskyPicture(embed) {
   const url = thumbnailUrl(value);
   return url ? { url, kind, alt: shorten(String(media.images?.[0]?.alt ?? media.items?.[0]?.alt ?? media.alt ?? '')) } : null;
 }
+
+const clipOf = value => (clipUrl(value) ? { url: clipUrl(value) } : null);
 
 function readBluesky(item) {
   const author = item?.author, record = item?.record;
@@ -135,6 +152,7 @@ function readBluesky(item) {
     reposts: count(item.repostCount) + count(item.quoteCount),
     replies: count(item.replyCount),
     picture: blueskyPicture(item.embed),
+    clip: clipOf((item.embed?.media ?? item.embed)?.playlist),
   });
 }
 
@@ -154,6 +172,7 @@ function readMastodon(item) {
     reposts: count(item.reblogs_count) + count(item.quotes_count),
     replies: count(item.replies_count),
     picture: picture ? { url: picture, kind: !media ? 'link' : media.type === 'image' ? 'photo' : 'video', alt: shorten(String(media?.description ?? '')) } : null,
+    clip: ['video', 'gifv'].includes(media?.type) ? clipOf(media.url) : null,
   });
 }
 
@@ -229,13 +248,15 @@ export function createSocialPosts({ fetchImpl = globalThis.fetch, now = () => Da
     ]);
     signal?.throwIfAborted?.();
 
-    const ids = new Set(), texts = new Set(), authors = new Map(), posts = [];
+    const ids = new Set(), texts = new Set(), pictures = new Set(), authors = new Map(), posts = [];
     const ranked = answers.flatMap(answer => answer.posts).filter(item => recent(item) && (!pictured || item.picture))
       .sort((a, b) => b.reactions - a.reactions || Date.parse(b.postedAt) - Date.parse(a.postedAt) || (a.id < b.id ? -1 : 1));
     for (const { searchText, ...item } of ranked) {
       const words = fold(item.text), author = `${item.network} ${item.author.handle}`, already = authors.get(author) ?? 0;
-      if (ids.has(item.id) || words && texts.has(words) || already >= perAuthor) continue;
-      ids.add(item.id); texts.add(words); authors.set(author, already + 1);
+      // Bluesky names a picture by its content, so the same one in two posts ends the same way.
+      const picture = item.network === 'bluesky' && item.picture?.kind !== 'video' ? item.picture?.url.split('/').at(-1) : item.picture?.url;
+      if (ids.has(item.id) || words && texts.has(words) || pictured && pictures.has(picture) || already >= perAuthor) continue;
+      ids.add(item.id); texts.add(words); pictures.add(picture); authors.set(author, already + 1);
       posts.push(Object.freeze(item));
       if (posts.length === limit) break;
     }
@@ -245,32 +266,94 @@ export function createSocialPosts({ fetchImpl = globalThis.fetch, now = () => Da
     });
   }
 
-  /** One picture named by a search result. Any other address, type or size is refused. */
-  async function thumbnail(value, { signal } = {}) {
-    const url = thumbnailUrl(value);
-    if (!url) fail('SOCIAL_POSTS_PICTURE_REFUSED', 'That picture is not on a host this connector reads');
-    const deadline = AbortSignal.timeout(SOCIAL_POST_LIMITS.timeoutMs);
-    const response = await fetchImpl(url, {
-      method: 'GET', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
-      headers: { Accept: 'image/webp,image/jpeg,image/png' }, signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-    });
-    const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-    if (!response.ok || !THUMBNAIL_TYPES.has(type)) {
-      response.body?.cancel?.().catch(() => {});
-      fail('SOCIAL_POSTS_PICTURE_UNAVAILABLE', `The picture is unavailable (${response.status})`);
-    }
+  const timed = signal => { const deadline = AbortSignal.timeout(SOCIAL_POST_LIMITS.timeoutMs); return signal ? AbortSignal.any([signal, deadline]) : deadline; };
+  const request = (url, headers, signal, redirect) => fetchImpl(url, {
+    method: 'GET', redirect, credentials: 'omit', referrerPolicy: 'no-referrer', headers, signal,
+  });
+  /** Reads one address. The network may move it once, and only to an address that is allowed too. */
+  async function follow(url, headers, signal, allowed, code) {
+    const response = await request(url, headers, signal, 'manual');
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+    const to = response.headers.get('location');
+    let next = null;
+    try { next = to && allowed(new URL(to, url)); } catch { /* An address that cannot be read is refused below. */ }
+    if (!next) refuse(response, code, 'That moved to an address this connector does not read');
+    response.body?.cancel?.().catch(() => {});
+    return request(next, headers, signal, 'error');
+  }
+  const typeOf = response => (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  function refuse(response, code, message) {
+    response.body?.cancel?.().catch(() => {});
+    fail(code, message);
+  }
+  async function readAll(response, max, code, message) {
     const parts = [];
     let size = 0;
     for await (const part of response.body) {
       size += part.byteLength;
-      if (size > SOCIAL_POST_LIMITS.thumbnailMaxBytes) fail('SOCIAL_POSTS_PICTURE_TOO_LARGE', 'The picture is too large');
+      if (size > max) fail(code, message);
       parts.push(part);
     }
     const bytes = new Uint8Array(size);
     let offset = 0;
     for (const part of parts) { bytes.set(part, offset); offset += part.byteLength; }
-    return { type, bytes };
+    return bytes;
   }
 
-  return Object.freeze({ search, thumbnail });
+  /** One picture named by a search result. Any other address, type or size is refused. */
+  async function thumbnail(value, { signal } = {}) {
+    const url = thumbnailUrl(value);
+    if (!url) fail('SOCIAL_POSTS_PICTURE_REFUSED', 'That picture is not on a host this connector reads');
+    const response = await follow(url, { Accept: 'image/webp,image/jpeg,image/png' }, timed(signal), thumbnailUrl, 'SOCIAL_POSTS_PICTURE_REFUSED'), type = typeOf(response);
+    if (!response.ok || !THUMBNAIL_TYPES.has(type)) refuse(response, 'SOCIAL_POSTS_PICTURE_UNAVAILABLE', `The picture is unavailable (${response.status})`);
+    return { type, bytes: await readAll(response, SOCIAL_POST_LIMITS.thumbnailMaxBytes, 'SOCIAL_POSTS_PICTURE_TOO_LARGE', 'The picture is too large') };
+  }
+
+  async function playlist(url, signal) {
+    const response = await request(url, { Accept: PLAYLIST_TYPE }, signal, 'error');
+    if (!response.ok || typeOf(response) !== PLAYLIST_TYPE) refuse(response, 'SOCIAL_POSTS_CLIP_UNAVAILABLE', `The clip is unavailable (${response.status})`);
+    return new TextDecoder().decode(await readAll(response, PLAYLIST_MAX_BYTES, 'SOCIAL_POSTS_CLIP_UNAVAILABLE', 'The clip’s playlist is too long')).split(/\r?\n/);
+  }
+
+  /**
+   * A clip for a preview. A file returns its stream, for the byte range asked for. A playlist returns parts, which are the
+   * addresses of its first seconds at the smallest size. Ask for each part the same way. The caller serves both to its own page.
+   */
+  async function clip(value, { range, signal } = {}) {
+    const url = clipUrl(value);
+    if (!url || range !== undefined && !/^bytes=\d{1,12}-\d{0,12}$/.test(range)) fail('SOCIAL_POSTS_CLIP_REFUSED', 'That clip is not one this connector reads');
+    const until = timed(signal);
+    if (CLIP_PLAYLIST.test(url)) {
+      const sizes = await playlist(url, until), choices = sizes.flatMap((line, index) => {
+        const width = /^#EXT-X-STREAM-INF:.*?\bBANDWIDTH=(\d+)/.exec(line)?.[1];
+        return width && sizes[index + 1] ? [{ width: Number(width), path: sizes[index + 1] }] : [];
+      }).sort((a, b) => a.width - b.width);
+      const chosen = choices.length ? httpsUrl(new URL(choices[0].path, url)) : null;
+      if (!chosen?.startsWith(url.slice(0, -'playlist.m3u8'.length))) fail('SOCIAL_POSTS_CLIP_UNAVAILABLE', 'The clip’s playlist changed');
+      const lines = await playlist(chosen, until), parts = [];
+      let seconds = 0;
+      for (let index = 0; index < lines.length && seconds < SOCIAL_POST_LIMITS.clipSeconds; index += 1) {
+        const length = Number(/^#EXTINF:([\d.]+)/.exec(lines[index])?.[1]);
+        const part = length > 0 && length <= 30 && lines[index + 1] ? clipUrl(new URL(lines[index + 1], chosen)) : null;
+        if (part && CLIP_PART.test(part)) { parts.push({ url: part, seconds: length }); seconds += length; }
+      }
+      if (!parts.length) fail('SOCIAL_POSTS_CLIP_UNAVAILABLE', 'The clip has no part to play');
+      return { type: PLAYLIST_TYPE, parts };
+    }
+    const wanted = CLIP_FILE.test(url) ? 'video/mp4' : 'video/mp2t', headers = { Accept: wanted, ...(range ? { Range: range } : {}) };
+    // The deadline covers the first answer. A page then reads the file as slowly as it plays.
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), SOCIAL_POST_LIMITS.timeoutMs);
+    const open = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+    try {
+      const part = value => { const href = clipUrl(value); return href && CLIP_PART.test(href) ? href : null; };
+      const response = await follow(url, headers, open, wanted === 'video/mp2t' ? part : () => null, 'SOCIAL_POSTS_CLIP_REFUSED');
+      const contentRange = response.headers.get('content-range'), length = Number(response.headers.get('content-length')) || null;
+      const total = Number(/\/(\d+)$/.exec(contentRange ?? '')?.[1]) || length;
+      if (![200, 206].includes(response.status) || typeOf(response) !== wanted) refuse(response, 'SOCIAL_POSTS_CLIP_UNAVAILABLE', `The clip is unavailable (${response.status})`);
+      if (!total || total > SOCIAL_POST_LIMITS.clipMaxBytes) refuse(response, 'SOCIAL_POSTS_CLIP_TOO_LARGE', 'The clip is too large');
+      return { type: wanted, status: response.status, length, contentRange, body: response.body };
+    } finally { clearTimeout(timer); }
+  }
+
+  return Object.freeze({ search, thumbnail, clip });
 }

@@ -29,6 +29,7 @@
    - Posts come back with the most reactions first. `reactions` adds likes, reposts, quotes and replies. Neither search reports views. Bluesky matches loosely, so a post is kept only when it holds the whole phrase or every word.
    - Posts are left out when the author asks not to be shown to signed-out readers, when they are marked sensitive, adult or automated, or when they repeat another post.
    - `thumbnail(url)` returns one picture from the two networks' own picture hosts, up to 1,000,000 bytes. A host serves it to its own page, so a reader's browser contacts no network.
+   - `clip(url, { range })` returns a post's clip for a preview, from the same two networks. A Mastodon clip is an MP4 stream of up to 40,000,000 bytes, by byte range. A Bluesky clip is a list of `parts`: its first 12 seconds at the smallest size, each read with another `clip` call. The host writes a playlist for its own page. A browser without HLS playback keeps the picture.
    - `socialSearchLinks(text)` builds search addresses for apps that require their own site or a paid or approved API. It requests nothing.
    - Results stay in memory for 15 minutes and nothing is written to disk. A match on a name is not proof that a post is about that place, and reactions are not evidence of demand. Check each network's terms before republishing a post.
 7. **`agentic-gateway/connectors/osm-businesses`** (`connectors/osm-businesses.mjs`):
