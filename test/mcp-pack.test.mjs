@@ -14,6 +14,7 @@ import {
   MCP_SUITE_FILES,
   applyGatewayMcpPackageManifest,
 } from '../mcp/package-manifest.mjs';
+import { withNpmEntry } from '../tools/add-npm-entry.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = rel => readFileSync(join(root, rel), 'utf8');
@@ -93,8 +94,11 @@ test('server.json satisfies Official MCP Registry contract and syncs version wit
     source: 'github',
   });
 
-  assert.ok(Array.isArray(srv.packages) && srv.packages.length === 1);
-  const [npmPkg] = srv.packages;
+  assert.equal(srv.packages, undefined, 'the release adds the npm entry after publishing; until then the name is not ours');
+  const released = withNpmEntry(srv, pkg);
+  assert.deepEqual({ ...released, packages: undefined }, { ...srv, packages: undefined });
+  assert.equal(released.packages.length, 1);
+  const [npmPkg] = released.packages;
   assert.equal(npmPkg.registryType, 'npm');
   assert.equal(npmPkg.registryBaseUrl, 'https://registry.npmjs.org');
   assert.equal(npmPkg.identifier, pkg.name);
@@ -109,6 +113,22 @@ test('server.json satisfies Official MCP Registry contract and syncs version wit
 
   const saltEnv = npmPkg.environmentVariables.find(v => v.name === 'HITPAY_WEBHOOK_SALT');
   assert.ok(saltEnv && saltEnv.isSecret === true);
+
+  assert.throws(() => withNpmEntry(released, pkg), /already names a registry package/);
+  assert.throws(() => withNpmEntry(srv, { ...pkg, version: '9.9.9' }), /Version drift/);
+  assert.throws(() => withNpmEntry(srv, { ...pkg, mcpName: 'io.github.other/name' }), /mcpName/);
+});
+
+test('the release step writes the npm entry into server.json once and refuses a second run', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-gateway-npm-entry-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const file of ['server.json', 'package.json']) cpSync(join(root, file), join(dir, file));
+  const run = () => execFileSync(process.execPath, [join(root, 'tools/add-npm-entry.mjs')], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+  run();
+  const written = readFileSync(join(dir, 'server.json'), 'utf8');
+  assert.deepEqual(JSON.parse(written), withNpmEntry(readJson('server.json'), readJson('package.json')));
+  assert.throws(run, /already names a registry package/);
+  assert.equal(readFileSync(join(dir, 'server.json'), 'utf8'), written);
 });
 
 test('docs/MCP.md enforces <= 12,000 UTF-8 bytes, <= 120 chars/line, and required sections', () => {
@@ -170,7 +190,10 @@ test('.gitignore and .github/workflows/release-mcp.yml enforce hygiene and OIDC 
   assert.doesNotMatch(workflow, /releases\/latest\//, 'release tools must be pinned');
   assert.match(workflow, /PUBLISHER_SHA256: [0-9a-f]{64}$/m);
   assert.match(workflow, /sha256sum --check --strict/);
-  assert.ok(workflow.indexOf('sha256sum --check') < workflow.indexOf('npm publish --provenance'), 'verify release tools before publishing');
+  const steps = ['sha256sum --check', 'npm publish --provenance', 'node tools/add-npm-entry.mjs', '/mcp-publisher" publish'];
+  const order = steps.map(step => workflow.indexOf(step));
+  assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)),
+    'verify release tools, publish to npm, add the entry, then register');
 });
 
 test('every declared .d.mts file matches its .mjs runtime value exports 1-to-1', async () => {

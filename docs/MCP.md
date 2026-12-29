@@ -165,5 +165,6 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   `agentic-skills` at an exact revision and is read on demand through
   `gateway://references/entry/skill%2Fcode-review` when `--owners` points to a local workspace containing the
   pinned checkout. Gateway verifies the returned bytes against the index digest and performs no fetch. The
-  `io.github.huijoohwee/agentic-gateway` manifest remains in `server.json` (`stdio`; add a remote once one is public),
-  `plugins/agentic-gateway`, `.claude-plugin`, `.cursor-plugin`, and `.mcp.json`.
+  `io.github.huijoohwee/agentic-gateway` manifest remains in `server.json` (add a remote once one is public),
+  `plugins/agentic-gateway`, `.claude-plugin`, `.cursor-plugin`, and `.mcp.json`. `server.json` names no npm package:
+  the release workflow adds it from `tools/npm-package-entry.json` after `npm publish` succeeds.

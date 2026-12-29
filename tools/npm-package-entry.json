@@ -1,0 +1,132 @@
+{
+  "registryType": "npm",
+  "registryBaseUrl": "https://registry.npmjs.org",
+  "runtimeHint": "npx",
+  "transport": {
+    "type": "stdio"
+  },
+  "packageArguments": [
+    {
+      "type": "named",
+      "name": "--stdio",
+      "description": "Run newline-delimited JSON-RPC 2.0 MCP server over stdin/stdout (default)",
+      "isRequired": false
+    },
+    {
+      "type": "named",
+      "name": "--http",
+      "description": "Run stateless Streamable HTTP MCP server on /mcp and /healthz",
+      "isRequired": false
+    },
+    {
+      "type": "named",
+      "name": "--host",
+      "description": "Bind host for --http mode (default 127.0.0.1)",
+      "isRequired": false
+    },
+    {
+      "type": "named",
+      "name": "--port",
+      "description": "Bind port for --http mode (default 3000)",
+      "isRequired": false
+    },
+    {
+      "type": "named",
+      "name": "--profile",
+      "description": "Filter exposed tools by profile (all, core, open-data, environment, economy, commerce, mobility, spatial, presets)",
+      "isRequired": false
+    },
+    {
+      "type": "named",
+      "name": "--enable-open-data",
+      "description": "Enable $0 read-only live public open-data tools",
+      "isRequired": false
+    },
+    {
+      "type": "named",
+      "name": "--owners",
+      "description": "Local workspace directory of owner Git checkouts for SHA-256 reference body reads",
+      "isRequired": false,
+      "format": "filepath"
+    },
+    {
+      "type": "named",
+      "name": "--allow-dev-presets",
+      "description": "Explicitly enable Dev-only prompt presets on prompts/list and prompts/get",
+      "isRequired": false
+    },
+    {
+      "type": "named",
+      "name": "--enable-tier2",
+      "description": "Enable opt-in Tier 2 $0-reserved read-only live tools",
+      "isRequired": false
+    }
+  ],
+  "environmentVariables": [
+    {
+      "name": "AGENTIC_GATEWAY_PROFILE",
+      "description": "Default MCP tool profile filter when --profile is omitted",
+      "isRequired": false,
+      "isSecret": false,
+      "choices": [
+        "all",
+        "core",
+        "open-data",
+        "environment",
+        "economy",
+        "commerce",
+        "mobility",
+        "spatial",
+        "presets"
+      ]
+    },
+    {
+      "name": "AGENTIC_GATEWAY_ENABLE_OPEN_DATA",
+      "description": "Set to 1 to enable $0 read-only live public open-data tools",
+      "isRequired": false,
+      "isSecret": false
+    },
+    {
+      "name": "AGENTIC_GATEWAY_OWNERS_DIR",
+      "description": "Fallback local directory of owner checkouts when --owners is not passed",
+      "isRequired": false,
+      "isSecret": false
+    },
+    {
+      "name": "AGENTIC_GATEWAY_ALLOW_DEV_PRESETS",
+      "description": "Set to 1 to expose Dev-only prompt presets on prompts/list and prompts/get",
+      "isRequired": false,
+      "isSecret": false
+    },
+    {
+      "name": "AGENTIC_GATEWAY_MCP_BEARER_TOKEN",
+      "description": "Bearer token (32 to 512 characters) that HTTP MCP callers must present; required to serve Tier 2 tools over HTTP",
+      "isRequired": false,
+      "isSecret": true
+    },
+    {
+      "name": "AGENTIC_GATEWAY_RATE_LIMIT_CLIENT",
+      "description": "Turns on per-client HTTP limits: socket, or the header in which a trusted proxy puts the client address",
+      "isRequired": false,
+      "isSecret": false
+    },
+    {
+      "name": "HITPAY_WEBHOOK_SALT",
+      "description": "Server-side HitPay webhook endpoint HMAC-SHA256 salt for gateway.hitpay.verify_webhook",
+      "isRequired": false,
+      "isSecret": true
+    },
+    {
+      "name": "AGENTIC_GATEWAY_AUDIO_BASE_URL",
+      "description": "Fixed loopback OpenAI-compatible /v1 origin for opt-in Tier 2 local audio tools",
+      "isRequired": false,
+      "isSecret": false
+    },
+    {
+      "name": "AGENTIC_GATEWAY_AUDIO_ZERO_COST",
+      "description": "Set to 1 to confirm the configured local audio endpoint runs at $0.00 cost",
+      "isRequired": false,
+      "isSecret": false
+    }
+  ]
+}
