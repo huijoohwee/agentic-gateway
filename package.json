@@ -305,6 +305,10 @@
       "types": "./connectors/social-posts.d.mts",
       "default": "./connectors/social-posts.mjs"
     },
+    "./connectors/osm-businesses": {
+      "types": "./connectors/osm-businesses.d.mts",
+      "default": "./connectors/osm-businesses.mjs"
+    },
     "./connectors/osm-street-network": {
       "types": "./connectors/osm-street-network.d.mts",
       "default": "./connectors/osm-street-network.mjs"
