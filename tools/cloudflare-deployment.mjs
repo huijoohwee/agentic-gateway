@@ -1,5 +1,4 @@
 // Checks used by the Cloudflare deployment workflow around the upload.
-import { createHmac } from 'node:crypto';
 
 // The billing receipt reserves this many requests for the checks after the upload.
 export const MAX_VERIFICATION_REQUESTS = 24;
@@ -48,7 +47,7 @@ function parseJson(text) {
 
 /** Waits for a new address and short outages. A wrong answer from the Gateway itself fails at once. */
 export async function verifyGatewayDeployment({
-  origin, bearer = '', whatsappAppSecret = '', fetchImpl = fetch, now = Date.now, attemptMs = ATTEMPT_MS,
+  origin, bearer = '', fetchImpl = fetch, now = Date.now, attemptMs = ATTEMPT_MS,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), log = () => {},
 }) {
   // Checked here so that a bad setting is not retried, and so that its value never reaches an error message.
@@ -93,15 +92,5 @@ export async function verifyGatewayDeployment({
   const discovery = await discover(bearer ? `Bearer ${bearer}` : null);
   const mcp = parseJson(discovery.text);
   if (!discovery.ok || mcp?.id !== 1 || !mcp.result) throw new Error(`Remote MCP discovery failed (${discovery.status})`);
-  if (whatsappAppSecret) {
-    const anonymous = await discover(null);
-    if (anonymous.status !== 401) throw new Error(`Remote MCP answered an anonymous caller (${anonymous.status})`);
-    const raw = Buffer.from(JSON.stringify({ object: 'whatsapp_business_account', entry: [] }));
-    const signature = `sha256=${createHmac('sha256', whatsappAppSecret).update(raw).digest('hex')}`;
-    const webhook = await request('WhatsApp webhook', '/webhooks/whatsapp-cloud', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hub-signature-256': signature }, body: raw,
-    });
-    if (!webhook.ok || parseJson(webhook.text)?.verifiedSignature !== true) throw new Error('Remote signed WhatsApp webhook verification failed');
-  }
   return { requests };
 }

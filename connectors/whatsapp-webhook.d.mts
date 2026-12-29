@@ -7,6 +7,10 @@ export declare const WHATSAPP_WEBHOOK_ENV: Readonly<{
 }>;
 /** Meta's 3 MB payload limit, read as 3 × 1,024 × 1,024 bytes. */
 export declare const WHATSAPP_WEBHOOK_MAX_BYTES: 3145728;
+export declare const WHATSAPP_ACCOUNT_CHANGE_FIELDS: readonly WhatsAppAccountChangeField[];
+export type WhatsAppAccountChangeField = 'message_template_status_update' | 'account_update' | 'phone_number_name_update';
+/** Short provider tokens. A missing or unexpected value is null. */
+export type WhatsAppAccountChange = Readonly<Record<string, string | null>>;
 
 export declare function verifyWhatsAppWebhookChallenge(input: {
   mode?: string;
@@ -66,6 +70,7 @@ export declare function projectWhatsAppMessages(
   }[];
   statuses: { status: string | null; charged: boolean; errorCode: number | null }[];
   refusals: { code: string; source: Record<string, unknown> }[];
+  changes: { field: WhatsAppAccountChangeField; change: WhatsAppAccountChange }[];
 };
 
 /** The two channel calls the webhook needs. `createMessageChannel` returns them. */

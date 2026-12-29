@@ -9,6 +9,24 @@ export const WHATSAPP_WEBHOOK_ENV = Object.freeze({
 });
 
 const ENCODER = new TextEncoder();
+const CHANGE_TOKEN = /^[A-Z][A-Z0-9_]{0,63}$/u;
+// Account changes the host may see. Phone numbers and display names are left out.
+const CHANGE_FIELDS = Object.freeze({
+  message_template_status_update: Object.freeze({
+    event: CHANGE_TOKEN,
+    message_template_name: /^[a-z0-9_]{1,512}$/u,
+    message_template_language: /^[a-z]{2,3}(?:[_-][A-Z]{2})?$/u,
+    reason: CHANGE_TOKEN,
+  }),
+  account_update: Object.freeze({ event: CHANGE_TOKEN }),
+  phone_number_name_update: Object.freeze({ decision: CHANGE_TOKEN, rejection_reason: CHANGE_TOKEN }),
+});
+export const WHATSAPP_ACCOUNT_CHANGE_FIELDS = Object.freeze(Object.keys(CHANGE_FIELDS));
+
+function accountChange(field, value) {
+  return Object.freeze(Object.fromEntries(Object.entries(CHANGE_FIELDS[field]).map(([key, pattern]) =>
+    [key, typeof value[key] === 'string' && pattern.test(value[key]) ? value[key] : null])));
+}
 
 function reject(code, message = code) {
   throw Object.assign(new Error(message), { code });
@@ -84,6 +102,7 @@ export function projectWhatsAppWebhookPayload(payloadInput) {
         messages,
         statuses,
         errors,
+        ...(typeof change.field === 'string' && Object.hasOwn(CHANGE_FIELDS, change.field) ? { change: accountChange(change.field, value) } : {}),
       }));
       for (const message of messages) {
         if (!message || typeof message !== 'object') continue;
@@ -213,7 +232,12 @@ export function projectWhatsAppMessages(payload) {
   const messages = [];
   const statuses = [];
   const refusals = [];
+  const changes = [];
   for (const entry of payload.entries) {
+    if (entry.change && Object.hasOwn(CHANGE_FIELDS, entry.field)) {
+      changes.push({ field: entry.field, change: accountChange(entry.field, entry.change) });
+      continue;
+    }
     if (entry.field !== 'messages') {
       refusals.push({ code: 'unsupported_field', source: entry });
       continue;
@@ -244,7 +268,7 @@ export function projectWhatsAppMessages(payload) {
       });
     }
   }
-  return { messages, statuses, refusals };
+  return { messages, statuses, refusals, changes };
 }
 
 const UNUSABLE_BODY = new Set(['WHATSAPP_INVALID_WEBHOOK', 'WHATSAPP_UNSUPPORTED_WEBHOOK_OBJECT']);

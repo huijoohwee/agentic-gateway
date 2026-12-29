@@ -239,6 +239,12 @@ const INTENT_RULES = Object.freeze([
     rationale: 'Inspect the read-only X MCP contract, preview a read and its estimated price, or prepare a post link. Nothing is sent.',
   },
   {
+    keywords: ['whatsapp', 'whatsapp business'],
+    profile: 'all',
+    tools: ['gateway.whatsapp_business_tools.setup', 'gateway.whatsapp_cloud.describe'],
+    rationale: 'See how to set up WhatsApp Business in a supported client and inspect the WhatsApp Cloud tools. Nothing is sent.',
+  },
+  {
     keywords: ['csv', 'markdown', 'export', 'table', 'serialize'],
     profile: 'core',
     tools: ['gateway.transfer.serialize_records'],

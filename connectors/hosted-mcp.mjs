@@ -32,7 +32,7 @@ const SELF_HOSTED_MAX_ARG_BYTES = 64_000;
 // global 30s reservation so a slow/hanging host cannot exhaust the grant window.
 const SELF_HOSTED_CALL_TIMEOUT_MS = 10_000;
 // Hosts with their own reviewed contract are not reachable through the generic path.
-const DEDICATED_HOSTS = new Set(['api.x.com']);
+const DEDICATED_HOSTS = new Set(['api.x.com', 'mcp.facebook.com']);
 
 function requireValue(ok, reason) {
   if (!ok) throw new Error(reason);

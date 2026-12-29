@@ -62,6 +62,13 @@ export function buildWhatsAppTikTokTier1Specs({ spec, obj, str, dynamicBag, refu
         url: str(2048, { description: 'Optional https link for post_intent.' }),
         hashtags: { type: 'array', maxItems: 4, items: str(100), description: 'Optional hashtags for post_intent.' },
       }, ['action']), TIER1_ANNOTATIONS, args => inspectXMcp(args, refusal)),
+    spec('gateway.whatsapp_business_tools.setup', 'Describe WhatsApp Business Setup',
+      'Offline only: describe how to set up a WhatsApp Business account with Meta\'s WhatsApp Business Tools MCP in a supported client, and what a Gateway host then needs.',
+      obj({ origin: str(255, { description: 'Optional https origin of the Gateway host, used for the webhook address.' }) }),
+      TIER1_ANNOTATIONS, async args => {
+        const setup = await import('../connectors/whatsapp-business-tools-mcp.mjs');
+        return { ...setup.whatsappSetupHandoff(args), descriptor: setup.whatsappBusinessToolsMcp };
+      }),
     spec('gateway.whatsapp_cloud.describe', 'Describe WhatsApp Cloud API Tool',
       'Inspect the bounded WhatsApp Cloud API tool catalog, scope, and read/write contract without network I/O.',
       obj({ tool: { type: 'string', enum: [...whatsappCloudTools] } }), TIER1_ANNOTATIONS, async args => args.tool
@@ -131,19 +138,23 @@ export function buildWhatsAppTikTokTier2Specs({ spec, obj, dynamicBag, ctx, refu
       'Read phone numbers or message templates for the host-bound account through the WhatsApp Cloud API (Meta Graph API). Never sends a message.',
       obj({
         tool: { type: 'string', enum: [...whatsappCloudReadOnlyTools], description: 'Account data to read.' },
-        arguments: { ...dynamicBag, description: 'Optional limit and after cursor; templates/list also accepts status and category.' },
+        arguments: { ...dynamicBag, description: 'Optional limit and after cursor; templates/list also accepts status, category and name.' },
       }, ['tool']), TIER2_READ_ANNOTATIONS, async (args, signal) => callBoundWhatsAppTool(args, ctx, refusal, signal)),
     spec('gateway.whatsapp_cloud.send', 'Send WhatsApp Message',
-      'Send one message from the host-bound phone number through the WhatsApp Cloud API (Meta Graph API). A sent message cannot be recalled by this tool. Requires confirmSend=true.',
+      'Answer one handed-off WhatsApp turn through the host message channel, inside the 24-hour window and the monthly cap. A sent message cannot be recalled. Requires confirmSend=true.',
       obj({
-        tool: { type: 'string', enum: [...whatsappCloudWriteTools], description: 'Kind of message to send.' },
-        arguments: { ...dynamicBag, description: 'Recipient and content; gateway.whatsapp_cloud.build_request validates the same fields offline.' },
+        turnId: { type: 'string', pattern: '^turn_[0-9a-f]{32}$', description: 'Turn to answer, from the message channel.' },
+        draft: { ...dynamicBag, description: 'Reply draft: { kind: "text" | "buttons" | "list" | "location-request", ...content }.' },
         confirmSend: { type: 'boolean', description: 'Must be true to send.' },
-      }, ['tool', 'arguments']), TIER2_SEND_ANNOTATIONS, async (args, signal) => {
+      }, ['turnId', 'draft']), TIER2_SEND_ANNOTATIONS, async args => {
         if (args.confirmSend !== true) {
           throw refusal('WHATSAPP_SEND_CONFIRMATION_REQUIRED', 'Set confirmSend=true before invoking a WhatsApp send tool');
         }
-        return callBoundWhatsAppTool(args, ctx, refusal, signal);
+        if (typeof ctx.messageChannel?.answer !== 'function') {
+          throw refusal('WHATSAPP_CHANNEL_REQUIRED', 'Give the Gateway host a messageChannel before sending a WhatsApp reply');
+        }
+        const { state, reason, detail } = await ctx.messageChannel.answer(args.turnId, args.draft);
+        return { state, reason, detail };
       }),
     spec('gateway.tiktok_ads.call_readonly', 'Call Read-Only TikTok for Business Tool ($0 Reserved)',
       'Invoke an allowlisted read-only TikTok Marketing API tool (campaign/adgroup/ad/audience/report get) under a host $0 reservation; advertiser_id is host-pinned and mutating tools are hard-blocked.',

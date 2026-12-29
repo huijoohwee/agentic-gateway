@@ -474,5 +474,36 @@
     },
     "schemaDigest": "597ba5f5d685f8d9f310c13607e2e7b9ba6c6eaeedf30600ea4c00f802b2dbfc",
     "revision": "4e97b0c392eac631d3d8000a778f0a335262b963"
+  },
+  {
+    "id": "messaging/whatsapp-business-tools-mcp",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "Optional https origin of a Gateway host",
+    "output": "Offline WhatsApp Business setup steps, webhook address and host variable names",
+    "mode": "read",
+    "fidelity": "provider-json",
+    "locality": "device",
+    "features": [
+      "offline-setup-handoff",
+      "tool-coverage-map",
+      "webhook-address",
+      "zero-cost-policy"
+    ],
+    "losses": [
+      "setup runs in a client that Meta supports; this connector sends nothing to Meta",
+      "the provider server is in beta and its tools may change"
+    ],
+    "routes": [
+      "offline"
+    ],
+    "requirements": {
+      "offline": [
+        "web-standard-runtime"
+      ]
+    },
+    "schemaDigest": "bad2b5579a9baea7380313143a76bd02ffdaec6454a55fa03e698f11f05c5b3c",
+    "revision": "1bc7770b3903a5db6d0d16ef326023805f24861d"
   }
 ]

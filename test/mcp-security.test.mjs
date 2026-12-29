@@ -121,6 +121,7 @@ test('connectors/profiles.json preserves exact Git blob SHA-1 revisions and SHA-
     'data/lark-base-database': 'lark-base-database.mjs',
     'ads/tiktok-ads': 'tiktok-ads.mjs',
     'social/x-mcp': 'x-mcp.mjs',
+    'messaging/whatsapp-business-tools-mcp': 'whatsapp-business-tools-mcp.mjs',
   };
   assert.ok(Array.isArray(profiles) && profiles.length >= 6);
   for (const manifest of profiles) {

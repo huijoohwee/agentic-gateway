@@ -220,7 +220,7 @@ test('V12: messages that cannot become a turn are refused by name', async () => 
     assert.deepEqual(await channel.receive(projectWhatsAppWebhookPayload(delivery(value))), { accepted: 0, replayed: 0, refused: 1 });
     assert.equal(store.snapshot().refusals.at(-1).code, code);
   }
-  assert.equal(projectWhatsAppMessages(projectWhatsAppWebhookPayload(delivery({}, 'account_update'))).refusals[0].code, 'unsupported_field');
+  assert.equal(projectWhatsAppMessages(projectWhatsAppWebhookPayload(delivery({}, 'security'))).refusals[0].code, 'unsupported_field');
   await channel.drain();
   assert.equal(handled.length, 0);
 });
@@ -280,4 +280,29 @@ test('V11: the server resumes stored turns at start, repeats upkeep while idle a
   await gateway.close();
   t.mock.timers.tick(120_000);
   assert.equal(drains, 2, 'upkeep ends with the server');
+});
+
+test('account changes reach the host as bounded events and are not stored', { timeout: 15000 }, async t => {
+  const { store, events, channel } = channelFixture();
+  const { post } = await serve(t, channel);
+  const before = store.snapshot();
+  const cases = [
+    ['message_template_status_update', { event: 'REJECTED', message_template_id: 1, message_template_name: 'order_update', message_template_language: 'en-US', reason: 'INVALID_FORMAT' },
+      { event: 'REJECTED', message_template_name: 'order_update', message_template_language: 'en-US', reason: 'INVALID_FORMAT' }],
+    ['account_update', { event: 'VERIFIED_ACCOUNT', phone_number: '15550100001' }, { event: 'VERIFIED_ACCOUNT' }],
+    ['phone_number_name_update', { display_phone_number: '15550100001', decision: 'REJECTED', requested_verified_name: 'Shop', rejection_reason: 'NAME_FORMAT_UNACCEPTABLE' },
+      { decision: 'REJECTED', rejection_reason: 'NAME_FORMAT_UNACCEPTABLE' }],
+    ['account_update', { event: '15550100001' }, { event: null }],
+  ];
+  for (const [field, value] of cases) {
+    const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '200000000000002', changes: [{ field, value }] }] });
+    const { status, body: answer } = await post(body);
+    assert.deepEqual([status, answer.refused], [200, 0]);
+  }
+  assert.deepEqual(events.map(({ type, field, change }) => [type, field, change]), cases.map(([field, , change]) => ['account_change', field, change]));
+  assert.doesNotMatch(JSON.stringify(events), /15550100001|Shop/u);
+  assert.deepEqual(store.snapshot(), before);
+  for (const field of ['security', 'constructor']) {
+    assert.equal(projectWhatsAppMessages(projectWhatsAppWebhookPayload(delivery({}, field))).refusals[0].code, 'unsupported_field');
+  }
 });

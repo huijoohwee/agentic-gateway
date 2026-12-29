@@ -76,3 +76,10 @@ test('X questions reach the offline X tool', () => {
   }
   assert.equal(recommendGatewayTools('plot y on x').matched, false);
 });
+
+test('WhatsApp questions reach the setup handoff', () => {
+  for (const query of ['set up WhatsApp', 'WhatsApp Business account']) {
+    assert.equal(top(query), 'gateway.whatsapp_business_tools.setup', query);
+    assert.equal(recommendGatewayTools(query).recommendedProfile, 'all');
+  }
+});
