@@ -160,7 +160,7 @@ export async function createGatewayHandler({
     import('../mcp/http.mjs'),
     import('../mcp/server.mjs'),
   ]);
-  const mcpServer = createGatewayMcpServer(mcpOptions);
+  const mcpServer = createGatewayMcpServer(messageChannel ? { ...mcpOptions, messageChannel } : mcpOptions);
   const mcpHandler = createGatewayMcpHttpHandler(mcpServer, {
     logFailure,
     ...mcpOptions,

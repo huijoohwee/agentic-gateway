@@ -56,6 +56,7 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'data/lark-base-database': 'lark-base-database.mjs',
   'ads/tiktok-ads': 'tiktok-ads.mjs',
   'social/x-mcp': 'x-mcp.mjs',
+  'messaging/whatsapp-business-tools-mcp': 'whatsapp-business-tools-mcp.mjs',
 });
 
 function trackedAndAuthoredFiles() {

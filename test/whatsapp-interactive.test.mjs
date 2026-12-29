@@ -139,7 +139,7 @@ test('interactive sends keep the shared send guard, and failed sends expose thei
     fetchImpl: async () => assert.fail('no send without confirmation'),
   });
   await assert.rejects(server.callTool('gateway.whatsapp_cloud.send', {
-    tool: 'messages/request_location', arguments: { ...phone, text: 'Where?' },
+    turnId: `turn_${'a'.repeat(32)}`, draft: { kind: 'location-request', text: 'Where?' },
   }), { code: 'WHATSAPP_SEND_CONFIRMATION_REQUIRED' });
 
   const fail = (status, body) => callWhatsAppCloudTool({

@@ -58,6 +58,8 @@ export interface WhatsAppCloudListArguments {
 export interface WhatsAppCloudTemplateListArguments extends WhatsAppCloudListArguments {
   status?: string;
   category?: string;
+  /** Template name. A live call returns only exact matches from the page. */
+  name?: string;
 }
 
 export interface WhatsAppCloudRequestSpec {

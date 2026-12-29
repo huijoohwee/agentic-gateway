@@ -464,6 +464,7 @@ export function createGatewayToolRegistry(options = {}) {
     openDataHttpClient: options.openDataHttpClient ?? null,
     resourceStore: options.resourceStore ?? null,
     audioAdapter: options.audioAdapter ?? null,
+    messageChannel: options.messageChannel ?? null,
     getAllToolNames: () => allNames,
     getProfileToolNames: () => profileNames,
     getReferences(signal) {

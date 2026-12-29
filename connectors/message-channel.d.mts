@@ -1,5 +1,6 @@
 import type { MessageConversationState, MessageTurnState, MessageTurnStore, MessageUnknownReason } from './message-channel-store.mjs';
 import type { WhatsAppListRow, WhatsAppRecipient, WhatsAppReplyButton } from './whatsapp-interactive.mjs';
+import type { WhatsAppAccountChange, WhatsAppAccountChangeField } from './whatsapp-webhook.mjs';
 
 export declare const MESSAGE_TURN_SCHEMA: 'agentic-gateway/message-turn/v1';
 export declare const MESSAGE_CHANNEL_LIMITS: Readonly<{
@@ -132,6 +133,7 @@ export type MessageChannelEvent = { readonly at: number } & (
   | { readonly type: 'held_failed'; readonly turnId: string; readonly reason: MessageHeldReason }
   | { readonly type: 'sending_closed'; readonly reason: string }
   | { readonly type: 'delivery_failed'; readonly code: number | null }
+  | { readonly type: 'account_change'; readonly field: WhatsAppAccountChangeField; readonly change: WhatsAppAccountChange }
 );
 
 export interface MessageReceipt {
