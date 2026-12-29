@@ -7,6 +7,8 @@ export const SOCIAL_POST_LIMITS: Readonly<{
   cacheMs: 900000;
   timeoutMs: 10000;
   thumbnailMaxBytes: 1000000;
+  clipMaxBytes: 40000000;
+  clipSeconds: 12;
 }>;
 
 export type SocialNetwork = 'bluesky' | 'mastodon';
@@ -25,6 +27,8 @@ export interface SocialPost {
   /** likes + reposts + replies. Neither network reports views. */
   readonly reactions: number;
   readonly picture: { readonly url: string; readonly kind: 'photo' | 'video' | 'link'; readonly alt: string } | null;
+  /** A clip to preview over the picture. Pass its url to clip(). */
+  readonly clip: { readonly url: string } | null;
 }
 
 export interface SocialPostsResult {
@@ -54,6 +58,11 @@ export interface SocialPostsQuery {
 export function hashtagOf(name: string): string;
 export function mentions(text: string, terms: readonly string[]): boolean;
 export function thumbnailUrl(value: unknown): string | null;
+export function clipUrl(value: unknown): string | null;
+
+export type SocialClip =
+  | { type: 'application/vnd.apple.mpegurl'; parts: { url: string; seconds: number }[] }
+  | { type: 'video/mp4' | 'video/mp2t'; status: 200 | 206; length: number | null; contentRange: string | null; body: ReadableStream<Uint8Array> };
 export function socialSearchLinks(text: string): { label: string; url: string }[];
 
 export function createSocialPosts(options?: {
@@ -63,4 +72,5 @@ export function createSocialPosts(options?: {
 }): Readonly<{
   search(query: SocialPostsQuery): Promise<SocialPostsResult>;
   thumbnail(url: string, options?: { signal?: AbortSignal }): Promise<{ type: string; bytes: Uint8Array }>;
+  clip(url: string, options?: { range?: string; signal?: AbortSignal }): Promise<SocialClip>;
 }>;

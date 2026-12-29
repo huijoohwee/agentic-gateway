@@ -65,6 +65,14 @@ test('one malformed record is left out and never hides the rest', async () => {
   assert.deepEqual(result.networks.map(item => item.status), ['ok', 'ok']);
 });
 
+test('a picture grid shows one picture once', async () => {
+  const same = who => ({ embed: { images: [{ thumb: `https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:${who}/bafk1` }] } });
+  const { posts } = host(() => json({ posts: [bluesky('a', 'laksa one', { ...same('a'), likeCount: 2 }), bluesky('b', 'laksa two', same('b'))] }));
+  const ask = pictured => posts.search({ queries: [{ words: ['laksa'] }], pictured }).then(result => result.posts.map(item => item.text));
+  assert.deepEqual(await ask(true), ['laksa one']);
+  assert.deepEqual(await ask(false), ['laksa one', 'laksa two'], 'a list of words keeps both');
+});
+
 test('repeats, busy authors and posts without a picture can be left out', async () => {
   const picture = { embed: { external: { thumb: THUMB, title: 'Laksa' } } }, author = { handle: 'one.example' };
   const { posts } = host(url => url.hostname === 'api.bsky.app' ? json({ posts: [
@@ -107,7 +115,61 @@ test('pictures come only from the networks’ own hosts, by type and size', asyn
     'https://files.mastodon.social.evil.example/a', 'https://files.mastodon.social:8443/a', 'https://u@files.mastodon.social/a', 'https://127.0.0.1/a', null])
     await assert.rejects(posts.thumbnail(url), { code: 'SOCIAL_POSTS_PICTURE_REFUSED' }, String(url));
   assert.equal(calls.length, 3);
+  const still = 'https://video.bsky.app/watch/did%3Aplc%3Aa/bafk1/thumbnail.jpg', cdn = 'https://video.cdn.bsky.app/hls/did:plc:a/bafk1/thumbnail.jpg';
+  const moved = to => host(url => url.href === still ? new Response(null, { status: 302, headers: to ? { Location: to } : {} }) : answers.ok());
+  assert.equal((await moved(cdn).posts.thumbnail(still)).type, 'image/webp', 'a clip’s still picture moves to the delivery host');
+  for (const to of ['https://elsewhere.example/a.jpg', 'http://127.0.0.1/a.jpg', null]) {
+    const other = moved(to); await assert.rejects(other.posts.thumbnail(still), { code: 'SOCIAL_POSTS_PICTURE_REFUSED' }, String(to)); assert.equal(other.calls.length, 1);
+  }
   assert.equal(thumbnailUrl('https://files.mastodon.social/cache/a.jpg'), 'https://files.mastodon.social/cache/a.jpg');
+});
+
+const CLIP = 'https://video.bsky.app/watch/did%3Aplc%3Aa/bafk1/playlist.m3u8', FILE = 'https://files.mastodon.social/media_attachments/files/1/original/a.mp4';
+const playlist = text => new Response(text, { headers: { 'Content-Type': 'application/vnd.apple.mpegurl' } });
+const video = (type, headers = {}, status = 200) => new Response(new Uint8Array([1, 2, 3]), { status, headers: { 'Content-Type': type, 'Content-Length': '3', ...headers } });
+async function bytesOf(body) { return new Uint8Array(await new Response(body).arrayBuffer()); }
+
+test('a post carries its clip only from the networks’ own hosts', async () => {
+  const picture = { type: 'video', preview_url: 'https://files.mastodon.social/a.png' };
+  const { posts } = host(url => url.hostname === 'api.bsky.app' ? json({ posts: [bluesky('a', 'laksa one', { embed: { playlist: CLIP, thumbnail: 'https://video.bsky.app/watch/a/thumbnail.jpg' } }),
+    bluesky('b', 'laksa two', { embed: { playlist: 'https://elsewhere.example/playlist.m3u8' } })] })
+    : json([mastodon('1', 'one', { media_attachments: [{ ...picture, url: FILE }] }), mastodon('2', 'two', { media_attachments: [{ ...picture, type: 'audio', url: FILE }] })]));
+  const result = await posts.search({ queries: [{ words: ['laksa'] }], tags: ['laksa'], limit: 9 });
+  assert.deepEqual(Object.fromEntries(result.posts.map(item => [item.text, item.clip?.url ?? null])), { 'laksa one': CLIP, 'laksa two': null, one: FILE, two: null });
+});
+
+test('a playlist clip gives its first seconds at the smallest size, and each part may move only within the network', async () => {
+  const base = CLIP.slice(0, -'playlist.m3u8'.length), cdn = 'https://video.cdn.bsky.app/hls/did:plc:a/bafk1/360p/video0.ts';
+  const { calls, posts } = host(url => {
+    if (url.pathname.endsWith('/playlist.m3u8')) return playlist('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3719177,RESOLUTION=720x1280\n720p/video.m3u8?s=1\n#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=9,BANDWIDTH=1106514\n360p/video.m3u8?s=1\n');
+    if (url.pathname.endsWith('/360p/video.m3u8')) return playlist('#EXTM3U\n#EXTINF:6.000,\nvideo0.ts?s=1\n#EXTINF:6.000,\nvideo1.ts?s=1\n#EXTINF:6.000,\nvideo2.ts?s=1\n#EXT-X-ENDLIST');
+    if (url.href === cdn) return video('video/mp2t');
+    return new Response(null, { status: 302, headers: { Location: url.pathname.includes('video1') ? 'https://elsewhere.example/a.ts' : cdn } });
+  });
+  const result = await posts.clip(CLIP);
+  assert.deepEqual(result, { type: 'application/vnd.apple.mpegurl', parts: [{ url: `${base}360p/video0.ts?s=1`, seconds: 6 }, { url: `${base}360p/video1.ts?s=1`, seconds: 6 }] });
+  const part = await posts.clip(result.parts[0].url);
+  assert.deepEqual([part.type, part.length, await bytesOf(part.body)], ['video/mp2t', 3, new Uint8Array([1, 2, 3])]);
+  await assert.rejects(posts.clip(result.parts[1].url), { code: 'SOCIAL_POSTS_CLIP_REFUSED' });
+  assert.equal(calls.some(({ url }) => url.hostname === 'elsewhere.example'), false);
+  for (const { init } of calls) assert.deepEqual([init.credentials, init.referrerPolicy], ['omit', 'no-referrer']);
+  const escaped = host(() => playlist('#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://elsewhere.example/video.m3u8'));
+  await assert.rejects(escaped.posts.clip(CLIP), { code: 'SOCIAL_POSTS_CLIP_UNAVAILABLE' });
+  assert.equal(escaped.calls.length, 1);
+});
+
+test('a file clip streams the range asked for, and other addresses, types and sizes are refused', async () => {
+  let answer = () => video('video/mp4', { 'Content-Range': 'bytes 0-2/9000' }, 206);
+  const { calls, posts } = host(() => answer());
+  const part = await posts.clip(FILE, { range: 'bytes=0-2' });
+  assert.deepEqual([part.status, part.contentRange, part.length, calls[0].init.headers.Range], [206, 'bytes 0-2/9000', 3, 'bytes=0-2']);
+  answer = () => video('video/mp4', { 'Content-Range': 'bytes 0-2/40000001' }, 206); await assert.rejects(posts.clip(FILE), { code: 'SOCIAL_POSTS_CLIP_TOO_LARGE' });
+  answer = () => video('text/html'); await assert.rejects(posts.clip(FILE), { code: 'SOCIAL_POSTS_CLIP_UNAVAILABLE' });
+  answer = () => video('video/mp4', {}, 404); await assert.rejects(posts.clip(FILE), { code: 'SOCIAL_POSTS_CLIP_UNAVAILABLE' });
+  const before = calls.length;
+  for (const [url, range] of [['https://files.mastodon.social.evil.example/a.mp4'], ['http://files.mastodon.social/a.mp4'], ['https://files.mastodon.social/a.mp4?x=1'], ['https://video.bsky.app/watch/a/b/other.m3u8'],
+    ['https://127.0.0.1/a.mp4'], [null], [FILE, 'bytes=0-1,4-5'], [FILE, 'bytes=0-1\r\nX: y']]) await assert.rejects(posts.clip(url, { range }), { code: 'SOCIAL_POSTS_CLIP_REFUSED' }, String(url));
+  assert.equal(calls.length, before);
 });
 
 test('names, words and links are read the way people write them', () => {
