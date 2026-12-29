@@ -31,3 +31,10 @@
    - `thumbnail(url)` returns one picture from the two networks' own picture hosts, up to 1,000,000 bytes. A host serves it to its own page, so a reader's browser contacts no network.
    - `socialSearchLinks(text)` builds search addresses for apps that require their own site or a paid or approved API. It requests nothing.
    - Results stay in memory for 15 minutes and nothing is written to disk. A match on a name is not proof that a post is about that place, and reactions are not evidence of demand. Check each network's terms before republishing a post.
+7. **`agentic-gateway/connectors/osm-businesses`** (`connectors/osm-businesses.mjs`):
+   - `createOsmBusinesses().search({ point, radiusMeters, categories })` reads named businesses around a `[longitude, latitude]` point from the live OpenStreetMap record, through the public Overpass service. It needs no account, key or fee, and no credential is sent. The radius is 100 to 5,000 metres. Choose one to three names from `OSM_BUSINESS_CATEGORIES`. `get(id)` reads one business, and returns `business: null` when the record is gone.
+   - Each business carries its phone, website, order link, social apps, opening hours, address, brand, and the days the record was last edited and checked. An empty field means the public record lacks it. It does not mean the business lacks it.
+   - Names of mappers and operators, and email addresses, are left out because each can name a person.
+   - `truncated` is true when more than 600 businesses match. Search a smaller area before counting or comparing. A search the service did not finish is refused with `OSM_BUSINESSES_INCOMPLETE`, so a partial list never looks complete.
+   - Overpass is a shared volunteer service. Requests are at least one second apart and answers stay in memory for an hour. Use it for a person's own searches, and never to copy a region.
+   - Results carry `© OpenStreetMap contributors` and the ODbL 1.0 licence. Review share-alike and access obligations before publishing them.
