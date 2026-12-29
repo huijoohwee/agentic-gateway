@@ -1,3 +1,4 @@
+import { SG_RAIL_LINES } from 'agentic-gateway/connectors/open-data-sg-rail';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -203,7 +204,7 @@ test('examples and paging promises in the descriptions hold', async () => {
   const offline = createGatewayMcpServer({ env: OPEN_DATA });
   const texts = PARAMETER_DESCRIPTIONS['gateway.open_data.rail_stations'];
   const lines = texts.line.match(/\b[A-Z]{2}\b/g);
-  assert.equal(lines.length, 11);
+  assert.deepEqual(lines, SG_RAIL_LINES.map(line => line.code));
   for (const line of lines) assert.ok((await call(offline, 'rail_stations', { action: 'search', line })).stations.length > 0, line);
   const nearest = await call(offline, 'rail_stations', { action: 'nearest', latitude: 1.3, longitude: 103.85, maxMeters: 20_000, limit: 40 });
   assert.equal(nearest.nearest.length, 40);

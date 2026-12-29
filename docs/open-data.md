@@ -18,7 +18,8 @@
      - Curated public ACRA 27 entity shards (`A`..`Z` + `OTHERS`) carrying mandatory `CORPORATE_ENTITY_CAVEAT` (never establishes solvency, active licensing, beneficial ownership, creditworthiness, or endorsement).
      - Free key-authenticated portals (`LTA_ACCOUNT_KEY` for LTA DataMall; `ONEMAP_API_TOKEN` for OneMap reverse geocoding, multimodal routing, and civic themes) with offline Tier-1 request builders/wire projectors and structured `missing_credential` errors in Tier-2 when unset.
 4. **`agentic-gateway/connectors/open-data-sg-rail`** (`connectors/open-data-sg-rail.mjs`):
-   - Bundled offline Singapore MRT/LRT station & interchange index (`NS`, `EW`, `CG`, `NE`, `CC`, `CE`, `DT`, `TE`, `BP`, `SK`, `PG`) with bilingual English/Chinese names and haversine coordinate proximity search.
+   - Bundled offline Singapore MRT/LRT station & interchange index (`NS`, `EW`, `CG`, `NE`, `CC`, `DT`, `TE`, `BP`, `SK`, `PG`) with haversine coordinate proximity search. The 184 stations come from `agentic-geo/data/sg/rail.geojson`, and their planning areas from Geo's official boundaries. Chinese names cover 62 stations; the rest return `nameZh: null`.
+   - After moving the `agentic-geo` pin, run `node tools/project-sg-rail.mjs --write`. Stations that opened after the snapshot date in the result are missing.
 5. **`agentic-gateway/connectors/osm-street-network`** (`connectors/osm-street-network.mjs`):
    - `compileOsmStreets(source, { id, sourceDate })` compiles a caller-supplied OpenStreetMap JSON extract into the `agentic-geo/routing-network/v1` street network that `agentic-geo/routing` reads. It makes no request and reads no file. The caller obtains the extract, checks its rights and digest, and supplies its date.
    - Walking and cycling use `highway`, `access`, `foot`, `vehicle`, `bicycle`, `oneway` and `barrier` tags. A specific tag wins over a general one. A closed barrier becomes a dead end on each side for the mode it refuses.

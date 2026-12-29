@@ -151,7 +151,7 @@ export function buildOpenDataTier1Specs() {
     spec(
       'gateway.open_data.rail_stations',
       'Lookup Offline Singapore MRT/LRT Stations',
-      'Query bundled MRT/LRT lines, bilingual station names, interchanges, or nearest stations by WGS84 coordinates offline.',
+      'Query bundled MRT/LRT lines, stations, interchanges, or nearest stations by WGS84 coordinates offline.',
       obj({
         action: { type: 'string', enum: ['summary', 'search', 'detail', 'nearest'] },
         query: str(120),
