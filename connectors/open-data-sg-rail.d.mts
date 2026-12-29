@@ -19,7 +19,8 @@ export interface SgRailStation {
   readonly codes: readonly string[];
   readonly lines: readonly string[];
   readonly name: string;
-  readonly nameZh: string;
+  /** Null where no Chinese name is held. */
+  readonly nameZh: string | null;
   readonly planningArea: string;
   readonly interchange: boolean;
   readonly latitude: number;

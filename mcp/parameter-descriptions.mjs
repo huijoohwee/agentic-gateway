@@ -40,8 +40,8 @@ export const PARAMETER_DESCRIPTIONS = Object.freeze({
   },
   'gateway.open_data.rail_stations': {
     action: 'summary describes the network, search filters stations, detail reads one, nearest needs coordinates. Default search.',
-    query: 'Station name in English or Chinese, or a station code such as EW12.',
-    line: 'Line code: NS, EW, CG, NE, CC, CE, DT, TE, BP, SK or PG. Used by search.',
+    query: 'Station name in English, a station code such as EW12, or a Chinese name for the larger stations.',
+    line: 'Line code: NS, EW, CG, NE, CC, DT, TE, BP, SK or PG. Used by search.',
     interchangeOnly: 'true returns only interchange stations. Used by search.',
     latitude: 'WGS84 latitude in Singapore. Required by nearest.',
     longitude: 'WGS84 longitude in Singapore. Required by nearest.',
