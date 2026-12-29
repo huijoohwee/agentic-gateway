@@ -26,7 +26,7 @@ universal_scope: false
 load_policy: "on-demand"
 guideline_revision: "3.6.0"
 source_docs:
-  - "huijoohwee.github.io@63cbee844f496692b0f84a9c7e89a5be43cc8927:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+  - "gateway://references/entry/guideline%2Fprd-tad-adr-mvp-gtm"
   - "agentic-gateway@0ee5d95ecb8d2a075a5ee3f64f8edf2c4ca2cee4:docs/prd-tad-adr-mvp-gtm-agentic-gateway.md"
   - "agentic-gateway@0ee5d95ecb8d2a075a5ee3f64f8edf2c4ca2cee4:docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md"
 agenticOsCanvasRenderMode: "2d"
@@ -477,7 +477,7 @@ Operations: Integration Engineering owns provider documentation drift and the `v
 
 | Input | Owner and revision | Use |
 |---|---|---|
-| Authoring rules | `huijoohwee.github.io@63cbee844f496692b0f84a9c7e89a5be43cc8927`, guidelines 3.6.0, templates 1.6.1 | Structure |
+| Authoring rules | `huijoohwee.github.io@63cbee844f496692b0f84a9c7e89a5be43cc8927`, guidelines 3.6.0, templates 1.6.1. Gateway reference `guideline/prd-tad-adr-mvp-gtm` still pins 3.5.2 | Structure |
 | Gateway source | `agentic-gateway@0ee5d95ecb8d2a075a5ee3f64f8edf2c4ca2cee4` | T1–T9 |
 | Parent record | `portable-capability-gateway@1.4.3`, SHA-256 `7ed3fb10aa26fc46114f08a5907ce688b56eab6cd46e58fabb9e5848ffa5cb7d` | ADR-3 and ADR-4 |
 | Sibling record | `portable-capability-gateway-whatsapp-cloud@1.1.0`, SHA-256 `0905a1c9492e2ee16844b592f0a16d1356024041ae44f7259abb03fe91ceefb6` | Amended by ADR-2 and ADR-3 |
