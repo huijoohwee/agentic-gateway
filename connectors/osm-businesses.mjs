@@ -33,7 +33,7 @@ const KEYS = Object.freeze(['amenity', 'shop', 'tourism', 'leisure']);
 const PHONE = ['phone', 'contact:phone', 'contact:mobile', 'mobile'];
 const WEBSITE = ['website', 'contact:website', 'url'];
 const ORDER = ['website:menu', 'website:booking', 'website:orders', 'reservation:website', 'menu:url', 'contact:booking'];
-const SOCIAL = Object.freeze({ facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', telegram: 'Telegram', line: 'LINE' });
+const SOCIAL = Object.freeze({ facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', telegram: 'Telegram', line: 'LINE', twitter: 'X' });
 
 function fail(code, message) {
   throw Object.assign(new Error(message), { code });

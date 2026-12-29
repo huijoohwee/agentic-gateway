@@ -305,6 +305,10 @@
       "types": "./connectors/social-posts.d.mts",
       "default": "./connectors/social-posts.mjs"
     },
+    "./connectors/x-mcp": {
+      "types": "./connectors/x-mcp.d.mts",
+      "default": "./connectors/x-mcp.mjs"
+    },
     "./connectors/osm-businesses": {
       "types": "./connectors/osm-businesses.d.mts",
       "default": "./connectors/osm-businesses.mjs"

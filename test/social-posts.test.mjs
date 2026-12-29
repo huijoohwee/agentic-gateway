@@ -177,11 +177,21 @@ test('names, words and links are read the way people write them', () => {
   assert.equal(mentions('Café at People’s Park, Singapore!', ["people's park", 'cafe']), true);
   assert.equal(mentions('Singaporean food', ['singapore']), false);
   assert.equal(mentions('今天去2007饮食中心吃饭', ['2007饮食中心']), true, 'Chinese has no spaces between words');
-  assert.deepEqual(socialSearchLinks('Laksa & kopi').map(item => item.label), ['TikTok', 'Instagram', 'YouTube', 'Reddit']);
+  assert.deepEqual(socialSearchLinks('Laksa & kopi').map(item => item.label), ['TikTok', 'Instagram', 'YouTube', 'Reddit', 'X']);
   assert.ok(socialSearchLinks('Laksa & kopi').every(item => item.url.endsWith('=Laksa%20%26%20kopi')));
 });
 
 test('the type file names every export', () => {
   const types = readFileSync(new URL('../connectors/social-posts.d.mts', import.meta.url), 'utf8');
   for (const name of Object.keys(connector)) assert.ok(types.includes(name), name);
+});
+
+test('search links include X and keep the earlier addresses', () => {
+  assert.deepEqual(socialSearchLinks('Laksa & kopi').map(item => item.url), [
+    'https://www.tiktok.com/search?q=Laksa%20%26%20kopi',
+    'https://www.instagram.com/explore/search/keyword/?q=Laksa%20%26%20kopi',
+    'https://www.youtube.com/results?search_query=Laksa%20%26%20kopi',
+    'https://www.reddit.com/search/?q=Laksa%20%26%20kopi',
+    'https://x.com/search?q=Laksa%20%26%20kopi',
+  ]);
 });

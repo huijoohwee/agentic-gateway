@@ -189,6 +189,7 @@ export function socialSearchLinks(text) {
     { label: 'Instagram', url: `https://www.instagram.com/explore/search/keyword/?q=${query}` },
     { label: 'YouTube', url: `https://www.youtube.com/results?search_query=${query}` },
     { label: 'Reddit', url: `https://www.reddit.com/search/?q=${query}` },
+    { label: 'X', url: `https://x.com/search?q=${query}` },
   ];
 }
 

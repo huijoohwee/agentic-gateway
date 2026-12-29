@@ -233,6 +233,12 @@ const INTENT_RULES = Object.freeze([
     rationale: 'Inspect SHA-256-pinned workspace references, portable skills, and prompt presets.',
   },
   {
+    keywords: ['twitter', 'tweet', 'x.com', 'x api', 'x mcp', 'x post', 'post on x', 'post to x', 'search x', 'search on x', 'x trend', 'x user'],
+    profile: 'all',
+    tools: ['gateway.x_mcp.inspect'],
+    rationale: 'Inspect the read-only X MCP contract, preview a read and its estimated price, or prepare a post link. Nothing is sent.',
+  },
+  {
     keywords: ['csv', 'markdown', 'export', 'table', 'serialize'],
     profile: 'core',
     tools: ['gateway.transfer.serialize_records'],

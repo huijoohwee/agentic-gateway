@@ -251,6 +251,7 @@ const { handler: gatewayHandler } = await createGatewayHandler({
         provider: 'self-hosted-mcp',
         endpoint: SUPABASE_MCP_ENDPOINT.href,
         tools: ['list_tables'],
+        readOnly: true,
         reserve: async (effect) => ({
           effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1,
           expiresAt: Date.now() + 30_000, bearerToken: 'supabase_test_bearer_token',

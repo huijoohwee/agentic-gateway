@@ -68,3 +68,11 @@ test('existing questions keep their first tool, including plurals and punctuatio
     assert.equal(top(query), tool, query);
   }
 });
+
+test('X questions reach the offline X tool', () => {
+  for (const query of ['search X posts and trends', 'write a tweet', 'Twitter account', 'x.com search']) {
+    assert.equal(top(query), 'gateway.x_mcp.inspect', query);
+    assert.equal(recommendGatewayTools(query).recommendedProfile, 'all');
+  }
+  assert.equal(recommendGatewayTools('plot y on x').matched, false);
+});

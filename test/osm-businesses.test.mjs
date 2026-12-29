@@ -95,3 +95,9 @@ test('every category has a label and belongs to one group, and the types list th
   for (const id of Object.keys(OSM_BUSINESS_CATEGORIES)) assert.match(types, new RegExp(`'${id}'`));
   for (const name of Object.keys(connector)) assert.match(types, new RegExp(`export (?:const|function) ${name}\\b`));
 });
+
+test('a record that names X lists it once', async () => {
+  const { lookup } = host(() => reply([cafe(1, { 'contact:twitter': 'loaf' }), cafe(2, { twitter: 'loaf', 'contact:twitter': 'loaf' }), cafe(3, { twitter: 'loaf' }), cafe(4)]));
+  const result = await lookup.search({ point: POINT, radiusMeters: 800, categories: ['cafe'] });
+  assert.deepEqual(result.businesses.map(item => item.social), [['X'], ['X'], ['X'], []]);
+});

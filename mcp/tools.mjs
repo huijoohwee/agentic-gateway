@@ -19,7 +19,7 @@ import {
   googleMapsMcp, googleMapsMcpSkus, googleMapsMcpTools, describeGoogleMapsMcpTool, buildGoogleMapsMcpRequest,
 } from '../connectors/google-maps-mcp.mjs';
 import { tiktokAdsTools } from '../connectors/tiktok-ads.mjs';
-import { buildWhatsAppTikTokTier1Specs, buildWhatsAppTikTokTier2Specs } from './tools-messaging.mjs';
+import { buildWhatsAppTikTokTier1Specs, buildWhatsAppTikTokTier2Specs, hostedMcpFailure } from './tools-messaging.mjs';
 import { buildAlibabaCloudCoreTier1Specs, buildAlibabaCloudCoreTier2Specs } from './tools-cloud.mjs';
 import { TIKTOK_ADLIB_PROVIDER, tiktokAdlibTools } from '../connectors/tiktok-adlib.mjs';
 import { TIKTOK_ASSET_PROVIDER, tiktokAssetTools } from '../connectors/tiktok-asset.mjs';
@@ -397,7 +397,8 @@ function buildTier2Specs(ctx) {
           provider: args.provider, tool: args.tool,
           ...(args.arguments ? { arguments: args.arguments } : {}),
         };
-        const reply = await gateway.callTool(request, { signal });
+        const reply = await Promise.resolve().then(() => gateway.callTool(request, { signal }))
+          .catch(error => { throw hostedMcpFailure(error); });
         // Upstream MCP tool results may carry isError without throwing (rpcReply preserves them).
         // Surface that failure at the public envelope instead of masking it as a success.
         if (reply && reply.isError === true) {
