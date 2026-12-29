@@ -43,6 +43,8 @@ export const whatsappCloudWriteTools = Object.freeze(
 const ENCODER = new TextEncoder();
 const MAX_COMPONENT_BYTES = 24_000;
 const MAX_RESPONSE_BYTES = 262_144;
+// Meta leaves status out unless it is asked for.
+const PHONE_NUMBER_FIELDS = 'id,display_phone_number,verified_name,quality_rating,status,code_verification_status';
 
 function reject(code, message = code) {
   throw Object.assign(new Error(message), { code });
@@ -94,7 +96,7 @@ function cleanCursor(value) {
 
 function cleanLanguageCode(value) {
   const code = cleanText(value, 32, 'WHATSAPP_INVALID_LANGUAGE');
-  if (!/^[a-z]{2}(?:_[A-Z]{2})?$/u.test(code)) reject('WHATSAPP_INVALID_LANGUAGE');
+  if (!/^[a-z]{2,3}(?:_[A-Z]{2})?$/u.test(code)) reject('WHATSAPP_INVALID_LANGUAGE');
   return code;
 }
 
@@ -198,16 +200,18 @@ export function admitWhatsAppCloudTool(tool, rawArgs = {}, bindings = {}) {
     };
   }
 
-  exactKeys(args, ['limit', 'after', 'status', 'category']);
+  exactKeys(args, ['limit', 'after', 'status', 'category', 'name']);
   if (!bound.businessAccountId) reject('WHATSAPP_BUSINESS_ACCOUNT_ID_REQUIRED');
   const status = Object.hasOwn(args, 'status') ? cleanText(args.status, 64, 'WHATSAPP_INVALID_FILTER') : null;
   const category = Object.hasOwn(args, 'category') ? cleanText(args.category, 64, 'WHATSAPP_INVALID_FILTER') : null;
+  const name = Object.hasOwn(args, 'name') ? args.name : null;
+  if (Object.hasOwn(args, 'name') && (typeof name !== 'string' || !/^[a-z0-9_]{1,512}$/u.test(name))) reject('WHATSAPP_INVALID_TEMPLATE');
   return {
     tool,
     readOnly: meta.readOnly,
     phoneNumberId: bound.phoneNumberId || null,
     businessAccountId: bound.businessAccountId,
-    arguments: Object.freeze({ limit: cleanLimit(args.limit), after: cleanCursor(args.after), status, category }),
+    arguments: Object.freeze({ limit: cleanLimit(args.limit), after: cleanCursor(args.after), status, category, name }),
   };
 }
 
@@ -252,6 +256,7 @@ export function buildWhatsAppCloudRequest(tool, rawArgs = {}, bindings = {}) {
       },
     };
   } else {
+    if (tool === 'phone_numbers/get') url.searchParams.set('fields', PHONE_NUMBER_FIELDS);
     for (const [key, value] of Object.entries(admitted.arguments)) {
       if (value !== null && value !== undefined) url.searchParams.set(key, String(value));
     }
@@ -355,5 +360,8 @@ export async function callWhatsAppCloudTool({ tool, arguments: rawArgs, accessTo
     // A caller that reserves quota needs to tell a refused send from one with an unknown result.
     throw Object.assign(failure, { status: response.status });
   }
-  return projectWhatsAppCloudResponse(tool, text);
+  const projected = projectWhatsAppCloudResponse(tool, text);
+  const name = tool === 'templates/list' ? new URL(built.url).searchParams.get('name') : null;
+  // The provider's name filter may match more than one template.
+  return name === null ? projected : Object.freeze({ ...projected, data: projected.data.filter(entry => entry?.name === name) });
 }

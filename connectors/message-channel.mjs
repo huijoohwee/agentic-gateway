@@ -208,7 +208,7 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
   }
 
   async function receive(payload) {
-    const { messages, statuses, refusals } = projectWhatsAppMessages(payload);
+    const { messages, statuses, refusals, changes } = projectWhatsAppMessages(payload);
     const receipt = { accepted: 0, replayed: 0, refused: 0 };
     // Close first, so that a charge reported beside a message also stops the reply to it.
     if (statuses.some(status => status.charged)) {
@@ -216,6 +216,7 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
       emit({ type: 'sending_closed', reason: 'charged_status' });
     }
     for (const { status, errorCode } of statuses) if (status === 'failed') emit({ type: 'delivery_failed', code: errorCode });
+    for (const { field, change } of changes) emit({ type: 'account_change', field, change });
     for (const { code, source } of refusals) {
       await refuse(code, source);
       receipt.refused += 1;

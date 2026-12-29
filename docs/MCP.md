@@ -138,6 +138,7 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   checkout descriptors and handoff projections, sandbox/test HitPay & Stripe builders,
   server-env `gateway.hitpay.verify_webhook`, token-free GitHub / Google Maps MCP descriptors,
   the offline X contract (`gateway.x_mcp.inspect`, [Guide](x-mcp.md)),
+  `gateway.whatsapp_business_tools.setup`,
   and offline hosted-MCP request builders (`gateway.self_hosted_mcp.build_request`,
   `gateway.tiktok_ads.build_request`, `gateway.tiktok_ads.describe_tool`).
 - **Tier 2 (Explicit Opt-In via `--enable-open-data` / `--enable-tier2` — `readOnlyHint: true, destructiveHint: false,
@@ -147,15 +148,14 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   (`cloudflare` `whoami`/`docs`/`search`; `byteplus-supabase` `list_*`; `google-maps`
   text-search; `tiktok-ads` campaign/adgroup/ad/audience/report get; `tiktok-adlib` public ad detail/query media URLs;
   `tiktok-asset` owned Asset Library video info/search preview URLs; `self-hosted-mcp` host-pinned tool
-  allowlist with `readOnly: true` and a 10s wall-clock cap), `gateway.whatsapp_cloud.read` (phone numbers,
-  templates), and loopback audio tools
+  allowlist with `readOnly: true` and a 10s cap, refusing `api.x.com` and `mcp.facebook.com`),
+  `gateway.whatsapp_cloud.read` (phone numbers, templates by `name`), and loopback audio tools
   (`AGENTIC_GATEWAY_AUDIO_BASE_URL` + `AGENTIC_GATEWAY_AUDIO_ZERO_COST=1`).
   Upstream 401, 403, 429 and 5xx answers from `gateway.hosted_mcp.call_readonly` return `HOSTED_MCP_UNAUTHORIZED`,
   `HOSTED_MCP_FORBIDDEN`, `HOSTED_MCP_RATE_LIMITED` and `HOSTED_MCP_UNAVAILABLE`.
-- **Tier 2 WhatsApp sends (`readOnlyHint: false, destructiveHint: true`)**: `gateway.whatsapp_cloud.send` is
-  separate from the read tool, so hosts can prompt before each send. It still requires `confirmSend: true`, which
-  records the caller's intent and does not replace host approval. Together, `read` and `send` replace the removed
-  `gateway.whatsapp_cloud.call`.
+- **Tier 2 WhatsApp sends (`readOnlyHint: false, destructiveHint: true`)**: `gateway.whatsapp_cloud.send` takes
+  `{ turnId, draft, confirmSend: true }` and answers one handed-off turn through the host `messageChannel`
+  (24-hour window, monthly cap). With no channel it returns `WHATSAPP_CHANNEL_REQUIRED`.
 - **Tier 3 (Hard-Blocked on MCP Server)**: Cloudflare `'execute'`, live payment dispatch, `moomoo-opend.py`
   subprocesses, browser-DOM-only functions, and all `11` mutating trading/watchlist routes.
 

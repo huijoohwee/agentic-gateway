@@ -1,3 +1,4 @@
+import type { MessageChannel } from '../connectors/message-channel.mjs';
 import type { OpenDataHttpClient } from '../connectors/open-data-http.mjs';
 import type { JsonSchema, ToolAnnotations, ToolCallEnvelope } from './schemas.mjs';
 import type { GatewayResourceStore } from './resources.mjs';
@@ -26,6 +27,8 @@ export interface GatewayToolRegistryOptions {
   hostedMcpGateway?: { callTool(request: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown> };
   openDataHttpClient?: OpenDataHttpClient | null;
   fetchImpl?: typeof fetch;
+  /** Sends WhatsApp replies. Without it, gateway.whatsapp_cloud.send refuses. */
+  messageChannel?: Pick<MessageChannel, 'answer'> | null;
   audioAdapter?: {
     transcribeAudio?(input: { baseUrl: string; model: string; file: Blob; signal?: AbortSignal }): Promise<string>;
     synthesizeSpeech?(input: { baseUrl: string; model: string; input: string; voice: string; signal?: AbortSignal }): Promise<Blob>;

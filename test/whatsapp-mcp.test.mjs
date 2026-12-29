@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { whatsappCloudReadOnlyTools, whatsappCloudWriteTools } from '../connectors/whatsapp-cloud.mjs';
+import { whatsappCloudReadOnlyTools } from '../connectors/whatsapp-cloud.mjs';
 import { createGatewayMcpServer } from '../mcp/server.mjs';
 
 test('shared MCP registry lists WhatsApp Cloud describe/build tools by default', () => {
@@ -16,7 +16,8 @@ test('Tier2 shared MCP registry separates WhatsApp reads from sends', () => {
   const read = tools.get('gateway.whatsapp_cloud.read'), send = tools.get('gateway.whatsapp_cloud.send');
   assert.ok(!tools.has('gateway.whatsapp_cloud.call'));
   assert.deepEqual(read.inputSchema.properties.tool.enum, [...whatsappCloudReadOnlyTools]);
-  assert.deepEqual(send.inputSchema.properties.tool.enum, [...whatsappCloudWriteTools]);
+  assert.deepEqual(Object.keys(send.inputSchema.properties), ['turnId', 'draft', 'confirmSend']);
+  assert.equal(send.inputSchema.additionalProperties, false);
   assert.equal(read.annotations.readOnlyHint, true);
   assert.equal(send.annotations.readOnlyHint, false);
   assert.equal(send.annotations.destructiveHint, true);
@@ -54,8 +55,8 @@ test('WhatsApp sends need confirmation, and the read tool cannot send', async ()
   });
 
   await assert.rejects(server.callTool('gateway.whatsapp_cloud.send', {
-    tool: 'messages/send_text',
-    arguments: { to: '15551234567', text: 'Hello from MCP' },
+    turnId: `turn_${'a'.repeat(32)}`,
+    draft: { kind: 'text', text: 'Hello from MCP' },
   }), { code: 'WHATSAPP_SEND_CONFIRMATION_REQUIRED' });
 
   await assert.rejects(server.callTool('gateway.whatsapp_cloud.read', {

@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { createGatewayMcpServer } from '../mcp/server.mjs';
 import { MAX_VERIFICATION_REQUESTS, resolveRollbackVersion, verifyGatewayDeployment } from '../tools/cloudflare-deployment.mjs';
 
 const origin = 'https://agentic-gateway.example.workers.dev';
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
 /** A remote Gateway on a simulated clock. `override` may answer first. */
-function remote({ override = () => null, secret = 's', bearer = '' } = {}) {
+function remote({ override = () => null, bearer = '' } = {}) {
   let time = 0;
   const calls = [];
   const run = options => verifyGatewayDeployment({
@@ -29,8 +30,7 @@ function remote({ override = () => null, secret = 's', bearer = '' } = {}) {
         if (bearer && init.headers.Authorization !== `Bearer ${bearer}`) return json({ error: 'unauthorized' }, 401);
         return json({ jsonrpc: '2.0', id: 1, result: {} });
       }
-      const expected = `sha256=${createHmac('sha256', secret).update(init.body).digest('hex')}`;
-      return json({ verifiedSignature: init.headers['x-hub-signature-256'] === expected });
+      return json({}, 404);
     },
   });
   return { run, calls, elapsed: () => time };
@@ -74,13 +74,16 @@ test('wrong answers from the Gateway fail at once', async () => {
   }
 });
 
-test('the WhatsApp check needs a refused anonymous caller and a valid signature', async () => {
-  const options = { bearer: 'b', whatsappAppSecret: 's' };
-  assert.deepEqual(await remote({ bearer: 'b' }).run(options), { requests: 5 });
-  await assert.rejects(remote().run(options), /answered an anonymous caller \(200\)/);
-  await assert.rejects(remote({ bearer: 'b', secret: 'other' }).run(options), /webhook verification failed/);
-  const refused = ({ pathname }) => pathname.startsWith('/webhooks') ? json({ verifiedSignature: true }, 403) : null;
-  await assert.rejects(remote({ bearer: 'b', override: refused }).run(options), /webhook verification failed/);
+test('the Worker deployment binds no WhatsApp secret and serves no WhatsApp tool', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/deploy-cloudflare-worker.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /whatsapp|secrets-file|ENABLE_TIER2/i);
+  const site = remote({ bearer: 'b' });
+  assert.deepEqual(await site.run({ bearer: 'b' }), { requests: 3 });
+  assert.deepEqual(site.calls, ['/healthz', '/readyz', '/mcp']);
+  const config = await readFile(new URL('../cloudflare.config.ts', import.meta.url), 'utf8');
+  const profile = /AGENTIC_GATEWAY_PROFILE: bindings\.text\('([^']+)'\)/.exec(config)[1];
+  const tools = createGatewayMcpServer({ env: { AGENTIC_GATEWAY_PROFILE: profile, AGENTIC_GATEWAY_ENABLE_TIER2: '1' } }).listTools();
+  assert.ok(tools.length > 0 && !tools.some(tool => tool.name.includes('whatsapp')));
 });
 
 test('rollback versions are read from the shape Cloudflare returns', () => {
@@ -142,21 +145,19 @@ async function runStep(name, env, prelude = '') {
   return { code, output };
 }
 
-test('the workflow check step passes a good Gateway and refuses an open one', { timeout: 20_000 }, async t => {
-  let open = false;
+test('the workflow check step passes a good Gateway and refuses a failing one', { timeout: 20_000 }, async t => {
+  let failing = false;
   const origin = await listen(t, (request, response) => {
-    if (request.url === '/mcp' && !open && request.headers.authorization !== 'Bearer b') response.statusCode = 401;
-    response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {}, verifiedSignature: true }));
+    if (request.url === '/mcp' && (failing || request.headers.authorization !== 'Bearer b')) response.statusCode = 401;
+    response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
   });
-  const env = { ORIGIN: origin, VERIFY_WHATSAPP: 'true', WHATSAPP_APP_SECRET: 's', MCP_BEARER_TOKEN: 'b' };
+  const env = { ORIGIN: origin, MCP_BEARER_TOKEN: 'b' };
   const step = 'Verify remote health';
   assert.equal((await runStep(step, env)).code, 0);
-  assert.equal((await runStep(step, { ...env, WHATSAPP_APP_SECRET: '' })).code, 1);
-  open = true;
-  assert.equal((await runStep(step, { ...env, VERIFY_WHATSAPP: 'false' })).code, 0);
+  failing = true;
   const refused = await runStep(step, env);
   assert.equal(refused.code, 1);
-  assert.match(refused.output, /anonymous caller/);
+  assert.match(refused.output, /MCP discovery failed \(401\)/);
 });
 
 const r2Usage = (accountId, used) => ({ infrequentAccessPeakBytes: 0, infrequentAccessOperations: 0, freeAllowances: [
