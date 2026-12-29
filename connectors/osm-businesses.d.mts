@@ -12,7 +12,7 @@ export const OSM_BUSINESS_LIMITS: Readonly<{
 }>;
 
 export type OsmBusinessCategory =
-  | 'cafe' | 'restaurant' | 'fast-food' | 'bar' | 'bakery' | 'grocery' | 'fashion' | 'beauty' | 'health'
+  | 'cafe' | 'restaurant' | 'fast-food' | 'food-court' | 'bar' | 'bakery' | 'grocery' | 'fashion' | 'beauty' | 'health'
   | 'fitness' | 'repair' | 'home' | 'services' | 'classes' | 'lodging';
 export const OSM_BUSINESS_CATEGORIES: Readonly<Record<OsmBusinessCategory, Readonly<{
   label: string;
