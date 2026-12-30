@@ -106,6 +106,8 @@ export function buildWhatsAppTikTokTier1Specs({ spec, obj, str, dynamicBag, refu
         arguments: dynamicBag,
       }, ['serverUrl', 'tool']), TIER1_ANNOTATIONS, async args => {
         if (!/^https:\/\//.test(args.serverUrl)) throw refusal('MCP_ENDPOINT_REQUIRED', 'Self-hosted MCP server URL must be an https:// URL');
+        const { isDedicatedMcpHost } = await import('../connectors/hosted-mcp.mjs');
+        if (isDedicatedMcpHost(args.serverUrl)) throw refusal('MCP_DEDICATED_PROVIDER_REQUIRED', 'This provider has its own reviewed contract');
         return { networkDispatched: false, request: { method: 'POST', url: args.serverUrl,
           headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
             'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', Authorization: 'Bearer <host-reserved-token>' },

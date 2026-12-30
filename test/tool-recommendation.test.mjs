@@ -49,6 +49,16 @@ test('payment questions reach the offline payment builders', () => {
   assert.equal(top('loan payment stress test'), 'gateway.open_data.finance_calculator');
 });
 
+test('Stripe questions reach only the tool that covers them', () => {
+  for (const query of ['stripe directory', 'merchant directory lookup', 'how to pay this merchant']) {
+    assert.equal(top(query), 'gateway.commerce.directory.inspect', query);
+    assert.equal(recommendGatewayTools(query).recommendedProfile, 'commerce');
+  }
+  assert.equal(top('stripe checkout'), 'gateway.stripe.build_test_payment_link');
+  assert.equal(top('how to pay my loan'), 'gateway.open_data.finance_calculator');
+  for (const query of ['create a stripe app', 'stripe subscription billing']) assert.equal(recommendGatewayTools(query).matched, false, query);
+});
+
 test('existing questions keep their first tool, including plurals and punctuation', () => {
   for (const [query, tool] of [
     ['nearest MRT stations', 'gateway.open_data.rail_stations'],

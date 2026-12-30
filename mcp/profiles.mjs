@@ -30,7 +30,7 @@ export const GATEWAY_TOOL_PROFILES = deepFreeze([
   {
     id: 'commerce',
     title: 'Commerce Protocol Interoperability',
-    description: 'Offline, version-pinned UCP and ACP checkout descriptors with bounded response projection and human handoff.',
+    description: 'Offline, version-pinned UCP and ACP checkout descriptors and Stripe Directory route inspection with human handoff.',
   },
   {
     id: 'mobility',
@@ -102,12 +102,14 @@ const PROFILE_RULES = Object.freeze({
     'gateway.hitpay.build_sandbox_request',
     'gateway.hitpay.verify_webhook',
     'gateway.stripe.build_test_payment_link',
+    'gateway.stripe.payment_link',
   ]),
   commerce: new Set([
     ...ALWAYS_INCLUDED,
     'gateway.commerce.protocol.inspect',
     'gateway.commerce.checkout.build_request',
     'gateway.commerce.checkout.project_handoff',
+    'gateway.commerce.directory.inspect',
   ]),
   mobility: new Set([
     ...ALWAYS_INCLUDED,
@@ -209,10 +211,16 @@ const INTENT_RULES = Object.freeze([
     rationale: 'Combine public HDB/MAS rate datasets with local deterministic amortisation, stress-test, andMSR/TDSR headroom math.',
   },
   {
-    keywords: ['stripe', 'payment link', 'checkout link', 'take a payment', 'collect a payment', 'collect a deposit'],
+    keywords: ['stripe payment', 'stripe checkout', 'payment link', 'checkout link', 'take a payment', 'collect a payment', 'collect a deposit'],
     profile: 'economy',
-    tools: ['gateway.stripe.build_test_payment_link', 'gateway.hitpay.build_sandbox_request'],
+    tools: ['gateway.stripe.build_test_payment_link', 'gateway.hitpay.build_sandbox_request', 'gateway.stripe.payment_link'],
     rationale: 'Build a test-mode payment link or sandbox payment request offline. Nothing is sent and no money moves.',
+  },
+  {
+    keywords: ['stripe directory', 'merchant directory', 'how to pay this merchant', 'how to pay a merchant'],
+    profile: 'commerce',
+    tools: ['gateway.commerce.directory.inspect'],
+    rationale: 'Build a Stripe Directory lookup for a known merchant or project a saved reply into route candidates. Nothing is sent or paid.',
   },
   {
     keywords: ['hitpay', 'paynow', 'payment request'],

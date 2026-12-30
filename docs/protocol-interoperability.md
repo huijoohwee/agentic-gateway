@@ -25,6 +25,10 @@ agentic-gateway-mcp --stdio --profile=commerce
 
 The profile exposes `gateway.commerce.protocol.inspect`, `gateway.commerce.checkout.build_request`, and `gateway.commerce.checkout.project_handoff`. The connector modules load only when those tools are called. WebMCP's existing read-only catalog and the Gateway x402 owner remain unchanged.
 
+## Stripe Directory inspection
+
+`connectors/stripe-directory` is a separate adapter on the same offline boundary. It pins the preview version `2026-10-28.preview` of [Stripe Directory Inspect](https://docs.stripe.com/directory/inspect). `buildStripeDirectoryInspectRequest` returns a credential-free `GET` descriptor that carries only the merchant hostname. `projectStripeDirectoryInspect` turns a caller-supplied reply into typed route candidates and drops free-text instructions. `paymentOrSettlementAuthority` is always `false`. The `commerce` profile exposes both through `gateway.commerce.directory.inspect`.
+
 ## Commerce OS integration seam
 
 Commerce OS keeps ownership of its public tool catalog, offers, prices, checkout fence, browser confirmation, and settlement boundaries. A Gateway descriptor may be mapped to an existing Commerce action only after a merchant-specific identity and offer mapping is configured. Descriptor provenance does not satisfy a Commerce receipt, confirm backend settlement, or change Graph and provider ownership. Commerce runtime use remains pending a reviewed, published Gateway revision and exact dependency pin.

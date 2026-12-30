@@ -13,14 +13,13 @@ import {
   describeMoomooCompany, describeMoomooOwnerPlate, describeMoomooHistory,
 } from '../connectors/moomoo-market-rest.mjs';
 import { replayMoomooPush, replayMoomooSnapshot } from '../connectors/moomoo.mjs';
-import { buildHitpayPaymentRequest, readHitpayWebhook, verifyHitpaySignature } from '../connectors/hitpay.mjs';
-import { buildStripePaymentLink } from '../connectors/stripe-payment-link.mjs';
 import {
   googleMapsMcp, googleMapsMcpSkus, googleMapsMcpTools, describeGoogleMapsMcpTool, buildGoogleMapsMcpRequest,
 } from '../connectors/google-maps-mcp.mjs';
 import { tiktokAdsTools } from '../connectors/tiktok-ads.mjs';
 import { buildWhatsAppTikTokTier1Specs, buildWhatsAppTikTokTier2Specs, hostedMcpFailure } from './tools-messaging.mjs';
 import { buildAlibabaCloudCoreTier1Specs, buildAlibabaCloudCoreTier2Specs } from './tools-cloud.mjs';
+import { buildCommerceTier1Specs } from './tools-commerce.mjs';
 import { TIKTOK_ADLIB_PROVIDER, tiktokAdlibTools } from '../connectors/tiktok-adlib.mjs';
 import { TIKTOK_ASSET_PROVIDER, tiktokAssetTools } from '../connectors/tiktok-asset.mjs';
 import { transcribeAudio, synthesizeSpeech } from '../connectors/openai-audio.mjs';
@@ -275,42 +274,7 @@ function buildTier1Specs(ctx) {
       TIER1_ANNOTATIONS, async args => ({
         kind: args.kind, evidence: 'replay',
         projection: args.kind === 'snapshot' ? replayMoomooSnapshot(args.target, args.frame) : replayMoomooPush(args.target, args.frame) })),
-    spec('gateway.hitpay.build_sandbox_request', 'Build Offline HitPay Sandbox Payment Request',
-      'Construct an offline HitPay sandbox payment-request specification with symbolic env headers (never live, never sent).',
-      obj({
-        amount: str(16, { pattern: '^(?:0|[1-9]\\d{0,8})(?:\\.\\d{1,2})?$' }), currency: str(3, { pattern: '^[A-Z]{3}$' }),
-        payment_methods: { type: 'array', minItems: 1, maxItems: 6, uniqueItems: true, items: str(32) },
-        purpose: str(255), reference_number: str(255), generate_qr: { type: 'boolean' },
-        expires_after: str(32), encoding: { type: 'string', enum: ['json', 'form'] },
-      }, ['amount', 'currency']), TIER1_ANNOTATIONS, async args => ({
-        networkDispatched: false, spec: buildHitpayPaymentRequest({ ...args, credential: 'api-key', env: 'sandbox' }) })),
-    spec('gateway.hitpay.verify_webhook', 'Verify HitPay Webhook Signature Using Server Env Salt',
-      'Verify HitPay-Signature over raw body using server-side HITPAY_WEBHOOK_SALT / HITPAY_SALT (zero secrets in arguments).',
-      obj({ rawBody: { type: 'string', minLength: 2, maxLength: 200_000 }, signature: str(64, { pattern: '^[a-fA-F0-9]{64}$' }),
-        eventType: str(32), eventObject: str(32) }, ['rawBody', 'signature']), TIER1_ANNOTATIONS, async args => {
-        const salt = ctx.env?.HITPAY_WEBHOOK_SALT || ctx.env?.HITPAY_SALT;
-        if (typeof salt !== 'string' || salt.length < 8) {
-          throw refusal('HITPAY_WEBHOOK_SALT_REQUIRED', 'Configure HITPAY_WEBHOOK_SALT or HITPAY_SALT in the server environment');
-        }
-        const body = new TextEncoder().encode(args.rawBody);
-        if (!args.eventType && !args.eventObject) return verifyHitpaySignature({ body, signature: args.signature, endpointSalt: salt });
-        return readHitpayWebhook({ body, signature: args.signature, endpointSalt: salt, headers: {
-          ...(args.eventType ? { 'hitpay-event-type': args.eventType } : {}),
-          ...(args.eventObject ? { 'hitpay-event-object': args.eventObject } : {}) } });
-      }),
-    spec('gateway.stripe.build_test_payment_link', 'Build Offline Stripe Test Payment Link',
-      'Construct an offline Stripe test-mode Payment Link specification with symbolic STRIPE_SECRET_KEY header.',
-      obj({
-        lineItems: { type: 'array', minItems: 1, maxItems: 20, items: obj({
-          price: str(80), quantity: int(1, 999_999),
-          priceData: obj({ name: str(250), description: str(500), currency: str(3, { pattern: '^[a-z]{3}$' }),
-            unitAmount: int(0, 99_999_999), recurring: obj({ interval: { type: 'string', enum: ['day', 'week', 'month', 'year'] } }, ['interval']),
-          }, ['name', 'currency', 'unitAmount']),
-        }, ['quantity']) },
-        customerChoosesAmount: { type: 'boolean' }, allowPromotionCodes: { type: 'boolean' },
-        completedSessionLimit: int(1, 999_999), submitType: { type: 'string', enum: ['auto', 'book', 'donate', 'pay', 'subscribe'] },
-      }, ['lineItems']), TIER1_ANNOTATIONS, async args => ({
-        networkDispatched: false, spec: buildStripePaymentLink({ ...args, mode: 'test' }) })),
+    ...buildCommerceTier1Specs({ spec, obj, str, int, dynamicBag, refusal, ctx }),
     spec('gateway.github_mcp.describe', 'Build Read-Only GitHub MCP Client Descriptor',
       'Generate a read-only, $0 FOSS GitHub MCP client configuration using symbolic env placeholders (Copilot toolsets blocked).',
       obj({ serverName: str(64, { pattern: '^[A-Za-z0-9_-]{1,64}$' }),
@@ -332,43 +296,6 @@ function buildTier1Specs(ctx) {
           tool: args.tool, arguments: args.arguments ?? {}, credential: args.credential ?? 'api-key', allowProSku: false }) })),
     ...buildWhatsAppTikTokTier1Specs({ spec, obj, str, dynamicBag, refusal }),
     ...buildAlibabaCloudCoreTier1Specs({ spec, obj, dynamicBag }),
-    spec('gateway.commerce.protocol.inspect', 'Inspect a Commerce Protocol Contract',
-      'Inspect bounded UCP profile JSON or an explicitly configured ACP endpoint offline; no discovery request is sent.',
-      obj({ protocol: { type: 'string', enum: ['ucp', 'acp'] }, profileJson: str(128_000), merchantServiceUrl: str(2048), apiVersion: str(32) }, ['protocol']),
-      TIER1_ANNOTATIONS, async args => {
-        if (args.protocol === 'ucp') {
-          const adapter = await import('../connectors/ucp-commerce.mjs');
-          return adapter.inspectUcpProfile(args.profileJson);
-        }
-        const adapter = await import('../connectors/acp-commerce.mjs');
-        return adapter.inspectAcpEndpoint({ endpoint: args.merchantServiceUrl, apiVersion: args.apiVersion });
-      }),
-    spec('gateway.commerce.checkout.build_request', 'Build Offline Commerce Checkout Request',
-      'Build a version-pinned UCP or ACP create, read, or update descriptor without credentials or network dispatch.',
-      obj({
-        protocol: { type: 'string', enum: ['ucp', 'acp'] }, operation: { type: 'string', enum: ['create', 'get', 'update'] },
-        profileJson: str(128_000), merchantServiceUrl: str(2048), apiVersion: str(32), sessionId: str(256),
-        agentProfileUrl: str(2048), idempotencyKey: str(255), body: dynamicBag,
-      }, ['protocol', 'operation']), TIER1_ANNOTATIONS, async args => {
-        const input = { ...args, endpoint: args.merchantServiceUrl };
-        delete input.merchantServiceUrl;
-        if (args.protocol === 'ucp') {
-          const adapter = await import('../connectors/ucp-commerce.mjs');
-          return adapter.buildUcpCheckoutRequest({ ...input, profile: args.profileJson });
-        }
-        const adapter = await import('../connectors/acp-commerce.mjs');
-        return adapter.buildAcpCheckoutRequest(input);
-      }),
-    spec('gateway.commerce.checkout.project_handoff', 'Project a Commerce Checkout Handoff',
-      'Project only native status, a response digest, and an allowlisted HTTPS continue URL; the host must require a human click.',
-      obj({
-        protocol: { type: 'string', enum: ['ucp', 'acp'] }, responseJson: str(240_000),
-        allowedOrigins: { type: 'array', maxItems: 8, uniqueItems: true, items: str(512) },
-      }, ['protocol', 'responseJson']), TIER1_ANNOTATIONS, async args => {
-        const adapter = await import(`../connectors/${args.protocol}-commerce.mjs`);
-        const project = args.protocol === 'ucp' ? adapter.projectUcpCheckoutResponse : adapter.projectAcpCheckoutResponse;
-        return project({ response: args.responseJson, allowedOrigins: args.allowedOrigins ?? [] });
-      }),
   ];
 }
 

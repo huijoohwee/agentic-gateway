@@ -143,6 +143,10 @@
       "types": "./connectors/stripe-payment-link.d.mts",
       "default": "./connectors/stripe-payment-link.mjs"
     },
+    "./connectors/stripe-directory": {
+      "types": "./connectors/stripe-directory.d.mts",
+      "default": "./connectors/stripe-directory.mjs"
+    },
     "./connectors/commerce-interoperability": {
       "types": "./connectors/commerce-interoperability.d.mts",
       "default": "./connectors/commerce-interoperability.mjs"

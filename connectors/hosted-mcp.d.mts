@@ -65,3 +65,5 @@ export function createHostedMcpGateway(
   bindings: readonly HostedMcpBinding[],
   options?: HostedMcpOptions,
 ): Readonly<HostedMcpGateway>;
+
+export function isDedicatedMcpHost(endpoint: string): boolean;

@@ -53,12 +53,13 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     'browser-dom', 'hyperframes-importer', 'snapshot-replay', 'opend-reader', 'google-maps-api-key',
     'github-mcp-server-binary', 'github-pat-env', 'zero-cost-cap', 'web-standard-runtime', 'web-share',
   ]);
-  assert.equal(records.length, 13);
+  assert.equal(records.length, 14);
   const connectorName = {
     'media/hyperframes-import': 'hyperframes',
     'trading/moomoo-snapshot': 'moomoo',
     'commerce/hitpay': 'hitpay',
     'commerce/stripe-payment-link': 'stripe-payment-link',
+    'commerce/stripe-directory': 'stripe-directory',
     'geo/google-maps-mcp': 'google-maps-mcp',
     'vcs/github-mcp': 'github-mcp',
     'web/app-manifest': 'web-app-manifest',

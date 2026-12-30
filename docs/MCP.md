@@ -135,7 +135,7 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   references/presets/CSV-JSON-Markdown serialization, offline open-data catalog/request
   builders/wire projectors, bundled Singapore MRT/LRT rail lookup, local series stats/alignment/correlation, local
   amortisation/stress-test/headroom math, offline Moomoo request builders and response projectors, UCP/ACP
-  checkout descriptors and handoff projections, sandbox/test HitPay & Stripe builders,
+  checkout descriptors and handoffs, HitPay and [Stripe](stripe.md) builders,
   server-env `gateway.hitpay.verify_webhook`, token-free GitHub / Google Maps MCP descriptors,
   the offline X contract (`gateway.x_mcp.inspect`, [Guide](x-mcp.md)),
   `gateway.whatsapp_business_tools.setup`,

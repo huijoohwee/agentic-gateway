@@ -129,6 +129,7 @@ test('Commerce MCP profile exposes only bounded offline protocol tools', async (
   assert.ok(names.includes('gateway.commerce.protocol.inspect'));
   assert.ok(names.includes('gateway.commerce.checkout.build_request'));
   assert.ok(names.includes('gateway.commerce.checkout.project_handoff'));
+  assert.ok(names.includes('gateway.commerce.directory.inspect'));
   assert.ok(names.every(name => name.startsWith('gateway.profiles.') || name === 'gateway.tools.recommend' || name.startsWith('gateway.commerce.')));
   for (const tool of tools.filter(item => item.name.startsWith('gateway.commerce.'))) {
     assert.equal(tool.annotations.readOnlyHint, true);

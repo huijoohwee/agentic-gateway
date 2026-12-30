@@ -32,7 +32,13 @@ const SELF_HOSTED_MAX_ARG_BYTES = 64_000;
 // global 30s reservation so a slow/hanging host cannot exhaust the grant window.
 const SELF_HOSTED_CALL_TIMEOUT_MS = 10_000;
 // Hosts with their own reviewed contract are not reachable through the generic path.
-const DEDICATED_HOSTS = new Set(['api.x.com', 'mcp.facebook.com']);
+const DEDICATED_HOSTS = new Set(['api.x.com', 'mcp.facebook.com', 'mcp.stripe.com']);
+
+/** Whether an endpoint belongs to a provider that the generic self-hosted path must not reach. */
+export function isDedicatedMcpHost(endpoint) {
+  if (typeof endpoint !== 'string' || !URL.canParse(endpoint)) return false;
+  return DEDICATED_HOSTS.has(new URL(endpoint).hostname.toLowerCase().replace(/\.+$/, ''));
+}
 
 function requireValue(ok, reason) {
   if (!ok) throw new Error(reason);
@@ -106,8 +112,7 @@ function bindProvider(binding) {
     fields(binding, ['provider', 'endpoint', 'tools', 'readOnly', 'reserve']);
     requireValue(typeof binding.endpoint === 'string' && /^https:\/\//.test(binding.endpoint) &&
       binding.endpoint.length <= SELF_HOSTED_ENDPOINT_MAX && URL.canParse(binding.endpoint), 'MCP_ENDPOINT_REQUIRED');
-    const host = new URL(binding.endpoint).hostname.toLowerCase().replace(/\.+$/, '');
-    requireValue(!DEDICATED_HOSTS.has(host), 'MCP_DEDICATED_PROVIDER_REQUIRED');
+    requireValue(!isDedicatedMcpHost(binding.endpoint), 'MCP_DEDICATED_PROVIDER_REQUIRED');
     requireValue(binding.readOnly === true, 'MCP_READ_ONLY_REQUIRED');
     requireValue(Array.isArray(binding.tools) && binding.tools.length > 0 &&
       binding.tools.length <= SELF_HOSTED_MAX_TOOLS, 'MCP_TOOLS_REQUIRED');
