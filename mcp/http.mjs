@@ -436,11 +436,12 @@ export async function createGatewayMcpHttpServer(options = {}) {
   let closePromise = null;
   const drainTimeoutMs = options.drainTimeoutMs ?? 8_000;
   const close = () => (closePromise ??= new Promise(resolveClose => {
+    // From here on, a connection closes itself once its last answer has gone out.
+    httpServer.keepAliveTimeout = 1;
+    httpServer.keepAliveTimeoutBuffer = 0;
     // A connection that never sends a request is not idle to Node, so shutdown must not wait for it for ever.
     const force = setTimeout(() => httpServer.closeAllConnections(), drainTimeoutMs);
-    // Connections turn idle as their last answer goes out.
-    const sweep = setInterval(() => httpServer.closeIdleConnections(), 100);
-    httpServer.close(() => { clearTimeout(force); clearInterval(sweep); resolveClose(); });
+    httpServer.close(() => { clearTimeout(force); resolveClose(); });
     httpServer.closeIdleConnections();
   }));
 

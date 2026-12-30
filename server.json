@@ -25,7 +25,7 @@
         },
         {
           "name": "ONEMAP_API_TOKEN",
-          "description": "Optional free SLA OneMap Bearer token for reverse geocoding, routing, and civic themes",
+          "description": "Optional free SLA OneMap token for address search, reverse geocoding, routing, and civic themes",
           "isRequired": false,
           "isSecret": true
         }

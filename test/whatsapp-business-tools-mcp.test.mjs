@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { get } from 'node:http';
+import { MESSAGE_TURN_STORE_METHODS } from 'agentic-gateway/connectors/message-channel-store';
 import { whatsappBusinessToolsMcp, whatsappSetupHandoff } from 'agentic-gateway/connectors/whatsapp-business-tools-mcp';
 import { createHostedMcpGateway, discoverProviderProfiles } from 'agentic-gateway/provider-profiles';
 import { createGatewayMcpServer } from '../mcp/server.mjs';
@@ -96,6 +98,105 @@ test('V3: replies without a channel, past the window or cap, or as templates sen
   f.now += 24 * HOUR;
   assert.equal((await replyServer(f.channel).callTool(SEND, call)).reason, 'window_closed');
   assert.equal(f.sent.length, 0);
+});
+
+test('V2: closing the host waits for an open reply, but not for the connection it came on', { timeout: 15000 }, async () => {
+  const f = await handedOff();
+  let accept;
+  const reached = new Promise(resolve => {
+    f.start({ send: () => { resolve(); return new Promise(done => { accept = () => done({ messages: [{ id: 'wamid.reply' }] }); }); } });
+  });
+  const token = 't'.repeat(40);
+  const gateway = await createGatewayServer({
+    host: '127.0.0.1', port: 0, revision: null, messageChannel: f.channel,
+    env: { AGENTIC_GATEWAY_ENABLE_TIER2: '1', AGENTIC_GATEWAY_MCP_BEARER_TOKEN: token }, mcpOptions: { fetchImpl: noNetwork },
+  });
+  const answer = fetch(`${gateway.url}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: SEND, arguments: { turnId: f.turnId, draft, confirmSend: true } } }),
+  }).then(response => response.json());
+  await reached;
+  const startedAt = performance.now();
+  const closed = gateway.close().then(() => performance.now() - startedAt);
+  accept();
+  assert.equal((await answer).result.structuredContent.state, 'sent');
+  assert.ok(await closed < 3000, 'a kept connection must not hold the host open until the limit');
+});
+
+test('an answer that is ready only after the host began to close still arrives whole', { timeout: 15000 }, async () => {
+  const gateway = await createGatewayServer({ host: '127.0.0.1', port: 0, revision: null, env: {} });
+  // Larger than any socket buffer, so the server still holds most of it while the client is not reading.
+  const answer = Buffer.alloc(32 * 1024 * 1024);
+  gateway.server.removeAllListeners('request');
+  const asked = new Promise(resolve => gateway.server.on('request', (_request, response) => resolve(response)));
+  const answered = new Promise((resolve, reject) => get(gateway.url, resolve).once('error', reject));
+  const response = await asked;
+  const closed = gateway.close();
+  response.end(answer);
+  const incoming = await answered;
+  await new Promise(resolve => setTimeout(resolve, 350));
+  let received = 0;
+  for await (const chunk of incoming) received += chunk.length;
+  assert.equal(received, answer.length);
+  await closed;
+});
+
+test('V2: a reply that times out is unknown and is not sent again', async () => {
+  const f = await handedOff();
+  f.start({ policy: { sendTimeoutMs: 20 }, send: () => new Promise(() => {}) });
+  const call = { turnId: f.turnId, draft, confirmSend: true };
+  assert.deepEqual(await replyServer(f.channel).callTool(SEND, call), { state: 'unknown', reason: 'send_timeout', detail: null });
+  assert.equal((await replyServer(f.channel).callTool(SEND, call)).reason, 'already_answered');
+  assert.equal(f.sent.length, 1);
+});
+
+test('V2: whichever store call fails around a reply, the caller hears no less than the truth', async () => {
+  const REFUSED = 'MESSAGE_STORE_UNAVAILABLE';
+  const told = [];
+  for (const written of [false, true]) {
+    for (let failing = 1; failing < 20; failing += 1) {
+      const f = await handedOff();
+      const working = f.store;
+      let calls = 0;
+      const failOnce = name => async (...args) => {
+        calls += 1;
+        if (calls !== failing) return working[name](...args);
+        if (written) await working[name](...args);
+        throw new Error('offline');
+      };
+      f.store = { ...working, ...Object.fromEntries(MESSAGE_TURN_STORE_METHODS.map(name => [name, failOnce(name)])) };
+      f.start();
+      const ask = () => replyServer(f.channel).callTool(SEND, { turnId: f.turnId, draft, confirmSend: true })
+        .then(({ state }) => state, error => error.code);
+      const first = await ask();
+      told.push(first);
+      if (calls < failing) break;
+      f.store = working;
+      f.start();
+      await f.channel.drain();
+      const again = await ask();
+      // One turn never gets two replies. A refusal can be repeated until the reply has left; `unknown` cannot.
+      if (first === REFUSED) assert.equal(f.sent.length, 1);
+      else assert.deepEqual([again, f.sent.length <= 1], ['withheld', true]);
+    }
+  }
+  const expected = [REFUSED, REFUSED, REFUSED, 'unknown', 'unknown', 'unknown', 'sent'];
+  assert.deepEqual(told, [...expected, ...expected]);
+});
+
+test('V2: an outcome that was recorded is told as recorded, although the store fails right after it', async () => {
+  const f = await handedOff();
+  const working = f.store;
+  let recorded = false;
+  f.store = {
+    ...working,
+    advance: async (...args) => { const done = await working.advance(...args); recorded = true; return done; },
+    turn: async (...args) => { if (recorded) throw new Error('offline'); return working.turn(...args); },
+  };
+  f.start({ send: async () => { throw Object.assign(new Error('refused'), { status: 429 }); } });
+  assert.deepEqual(await replyServer(f.channel).callTool(SEND, { turnId: f.turnId, draft, confirmSend: true }),
+    { state: 'withheld', reason: 'provider_refused', detail: null });
 });
 
 test('V8: the generic hosted path refuses the Meta MCP host', async () => {

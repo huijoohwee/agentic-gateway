@@ -181,8 +181,11 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
     return hex(await subtle.digest('SHA-256', bytes));
   }
 
+  /** Tell the observer. It must not stop a turn, whether it throws now or rejects later. */
   function emit(event) {
-    try { onEvent?.(Object.freeze({ at: clock(), ...event })); } catch { /* An observer must not stop a turn. */ }
+    try {
+      Promise.resolve(onEvent?.(Object.freeze({ at: clock(), ...event }))).catch(() => {});
+    } catch { /* It threw. */ }
   }
 
   async function refuse(code, source, turnId = null) {
@@ -216,7 +219,6 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
       emit({ type: 'sending_closed', reason: 'charged_status' });
     }
     for (const { status, errorCode } of statuses) if (status === 'failed') emit({ type: 'delivery_failed', code: errorCode });
-    for (const { field, change } of changes) emit({ type: 'account_change', field, change });
     for (const { code, source } of refusals) {
       await refuse(code, source);
       receipt.refused += 1;
@@ -230,13 +232,17 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
       const outcome = await accept(message);
       receipt[{ new: 'accepted', replay: 'replayed', conflict: 'refused' }[outcome]] += 1;
     }
+    // Last, because a store failure above makes the provider send the whole delivery again.
+    for (const { field, change } of changes) emit({ type: 'account_change', field, change });
     return Object.freeze(receipt);
   }
 
-  // Content and draft leave the record here, whatever the outcome.
+  // Content and draft leave the record here, whatever the outcome. Returns it, or null when the turn had moved on.
   async function settle(turnId, from, state, reason = null, detail = null, conversation = null) {
     const patch = { state, reason, detail, turn: null, draft: null, settledAt: clock() };
-    if (await port.advance(turnId, from, patch, conversation)) emit({ type: 'turn', turnId, state, reason });
+    if (!await port.advance(turnId, from, patch, conversation)) return null;
+    emit({ type: 'turn', turnId, state, reason });
+    return { state, reason, detail };
   }
 
   function restarts({ kind, text }, at, conversation) {
@@ -328,18 +334,18 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
     return result(outcome);
   }
 
-  /** Returns the conversation only when one send has been reserved. */
+  /** Returns the conversation when one send has been reserved, or the outcome that was recorded instead. */
   async function gate(handled) {
     const { turnId } = handled;
     const { outcome, state, conversation } = await exclusive(() => check(handled));
-    if (outcome === 'stale') return null;
+    if (outcome === 'stale') return {};
     if (outcome === 'reserved') {
       emit({ type: 'turn', turnId, state: 'reserved', reason: null });
-      return conversation;
+      return { conversation };
     }
     // Outside the lock, because the host may answer from inside `onHeld`. A stop returned here is ignored: the handler has run.
-    if (state === 'stopped' || (await hold(handled, outcome)).done) await settle(turnId, 'handled', 'withheld', outcome);
-    return null;
+    const settled = state === 'stopped' || (await hold(handled, outcome)).done;
+    return { settled: settled ? await settle(turnId, 'handled', 'withheld', outcome) : null };
   }
 
   async function dispatch(record, { address, liveUntil }) {
@@ -365,9 +371,10 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
     return settle(turnId, 'reserved', 'sent', null, null, change);
   }
 
+  /** Returns the outcome that this call recorded, if any. */
   async function deliver(handled) {
-    const conversation = await gate(handled);
-    if (conversation) await dispatch(handled, conversation);
+    const { conversation, settled = null } = await gate(handled);
+    return conversation ? dispatch(handled, conversation) : settled;
   }
 
   async function advanceTurn(record) {
@@ -406,8 +413,13 @@ export function createMessageChannel({ store, handler, send, clock = Date.now, p
     const outcome = await port.accept(answerId, await digestOf(draft), { turn: record, address, windowClosesAt });
     // One that was withheld never left, so it may be tried again. Any other earlier answer counts.
     if (outcome !== 'new' && !await port.advance(answerId, 'withheld', pending)) return refuseAnswer('already_answered');
-    await deliver(record);
-    return answerResult(await port.turn(answerId));
+    try {
+      return answerResult(await deliver(record) ?? await port.turn(answerId));
+    } catch (error) {
+      // The reply is stored, so it may have left, or a later run may still send it.
+      if (error?.code !== 'MESSAGE_STORE_UNAVAILABLE') throw error;
+      return answerResult({ state: 'unknown', reason: 'interrupted', detail: error.code });
+    }
   }
 
   async function answer(turnId, draft) {

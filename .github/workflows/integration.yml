@@ -20,11 +20,13 @@ jobs:
         with:
           node-version: '22'
       - name: Enforce shared owner reuse
-        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@f7ee789288952b694a30dae15389c6287ec468d0
+        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@8b360f4d498cca636ca3a2fa0544409fab221900
         with:
           baseline: cdb000925729a729732206a32de36e6bc7db011c
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Run the built Worker on the Cloudflare runtime
+        run: node --test test/cloudflare-runtime.mjs
       - name: Install Chromium for the Gateway surface gate
         run: npx playwright install --with-deps chromium
       - name: Require pointer and overlay checks on Gateway references

@@ -37,10 +37,11 @@ test('every open-data parameter has a description, and no description is stale',
 
 test('tools whose key is missing are left out only when the host asks', () => {
   const names = options => createGatewayMcpServer(options).listTools().map(tool => tool.name);
-  const lta = 'gateway.open_data.lta_query';
-  assert.ok(names({ env: OPEN_DATA }).includes(lta));
-  assert.ok(!names({ env: OPEN_DATA, omitUnavailableTools: true }).includes(lta));
-  assert.ok(names({ env: { ...OPEN_DATA, LTA_ACCOUNT_KEY: 'k' }, omitUnavailableTools: true }).includes(lta));
+  for (const [tool, key] of [['gateway.open_data.lta_query', 'LTA_ACCOUNT_KEY'], ['gateway.open_data.onemap_query', 'ONEMAP_API_TOKEN']]) {
+    assert.ok(names({ env: OPEN_DATA }).includes(tool));
+    assert.ok(!names({ env: OPEN_DATA, omitUnavailableTools: true }).includes(tool));
+    assert.ok(names({ env: { ...OPEN_DATA, [key]: 'k' }, omitUnavailableTools: true }).includes(tool));
+  }
 });
 
 test('rate limits refill, separate clients, group shared ranges and stay bounded', () => {
@@ -267,8 +268,8 @@ test('the Worker offers only usable open-data tools and limits each client', asy
   }), env);
   const { result } = await (await send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }), '203.0.113.1')).json();
   const names = result.tools.map(tool => tool.name);
-  assert.equal(names.length, 15);
-  assert.ok(!names.some(name => /whatsapp|tiktok|alibaba|hosted_mcp|lta_query/.test(name)));
+  assert.equal(names.length, 14);
+  assert.ok(!names.some(name => /whatsapp|tiktok|alibaba|hosted_mcp|lta_query|onemap_query/.test(name)));
   assert.ok(result.tools.every(tool => tool.annotations.readOnlyHint));
   let last;
   for (let i = 0; i < 70; i += 1) last = await send(ping, '203.0.113.2');
@@ -278,7 +279,15 @@ test('the Worker offers only usable open-data tools and limits each client', asy
   const config = await readFile(new URL('cloudflare.config.ts', root), 'utf8');
   assert.match(config, /AGENTIC_GATEWAY_PROFILE: bindings\.text\('open-data'\)/);
   assert.match(config, /AGENTIC_GATEWAY_ENABLE_OPEN_DATA: bindings\.text\('1'\)/);
-  assert.match(config, /observability: \{ enabled: true \}/);
+  assert.match(config, /compatibilityDate: '2026-12-22'/);
+  assert.match(config, /workersDev: true,\s+previewUrls: false/);
+  assert.match(config, /CF_VERSION_METADATA: bindings\.versionMetadata\(\)/);
+  assert.match(config, /observability: \{ enabled: true, redactQueryString: true, traces: \{ enabled: true, headSamplingRate: 0\.1 \} \}/);
+  assert.doesNotMatch(config, /bindings\.secret/);
+  const health = async tag => (await (await worker.fetch(new Request('https://gateway.example/healthz'), { ...env, CF_VERSION_METADATA: { tag } })).json()).revision;
+  assert.equal(await health('c'.repeat(40)), 'c'.repeat(40));
+  assert.equal(await health('v1'), null);
+  assert.equal(await health(undefined), null);
   // Vite's development server refuses other hosts, which stops the local Worker from starting.
   assert.match(await readFile(new URL('tools/gateway-worker.mjs', root), 'utf8'), /https:\/\/[a-z-]+\.localhost\//);
   // Some runtimes pass a new env object per request; the limit must survive that.
@@ -298,7 +307,7 @@ test('a tool request on a cold Worker loads no web page assets, and bad setups a
   const env = cold();
   const response = await send('/mcp', env);
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).result.tools.length, 15);
+  assert.equal((await response.json()).result.tools.length, 14);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   assert.deepEqual(loaded, []);
   // The web pages still need their assets, and Tier 2 still needs caller authentication.

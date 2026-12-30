@@ -31,7 +31,7 @@ test('a search sends one bounded request and returns facts with their source and
   assert.equal(url.origin + url.pathname, 'https://overpass-api.de/api/interpreter');
   assert.match(query, /nwr\(around:800,1\.284700,103\.831800\)\["name"\]\["amenity"~"\^\(cafe\)\$"\];/);
   assert.match(query, new RegExp(`out tags center meta ${OSM_BUSINESS_LIMITS.maxBusinesses + 1};$`));
-  assert.deepEqual([init.method, init.credentials, init.redirect, init.referrerPolicy, 'Authorization' in init.headers], ['GET', 'omit', 'error', 'no-referrer', false]);
+  assert.deepEqual([init.method, init.credentials, init.redirect, init.referrerPolicy, 'Authorization' in init.headers], ['GET', 'omit', 'manual', 'no-referrer', false]);
   assert.match(init.headers['User-Agent'], /^local-business-lookup\/[\d.]+$/);
   await lookup.search({ point: POINT, radiusMeters: 800, categories: ['cafe', 'cafe'] });
   assert.equal(calls.length, 1, 'a repeated search is answered from memory');
@@ -91,6 +91,7 @@ test('every category has a label and belongs to one group, and the types list th
   const tags = Object.values(OSM_BUSINESS_CATEGORIES).flatMap(({ tags: wanted }) => Object.entries(wanted).flatMap(([key, values]) => values.map(value => `${key}:${value}`)));
   assert.equal(new Set(tags).size, tags.length);
   assert.deepEqual(businessCategory({ shop: 'bakery' }), { category: 'bakery', tag: 'shop:bakery' }); assert.equal(businessCategory({ shop: 'vacant' }), null);
+  assert.deepEqual(businessCategory({ amenity: 'food_court' }), { category: 'food-court', tag: 'amenity:food_court' });
   const types = readFileSync(new URL('../connectors/osm-businesses.d.mts', import.meta.url), 'utf8');
   for (const id of Object.keys(OSM_BUSINESS_CATEGORIES)) assert.match(types, new RegExp(`'${id}'`));
   for (const name of Object.keys(connector)) assert.match(types, new RegExp(`export (?:const|function) ${name}\\b`));

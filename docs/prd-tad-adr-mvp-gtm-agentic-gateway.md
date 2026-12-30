@@ -33,7 +33,7 @@ surfaces:
 
 **0:** An operator/integrator requests reusable, economical acquisition across local analytical consumers. Separate integrations risk repeated acquisition, inconsistent scalar handling and confusion between discovery and permission. The request is scoped problem evidence; frequency, time lost, willingness to pay and market demand remain unvalidated.
 
-**1:** Deliver a locally runnable Cloudflare Worker target, two source-grounded specifications, a static Pages projection of the reference browser at `/agentic-gateway/`, and an exact deployment gate for Worker MCP, health, and WhatsApp webhook surfaces. Preserve existing Node local-server behavior and separate local runtime readiness from live Cloudflare/Meta proof. “Publish” means source integration through the repository workflow; it does not mean production deployment.
+**1:** Deliver a locally runnable Cloudflare Worker target, two source-grounded specifications, a static Pages projection of the reference browser at `/agentic-gateway/`, and an exact deployment gate for Worker MCP and health surfaces. The Worker serves open data only; WhatsApp needs a Node host with a message channel. Preserve existing Node local-server behavior and separate local runtime readiness from live Cloudflare/Meta proof. “Publish” means source integration through the repository workflow; it does not mean production deployment.
 
 **Ranked next outcome:** Make the candidate's usable scope and limits independently reviewable. Riskiest uncertainty: confusing a passing synthetic adapter with a qualified live integration. Cheapest sufficient method: native source inspection, reuse exact unchanged implementation evidence, documentation/diagram checks and independent review. Threshold: four Must features traced to checks, 16 domain dispositions, no invented delivery or live-provider claims; window: this increment. Stop on unadmitted paths, changed evidence bytes, or two alignment cycles without blocker reduction; at most three cycles.
 
@@ -43,7 +43,7 @@ surfaces:
 
 ### Revision delta — 2026-12-11
 
-This revision replaces the Cloud Run deployment path with a Cloudflare Worker adapter, bounded asset staging, local `cf` build/dev commands, and a fail-closed manual deployment workflow. It keeps the WhatsApp Cloud tools, webhook, and local Node server, while explicitly requiring Cloudflare Free-plan/$0/quota evidence and real Meta secrets before remote proof. The unrelated provider route changes stay with their owning lanes.
+This revision replaces the Cloud Run deployment path with a Cloudflare Worker adapter, bounded asset staging, local `cf` build/dev commands, and a fail-closed manual deployment workflow. It keeps the WhatsApp Cloud tools, webhook, and local Node server, while explicitly requiring Cloudflare Free-plan/$0/quota evidence and real Meta secrets before remote proof. The WhatsApp option and its Meta secrets were removed on 2026-12-30. The unrelated provider route changes stay with their owning lanes.
 
 ### Revision delta — 2026-12-14
 
@@ -570,14 +570,14 @@ E2's named suites include resolver, references, presets, provider connectors, MC
 
 ## Findings, readiness and cost
 
-**Join:** `portable-capability-gateway@1.1.0`. The shared Node runtime and WhatsApp paths remain locally runtime-ready; the Cloudflare target's exact local `cf build` passed with all seven JavaScript chunks below 500,000 bytes. Delivered evidence remains `undocumented`: there is no `agentic-gateway` Worker, billing-read authority, verified Workers Free account/quota state, GitHub deploy secret, real Meta production secret injection, or provider-owned receipt. The aggregate claim is locally runtime-ready, not production-verified or market-proven. No GCP or Cloud Run deployment is allowed.
+**Join:** `portable-capability-gateway@1.1.0`. The shared Node runtime and WhatsApp paths remain locally runtime-ready; the Cloudflare target's exact local `cf build` passed with all seven JavaScript chunks below 500,000 bytes. Delivered evidence remains `undocumented`: the Worker deployed on 2026-12-27 serves open data only, and there is no messaging host, real Meta production secret, or provider-owned messaging receipt. The aggregate claim is locally runtime-ready, not production-verified or market-proven. No GCP or Cloud Run deployment is allowed.
 
 | Gap | Dimension / local rung / delivered rung | Missing evidence / recovery owner / trigger |
 |---|---|---|
 | G1 | Clean-user experience / undocumented / undocumented | V8 steps/time; Integration Engineering; next authorized clean trial |
 | G2 | Economics / undocumented / undocumented | ROI, labor and total 12-month cost; Product; measured same-journey pilot |
 | G3 | Provider compatibility and authority / runtime-ready local workflow / undocumented | Current production Meta principal, business scope, read-only/live-call semantics, provider quota/headroom and remote network egress receipt; Integration Engineering; separate live authorization with real secrets |
-| G4 | Consumer adoption and deployment / runtime-ready local workflow / undocumented | Released exact pins, GitHub Actions Cloudflare credentials, billing-read evidence, Free-plan hard-quota/$0 proof, rollback target, Worker deployment and post-deploy receipt; Release Engineering; separate release/adoption scope |
+| G4 | Consumer adoption and deployment / runtime-ready local workflow / undocumented | Released exact pins for the remaining consumers; for each new Worker deployment, a current billing receipt and a rollback target (first deployed 2026-12-27); Release Engineering; separate release/adoption scope |
 | G5 | Presentation fidelity / dev-proven with losses / undocumented | Escaped underscore/non-breaking-space differences; consumer owner; only if canonical round-trip is requested |
 | G6 | Full conformance and integrated UI acceptance / undocumented / undocumented | Exhaustive guideline/companion audit and integrated graph/mobile/accessibility acceptance remain unverified; static layout review alone is insufficient; Technical Writer; before broader alignment claims |
 | G7 | Channel turns / dev-proven offline / undocumented | A durable turn store, live account eligibility, account time zone and Graph version (source pins v23.0; provider examples now use v27.0). The Worker adapter still refuses bodies above 256 kB and has no turn store. The fleet registry says the connector reserves cost before an effect; only T12 does, so name the channel in that row; Integration Engineering; before CH3 |
@@ -595,4 +595,4 @@ Bounded open counts: 0 blockers, 2 majors, 0 minors. Independent review's four m
 
 Cost receipt: 0 provider requests/writes, paid effects or runtime dependencies; F6 adds four modules; diagram work used 0 serving-model calls/tokens. Evidence stays outside the repo. Fixtures are synthetic under AG_TEST_VALIDATION_FORBID_HARDCODE_IN_REPO=1, with targeted locator/credential checks, MCP CLI and signed-webhook proofs; no magic scanner is claimed. E5/E7 record durations/bytes. Authoring tokens, wall time, labor, electricity and advisory-cap compliance are unmetered; total TCO is not $0.
 
-Successor Context: Integration Engineering retains the local candidate, two specs, Worker adapter and guarded manual workflow. Source publication, deployment, live WhatsApp and write-back are separate. Cloudflare MCP is connected; no Gateway Worker exists, script usage is Standard, billing-read is denied, and repo/Meta deploy secrets are absent. Recheck after Workers Free/$0/quota proof, exact credentials, rollback target and Meta secrets; user value and economics remain unmeasured.
+Successor Context: Integration Engineering retains the local candidate, two specs, Worker adapter and guarded manual workflow. Source publication, deployment, live WhatsApp and write-back are separate. The Worker deployed on 2026-12-27 serves open data only, and each new deployment needs a current billing receipt and a rollback target. No messaging host or Meta production secret exists. Recheck live messaging after a durable store, eligibility review and operator approval; user value and economics remain unmeasured.

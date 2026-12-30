@@ -113,6 +113,53 @@ test('V6: a template name returns only exact matches and keeps the page cursor',
   assert.equal(urls.length, 2);
 });
 
+test('the host token never reaches a caller, in a page link or in an error', async () => {
+  const token = 'EAAG-throwaway-host-token';
+  const call = (accessToken, body, status = 200) => callWhatsAppCloudTool({
+    tool: 'templates/list', accessToken, businessAccountId: '9988776655', fetchImpl: async () => new Response(body, { status }),
+  });
+  // An encoder may escape any character in its JSON.
+  const escaped = json => json.replaceAll('%7C', '\\u00257C').replaceAll('|', '\\u007C').replaceAll('/', '\\/');
+  for (const accessToken of [token, `"${token}"`, '1234567890|throwaway-app-secret', 'EAAG/throwaway+token=']) {
+    const encoded = encodeURIComponent(accessToken);
+    const next = `https://graph.facebook.com/v23.0/9988776655/message_templates?access_token=${encoded}&limit=25&after=QVFI`;
+    const list = JSON.stringify({ data: [{ name: 'order_update' }], paging: { cursors: { after: 'QVFI' }, next } });
+    const error = JSON.stringify({ error: { message: `Malformed access token ${accessToken}` } });
+    for (const form of [json => json, escaped]) {
+      const page = await call(`${accessToken}\n`, form(list));
+      assert.deepEqual([page.data, page.paging.cursors.after], [[{ name: 'order_update' }], 'QVFI']);
+      assert.equal(new URL(page.paging.next).searchParams.get('after'), 'QVFI', 'the link still says that another page exists');
+      const refused = await call(accessToken, form(error), 400).catch(failure => failure);
+      assert.deepEqual([refused.code, refused.status], ['WHATSAPP_UPSTREAM_ERROR', 400]);
+      for (const visible of [page.paging.next, refused.message]) {
+        assert.ok(!visible.includes(accessToken) && !visible.includes(encoded), visible);
+      }
+    }
+  }
+  // An answer nested too deeply to be searched is dropped, not passed on unsearched.
+  const deep = `{"error":{"message":"Bad token ${token}"},"x":${'['.repeat(20_000)}${']'.repeat(20_000)}}`;
+  await assert.rejects(call(token, deep, 400), { code: 'WHATSAPP_INVALID_RESPONSE', status: 400, message: 'Response is not valid JSON' });
+  // Only values are searched, so a short token cannot damage the answer around it.
+  assert.deepEqual((await call('a', '{"data":[{"name":"b"}]}')).data, [{ name: 'b' }]);
+});
+
+test('a host token that a header cannot carry is refused by name before any request', async () => {
+  const send = accessToken => {
+    const sent = [];
+    return callWhatsAppCloudTool({
+      tool: 'phone_numbers/get', accessToken, businessAccountId: '9988776655',
+      fetchImpl: async (url, init) => { sent.push(init.headers.Authorization); return Response.json({ data: [] }); },
+    }).then(() => sent, error => { assert.equal(sent.length, 0); return error; });
+  };
+  // `fetch` repeats a header it cannot send in its error, so these must not get that far.
+  for (const token of ['EAAG-first\nEAAG-second', 'EAAG-first\r\nEAAG-second', 'EAAG\u0000throwaway', 'EAAG throwaway']) {
+    const refused = await send(token);
+    assert.equal(refused.code, 'WHATSAPP_ACCESS_TOKEN_INVALID');
+    assert.doesNotMatch(refused.message, /EAAG/u);
+  }
+  for (const token of ['EAAG-throwaway', '\nEAAG-throwaway', 'EAAG-throwaway\r\n']) assert.deepEqual(await send(token), ['Bearer EAAG-throwaway']);
+});
+
 test('V7: every template language that Meta lists is accepted', () => {
   const codes = `af sq ar ar_EG ar_AE ar_LB ar_MA ar_QA az be_BY bn bn_IN bg ca zh_CN zh_HK zh_TW hr cs da prs_AF nl nl_BE
 en en_GB en_US en_AE en_AU en_CA en_GH en_IE en_IN en_JM en_MY en_NZ en_QA en_SG en_UG en_ZA et fil fi fr fr_BE fr_CA fr_CH

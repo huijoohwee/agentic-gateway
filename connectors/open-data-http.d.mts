@@ -96,11 +96,19 @@ export function createOpenDataCache(options?: {
   now?: () => number;
 }): OpenDataCache;
 
+/** At most `limit` requests in any `windowMs`. A call that would wait longer than `maxWaitMs` fails with `OPEN_DATA_RATE_LIMITED`. */
+export interface OpenDataQuota {
+  limit: number;
+  windowMs: number;
+  maxWaitMs?: number;
+}
+
 export function createSpacingGate(options?: {
   minIntervalMs?: number;
+  quota?: Required<OpenDataQuota> | null;
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-}): Readonly<{ schedule(signal?: AbortSignal): Promise<void> }>;
+}): Readonly<{ schedule(signal?: AbortSignal): Promise<void>; pause(): void }>;
 
 export function createOpenDataHttpClient(options: {
   allowedOrigins: readonly string[];
@@ -111,6 +119,10 @@ export function createOpenDataHttpClient(options: {
   timeoutMs?: number;
   maxRetries?: number;
   baseBackoffMs?: number;
+  /** Sent as `User-Agent` unless a call names its own. Unset by default. */
+  userAgent?: string | null;
+  /** Request quotas keyed by allowlisted origin. */
+  quotas?: Readonly<Record<string, OpenDataQuota>>;
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }): OpenDataHttpClient;

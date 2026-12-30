@@ -336,15 +336,32 @@ async function readBoundedJson(response, maxBytes = MAX_RESPONSE_BYTES) {
   return new TextDecoder('utf-8', { fatal: false }).decode(merged);
 }
 
+/**
+ * Page links and error messages from the provider reach the caller, so neither may carry the host token.
+ * Values are searched after parsing, because JSON may escape any character. Text that cannot be searched is dropped,
+ * so that it fails as an invalid answer.
+ */
+function withoutToken(text, token) {
+  const hide = value => value.replaceAll(token, '<host-token>').replaceAll(encodeURIComponent(token), '<host-token>');
+  try {
+    return JSON.stringify(JSON.parse(text, (_key, value) => typeof value === 'string' ? hide(value) : value));
+  } catch {
+    return '';
+  }
+}
+
 export async function callWhatsAppCloudTool({ tool, arguments: rawArgs, accessToken, phoneNumberId, businessAccountId, fetchImpl = globalThis.fetch, signal } = {}) {
-  if (typeof accessToken !== 'string' || !accessToken.trim()) reject('WHATSAPP_ACCESS_TOKEN_REQUIRED');
+  const token = typeof accessToken === 'string' ? accessToken.trim() : '';
+  if (!token) reject('WHATSAPP_ACCESS_TOKEN_REQUIRED');
+  // `fetch` repeats a header that it cannot send in its error, so a broken token must not get that far.
+  if (!/^[\x21-\x7e]+$/u.test(token)) reject('WHATSAPP_ACCESS_TOKEN_INVALID', 'The access token has a space, a line break or another character inside it that does not belong there');
   if (typeof fetchImpl !== 'function') reject('WHATSAPP_FETCH_REQUIRED');
   const built = buildWhatsAppCloudRequest(tool, rawArgs, { phoneNumberId, businessAccountId });
   const response = await fetchImpl(built.url, {
     method: built.method,
     headers: {
       Accept: 'application/json',
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${token}`,
       ...(built.body ? { 'Content-Type': 'application/json' } : {}),
     },
     body: built.body ? JSON.stringify(built.body) : undefined,
@@ -353,7 +370,7 @@ export async function callWhatsAppCloudTool({ tool, arguments: rawArgs, accessTo
     redirect: 'error',
     signal,
   });
-  const text = await readBoundedJson(response);
+  const text = withoutToken(await readBoundedJson(response), token);
   if (!response.ok) {
     let failure = Object.assign(new Error(`WhatsApp Cloud API returned HTTP ${response.status}`), { code: 'WHATSAPP_UPSTREAM_HTTP_ERROR' });
     try { projectWhatsAppCloudResponse(tool, text); } catch (error) { failure = error; }
