@@ -282,6 +282,39 @@ test('V11: the server resumes stored turns at start, repeats upkeep while idle a
   assert.equal(drains, 2, 'upkeep ends with the server');
 });
 
+test('an observer that fails later stops neither the turn nor the process', { timeout: 15000 }, async t => {
+  const unhandled = [];
+  const note = error => unhandled.push(error.message);
+  process.on('unhandledRejection', note);
+  t.after(() => process.off('unhandledRejection', note));
+  const { sent, channel } = channelFixture({ onEvent: async event => { throw new Error(`alert service offline for ${event.type}`); } });
+  const { post } = await serve(t, channel);
+  const change = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '2', changes: [{ field: 'account_update', value: { event: 'ACCOUNT_RESTRICTION' } }] }] });
+  assert.equal((await post(change)).status, 200);
+  assert.equal((await post(delivery({ messages: [message('wamid.a')] }))).status, 200);
+  await channel.idle();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(sent.length, 1);
+  assert.deepEqual(unhandled, []);
+});
+
+test('an account change beside a message is reported once, although the store failed and Meta sent it again', { timeout: 15000 }, async t => {
+  const memory = createMemoryTurnStore();
+  let failures = 2;
+  const store = { ...memory, accept: async (...args) => {
+    if (failures > 0) { failures -= 1; throw new Error('offline'); }
+    return memory.accept(...args);
+  } };
+  const { events, channel } = channelFixture({ store });
+  const { post } = await serve(t, channel);
+  const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '2', changes: [
+    { field: 'account_update', value: { event: 'VERIFIED_ACCOUNT' } },
+    { field: 'messages', value: { metadata: { phone_number_id: PHONE_NUMBER_ID }, messages: [message('wamid.a')] } },
+  ] }] });
+  assert.deepEqual([(await post(body)).status, (await post(body)).status, (await post(body)).status], [503, 503, 200]);
+  assert.equal(events.filter(event => event.type === 'account_change').length, 1);
+});
+
 test('account changes reach the host as bounded events and are not stored', { timeout: 15000 }, async t => {
   const { store, events, channel } = channelFixture();
   const { post } = await serve(t, channel);

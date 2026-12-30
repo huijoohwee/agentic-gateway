@@ -505,6 +505,9 @@ export async function createGatewayServer(options = {}) {
     draining = true;
     if (closePromise) return closePromise;
     clearInterval(upkeep);
+    // From here on, a connection closes itself once its last answer has gone out.
+    server.keepAliveTimeout = 1;
+    server.keepAliveTimeoutBuffer = 0;
     closePromise = new Promise(resolveClose => {
       const forceTimer = setTimeout(() => {
         server.closeAllConnections?.();

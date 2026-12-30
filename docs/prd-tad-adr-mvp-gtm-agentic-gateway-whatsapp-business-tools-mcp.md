@@ -1,13 +1,13 @@
 ---
 title: "Business messaging setup handoff — reference implementation: agentic-gateway WhatsApp Business Tools MCP"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.2.0"
-revision: "0.2.0"
-prd_revision: "0.2.0"
-tad_revision: "0.2.0"
-adr_revision: "0.2.0"
-mvp_revision: "0.2.0"
-gtm_revision: "0.2.0"
+version: "0.3.0"
+revision: "0.3.0"
+prd_revision: "0.3.0"
+tad_revision: "0.3.0"
+adr_revision: "0.3.0"
+mvp_revision: "0.3.0"
+gtm_revision: "0.3.0"
 date: "2026-12-30"
 updated_date: "2026-12-30"
 lang: "en-US"
@@ -40,17 +40,17 @@ surfaces:
 
 ## Context and authority
 
-**Join:** `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0`. All five roles consume this revision. This is a companion to `portable-capability-gateway@1.4.3`, which is at 598 of 600 lines. It inherits that record's ADR-3, discovery-first federation, and ADR-4, one gated channel owner. It also amends three points of `portable-capability-gateway-whatsapp-cloud@1.1.0`, listed under ADR-2 and ADR-3.
+**Join:** `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0`. All five roles consume this revision. This is a companion to `portable-capability-gateway@1.4.3`, which is at 598 of 600 lines. It inherits that record's ADR-3, discovery-first federation, and ADR-4, one gated channel owner. It also amends three points of `portable-capability-gateway-whatsapp-cloud@1.1.0`, listed under ADR-2 and ADR-3.
 
 **0:** An operator asked how the capability gateway integrates with a provider's hosted business-messaging setup server. A source audit on 2026-12-29 found no integration. The server accepts only a fixed list of clients and requires an interactive sign-in. The gateway's own messaging connector fully covers 2 of the server's 20 documented tools and partly covers 2 more. The audit also found a direct send tool with no window or quota check, and a deployment option whose check passes while no messaging tool is served. Demand, frequency and willingness to pay are unvalidated.
 
-**1:** An operator can see offline how to set up a business messaging account and hand it to the gateway, and every message the gateway's tool surface sends passes the existing reply gate. Acceptance is V1–V9 passing in one authoring lane. Observation window: that lane. Source release, consumer adoption, live messaging and payment each need separate evidence.
+**1:** An operator can see offline how to set up a business messaging account and hand it to the gateway, and every message the gateway's tool surface sends passes the existing reply gate. F1–F6 are on `main` since `495b0ad`. What remains is V13, a handoff that works in the order given, and then V10: people who are new to the gateway finish F1 and F2 within the time targets. Observation window: three timed trials. Consumer adoption, live messaging and payment each need separate evidence.
 
-**Ranked next outcome:** Build F1–F5. Riskiest uncertainty: whether the provider will ever admit the gateway as a client of its setup server. Cheapest sufficient method: keep that server outside the gateway and describe the handoff offline. Threshold: V1–V9 pass with zero provider requests. Stop on any provider request, credential in source, or two alignment cycles without fewer blockers; at most three cycles.
+**Ranked next outcome:** Make the handoff work in the order given, then run the clean-user trial. Riskiest uncertainty: whether an operator can follow the handoff and answer a person without help. Cheapest sufficient method: the practice host in T10, on fixtures. Threshold: H1 in GTM. Stop on any provider request or credential in source; at most three cycles.
 
-**Authority:** The operator asked for this record to be implemented in one authoring lane, and F6 was admitted with F1–F5. This record does not authorize a commit, push, provider account, credential, live call or deployment.
+**Authority:** The operator asked for this record to be implemented, which covers T10. This record does not authorize a commit, push, provider account, credential, live call or deployment.
 
-**Bounds for the build lane:** ETA 120 active minutes, ceiling 180; at most 1 new runtime module; at most 60,000 bytes of runtime, type and test change; every file under 600 lines and every chunk under 500,000 bytes; no new runtime dependency; $0 provider spend; advisory 60,000 authoring tokens. Always-load delta is zero because the new connector loads on demand.
+**Bounds for the trial lane:** ETA 45 active minutes; no new runtime module; at most 30,000 bytes of tool and test change; every file under 600 lines and every chunk under 500,000 bytes; no new runtime dependency; $0 provider spend. Always-load delta is zero.
 
 Shared-skill disposition: no-change — the provider's setup procedure stays with the provider, and portable instructions stay with their owner.
 
@@ -89,8 +89,10 @@ As an operator I want an offline setup handoff so that I know which steps happen
 | V7 | Given any template language the provider lists, when a template request is built, then the language is accepted | Verify the language test covers all 111 listed codes and refuses malformed ones |
 | V8 | Given a generic host binding to the setup server's host, when the binding is created, then it is refused | Verify the hosted-transport test passes and other generic bindings still work |
 | V9 | Given the candidate, when the repository suite runs, then it passes with no new dependency and no new import in the five consumer-extracted messaging modules | Verify the repository suite exits 0 and those modules import only one another |
-| V10 | Given a clean operator environment, when an operator uses F1 and F2, then each finishes within its TTV target | Verify by a timed clean-user trial; deferred to P2 |
+| V10 | Given a clean operator environment, when an operator uses F1 and F2, then each finishes within its TTV target | Verify by a timed clean-user trial on the practice host; no person has done it yet |
 | V11 | Given a signed account, template or display-name change, when the channel receives it, then the host gets one bounded event with no phone number | Verify the event tests pass and other unknown fields are still refused; Should scope |
+| V12 | Given a clean copy of the repository, when a person starts the practice host, then what it prints is enough to finish F1, F4 and F2 on fixtures, and each job is timed | Verify the practice tests pass with 0 outside connections |
+| V13 | Given only the values the handoff names, when its steps are followed in order, then the webhook check answers 200, the tool in the last step exists, and the send tool's description names the fields of each draft kind | Verify by a test that walks the steps against a local host; fails today, see Findings |
 
 ### Success metrics
 
@@ -135,18 +137,21 @@ Open questions: whether the provider will admit custom clients to its setup serv
 | T7 | Cloud API connector | `connectors/whatsapp-cloud.mjs`, `.d.mts` | Extend owner | dev-proven | undocumented |
 | T8 | Hosted transport | `connectors/hosted-mcp.mjs` | Extend owner | dev-proven | undocumented |
 | T9 | Webhook projection | `connectors/whatsapp-webhook.mjs`, `.d.mts` | Extend owner for F6 | dev-proven | undocumented |
+| T10 | Practice host | `tools/rehearse-message-channel.mjs` | Extend owner for V10 | dev-proven | undocumented |
 
 ### Traceability
 
 | Feature | Criterion | Component | Decision | Evidence |
 |---|---|---|---|---|
 | F1 | V1 | T1, T2, T3 | ADR-1 | E1 |
-| F2 | V2, V3 | T2, T4, T5 | ADR-2 | E1 |
+| F2 | V2, V3 | T2, T4, T5 | ADR-2 | E1, E8 |
 | F3 | V4 | T6 | ADR-3 | E2 |
 | F4 | V5, V6, V7 | T7 | ADR-1 | E3 |
 | F5 | V8 | T8 | ADR-1 | E1 |
-| F1–F5 | V9, V10 | T1–T8 | ADR-1–ADR-3 | E5 for V9; V10 none yet |
-| F6 | V11 | T5, T9 | ADR-2 | E4 |
+| F1–F5 | V9, V10 | T1–T8, T10 | ADR-1–ADR-3 | E5 for V9; V10 none yet |
+| F1, F2, F4 | V12 | T10 | ADR-1, ADR-2 | E7 |
+| F1 | V13 | T1 | ADR-1 | None yet; the check fails |
+| F6 | V11 | T5, T9 | ADR-2 | E4, E8 |
 
 ### T1: setup handoff contract
 
@@ -168,21 +173,25 @@ T1 is pure and portable. It imports no `node:` module and performs no I/O. It ma
 | 5 Bind the host values | Gateway host | None |
 | 6 Confirm the number and templates | Gateway | `gateway.whatsapp_cloud.read` |
 
+**Open (V13):** this order fails twice. Meta checks the webhook address when step 3 configures it, and the host answers 404 until step 5 binds its verify token. Step 6 names a Tier 2 tool, and nothing in the handoff turns Tier 2 on. The fix moves step 3 after step 5, starts the host with `AGENTIC_GATEWAY_ENABLE_TIER2=1`, and adds that name and `AGENTIC_GATEWAY_MCP_BEARER_TOKEN` to `hostEnv`. It also names what the rehearsal in GTM and Meta's pages show is missing: the prerequisites (admin access to the business, a WhatsApp-enabled Meta app connected to it, accepted Cloud API terms), the step that connects a client, where each value comes from, how to start the host, the address for the last step, and the fields of each draft kind in the send tool's description.
+
 `hostEnv` lists only the names `WHATSAPP_CLOUD_ACCESS_TOKEN`, `WHATSAPP_CLOUD_PHONE_NUMBER_ID`, `WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID`, `AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN` and `AGENTIC_GATEWAY_WHATSAPP_APP_SECRET`. `costPolicy` states that no payment method is attached and that template sends stay off. T1 builds no `tools/call` previews, because the provider publishes no argument schemas and the gateway cannot call the server.
 
 ### T2 and T3: tools and discovery
 
 `gateway.whatsapp_business_tools.setup` is one Tier 1 tool in the `all` profile with an optional `origin`. The handler loads T1 on demand and returns the handoff with the descriptor as `descriptor`. One recommendation rule maps "whatsapp" and "whatsapp business" to it and to `gateway.whatsapp_cloud.describe`.
 
-`gateway.whatsapp_cloud.send` keeps its name and annotations and changes its input to a closed object `{ turnId, draft, confirmSend }`. `turnId` matches `^turn_[0-9a-f]{32}$`. `draft` is a reply draft as `admitReplyDraft` accepts it. The handler checks `confirmSend === true` first, then requires a host-supplied `messageChannel` and otherwise refuses with `WHATSAPP_CHANNEL_REQUIRED`. It returns the channel's `{ state, reason, detail }` from `messageChannel.answer(turnId, draft)`. The caller supplies no recipient and the tool holds no access token. A template draft is refused by the channel as `draft_refused`.
+`gateway.whatsapp_cloud.send` keeps its name and annotations and changes its input to a closed object `{ turnId, draft, confirmSend }`. `turnId` matches `^turn_[0-9a-f]{32}$`. `draft` is a reply draft as `admitReplyDraft` accepts it, without a `control`. The handler checks `confirmSend === true` first, then requires a host-supplied `messageChannel` and otherwise refuses with `WHATSAPP_CHANNEL_REQUIRED`. It returns the channel's `{ state, reason, detail }` from `messageChannel.answer(turnId, draft)`. The caller supplies no recipient and the tool holds no access token. A template draft is refused by the channel as `draft_refused`.
 
 Profile `messaging/whatsapp-business-tools-mcp` in `connectors/profiles.json` has route `offline` requiring `web-standard-runtime`. Its `revision` is the Git blob hash of T1.
 
 ### T4 and T5: channel wiring
 
-`createGatewayHandler` passes its `messageChannel` to `createGatewayMcpServer`, and `createGatewayToolRegistry` places it on the tool context. A host that embeds `createGatewayMcpServer` directly may pass the same option. The stdio binary passes none, so replies are refused there. `message-channel.mjs` is unchanged for F2.
+`createGatewayHandler` passes its `messageChannel` to `createGatewayMcpServer`, and `createGatewayToolRegistry` places it on the tool context. A host that embeds `createGatewayMcpServer` directly may pass the same option. The stdio binary passes none, so replies are refused there.
 
-The channel's `sendTimeoutMs` defaults to 10 s and the HTTP tool timeout to 30 s. If a caller disconnects, the channel still settles the turn, and a repeat call returns `already_answered`.
+The channel's `sendTimeoutMs` defaults to 10 s and the HTTP tool timeout to 30 s. If a caller disconnects, the channel still settles the turn, and a repeat call returns `already_answered`. Closing the server waits up to 9 s for an open reply and then closes the connection it came on. A slower reply is cut off, and the next start records it as `unknown`.
+
+When the turn store fails before it confirms the reply, the call is refused with `MESSAGE_STORE_UNAVAILABLE`, and repeating the same reply is safe. When it fails later, the result is `unknown` with reason `interrupted` and detail `MESSAGE_STORE_UNAVAILABLE`, because the reply may have left or a later run may still send it. Either way, one turn never gets two replies. An outcome that was recorded is told as it was recorded.
 
 ### T6: deployment path
 
@@ -193,10 +202,10 @@ Remove the `verify_whatsapp_runtime` input, the secret preparation step, the `--
 | Change | Contract |
 |---|---|
 | `phone_numbers/get` | Always sends `fields=id,display_phone_number,verified_name,quality_rating,status,code_verification_status` |
-| `templates/list` | Accepts optional `name` matching `^[a-z0-9_]{1,512}$`. The live call keeps only entries whose `name` equals it and returns the provider's `paging` unchanged |
+| `templates/list` | Accepts optional `name` matching `^[a-z0-9_]{1,512}$`. The live call keeps only entries whose `name` equals it and returns the provider's `paging` |
 | `messages/send_template` | Accepts `^[a-z]{2,3}(?:_[A-Z]{2})?$` for `language_code`. Offline building stays available |
 
-`callWhatsAppCloudTool` remains the low-level sender that a host gives to the channel. The API version stays `v23.0`, which Meta lists as expiring on 2027-10-08. `whatsapp-cloud.mjs` gains no import.
+`callWhatsAppCloudTool` remains the low-level sender that a host gives to the channel. It removes the host token from every value of a provider answer, because page links and error messages reach the caller. This is a precaution: Meta's documentation shows no answer that repeats the token. A token that a request header cannot carry is refused with `WHATSAPP_ACCESS_TOKEN_INVALID` before the request, because the error for such a header repeats it. The API version stays `v23.0`, which Meta lists as expiring on 2027-10-08. `whatsapp-cloud.mjs` gains no import.
 
 ### T8: hosted transport
 
@@ -204,7 +213,13 @@ Add `mcp.facebook.com` to `DEDICATED_HOSTS`. A `self-hosted-mcp` binding to that
 
 ### T9: account change events (F6)
 
-`projectWhatsAppWebhookPayload` keeps a bounded `change` on entries for three fields: `message_template_status_update` (`event`, `message_template_name`, `message_template_language`, `reason`), `account_update` (`event`) and `phone_number_name_update` (`decision`, `rejection_reason`). Values are restricted to short tokens. `projectWhatsAppMessages` returns these as `changes`, and the channel emits `{ type: 'account_change', field, change }` through `onEvent`. Nothing is stored, and other fields remain `unsupported_field`.
+`projectWhatsAppWebhookPayload` keeps a bounded `change` on entries for three fields: `message_template_status_update` (`event`, `message_template_name`, `message_template_language`, `reason`), `account_update` (`event`) and `phone_number_name_update` (`decision`, `rejection_reason`). Values are restricted to short tokens. `projectWhatsAppMessages` returns these as `changes`, and the channel emits `{ type: 'account_change', field, change }` through `onEvent`. Nothing is stored, and other fields remain `unsupported_field`. The event follows the messages of the same delivery, so a delivery that the store refused reports its change once. A delivery that Meta sends twice reports it twice. An observer that throws or rejects stops neither the turn nor the process.
+
+### T10: practice host
+
+`npm run rehearse:message-channel -- --practice` serves the rehearsal fixtures on loopback until it is stopped. It prints the MCP address, a random caller token and three jobs: F1, F4 and F2. Tier 2 is on, the account data is a fixture, and one conversation is already handed to a person. Replies pass the same channel gate as live ones. Stand-ins replace the network and program starts for every tool on this host, and only the WhatsApp tools get an answer.
+
+Each job is timed from the end of the one before it, and the first from the start, so the time to connect a client counts. When the host stops it prints one JSON record: seconds, calls and failed calls for each job, all other tool calls and how many of them failed, and the number of outside connections. A job counts the calls to the tool that finishes it, until it is finished. A request refused before it reaches the tools, such as one without the caller token, is not counted. The trial owner writes down steps outside the host, such as connecting a client.
 
 ### Ecosystem contract
 
@@ -226,6 +241,7 @@ Dependency order: T7 and T9, then T5, then T1, then T2 and T3, then T4. T6 and T
 | `gateway.whatsapp_cloud.read` | Existing tool identity | T2 | Adds optional `name` for `templates/list` | approval-gated, Tier 2 | 0 |
 | `messaging/whatsapp-business-tools-mcp` | Capability profile | T3 | Host facts | read, offline | 0 |
 | `/webhooks/whatsapp-cloud` | Existing HTTP route | T4, T9 | Signed provider payload | signature-verified | 0 |
+| `npm run rehearse:message-channel -- --practice` | Local command | T10 | Optional `--port` | loopback, caller token, fixtures only | 0 |
 
 No `/`, `#` or `@` route is added.
 
@@ -235,8 +251,9 @@ No `/`, `#` or `@` route is added.
 |---|---|---|---|
 | Security | A caller tries to send to an arbitrary number | Reply by turn ID through the channel; T8 refusal | V2, V3, V8 |
 | Privacy | A recipient leaks through a tool result | Results carry only state, reason and detail | V2, V11 |
+| Secrecy | A provider answer or a request error repeats the host token | Removed from every value; a token that a header cannot carry is refused | E8 |
 | Cost | A send is billed | Monthly reservation, no template sends, no payment method | V3 |
-| Reliability | A reply times out | Channel records `unknown` and does not repeat it | V2 |
+| Reliability | A reply times out or the store fails | Channel reports `unknown` and does not repeat it | V2 |
 | Observability | A reply is withheld | Named reason returned | V3 |
 | Offline behaviour | No network | F1 works fully offline | V1 |
 | Device reach | Browser, edge or Node host | Portable modules with no `node:` import | V9 |
@@ -338,8 +355,8 @@ flowchart TB
 
 | Boundary | From lane | To lane | Evidence Reference | Operator instruction | Rollback statement | State |
 |---|---|---|---|---|---|---|
-| Source promotion | Authoring | Mirror | V9 result on the exact candidate | none | Protected revert to the prior revision | closed |
-| Consumer adoption | Mirror | Delivery | Consumer checks on the released pin | none | Restore the prior consumer pin | closed |
+| Source promotion | Authoring | Mirror | F1–F6: Integration Gate passed on PR 249, merged as `495b0ad`. Trial lane: E9 | none for the trial lane | Protected revert to the prior revision | closed for the trial lane |
+| Consumer adoption | Mirror | Delivery | E10. `msme-launch` pins `f0fa71b`, which contains `495b0ad`; the turn store still pins an earlier revision | none for the turn store | Restore the prior consumer pin | closed for the turn store |
 | Live messaging | Authoring | Delivery | V2, V3, a durable store and eligibility review | none | Remove the host token and close sending | closed |
 | Setup writes | Any | Delivery | Not specified | none | No write route exists | closed |
 
@@ -397,17 +414,19 @@ Decision: remove the option. This amends F4 and V5 of `portable-capability-gatew
 
 ## MVP
 
-**Projects:** F1–F6, T1–T9 and ADR-1–ADR-3 at `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0`.
+**Projects:** F1–F6, T1–T10 and ADR-1–ADR-3 at `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0`.
 
 | Feature | VCC | Evidence Reference | Local rung | Delivered rung |
 |---|---|---|---|---|
 | F1 | V1 | E1 | dev-proven | undocumented |
-| F2 | V2, V3 | E1 | dev-proven | undocumented |
+| F2 | V2, V3 | E1, E8 | dev-proven | undocumented |
 | F3 | V4 | E2 | dev-proven | undocumented |
 | F4 | V5, V6, V7 | E3 | dev-proven | undocumented |
 | F5 | V8 | E1 | dev-proven | undocumented |
 | F1–F5 | V9 | E5 | dev-proven | undocumented |
-| F6 | V11 | E4 | dev-proven | undocumented |
+| F6 | V11 | E4, E8 | dev-proven | undocumented |
+| F1, F2, F4 on fixtures | V12 | E7 | dev-proven | undocumented |
+| F1 in the order given | V13 | None; the check fails | spec-complete | undocumented |
 
 ### Demo skeleton
 
@@ -425,17 +444,17 @@ These beats are planned; no timed demonstration has run. Domain object: a busine
 
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
 |---|---|---|---|---|---|
-| P1 offline and gated slice | PAIN1–PAIN5, reproduced defects / 1 | T1–T8 / Integration Engineering | Admitted lane / V1–V9 | 120 min, 60,000 B, 1 new module, 60k tokens, $0 | Stop on provider request; revert lane; review candidate |
-| P2 clean-user proof | PAIN1, PAIN2, PAIN4 / 2 | P1 candidate / Integration Engineering | P1 / V10 | 45 min, 0 modules, $0 | Missed target: simplify handoff |
-| P3 account change events | PAIN6, unvalidated / 3 | T5, T9 / Integration Engineering | P1 / V11 | 60 min, 20,000 B, 0 new modules, $0 | Stop if an event carries a phone number |
-| P4 consumer adoption | PAIN2 / 4 | Consumer and turn-store pins / Release Engineering | Released P1 / consumer checks | Wait for release authority | Restore prior pins |
+| P1 offline and gated slice, P3 account change events | PAIN1–PAIN6 / done | T1–T9 / Integration Engineering | Merged as `495b0ad` / V1–V9, V11 | Complete | Protected revert |
+| P2a handoff that works in order | PAIN1, reproduced / 1 | T1, T2, T3 / Integration Engineering | `connectors/profiles.json` and `mcp/tools-messaging.mjs` free / V13 | 30 min, 0 modules, $0; wait for the `stripe` lane | Revert T1 |
+| P2b clean-user proof | PAIN1, PAIN2, PAIN4 / 2 | T10 / Integration Engineering | P2a / V10 | 45 min, 0 modules, $0; needs three people | Missed target: simplify handoff |
+| P4 consumer adoption | PAIN2 / 4 | Consumer and turn-store pins / Release Engineering | Released P1 / consumer checks | `msme-launch` pins `f0fa71b`, which contains `495b0ad`; the turn store waits for release authority | Restore prior pins |
 | P5 live messaging pilot | PAIN2 / 5 | T5 / operator | P4, durable store, eligibility review | Wait for operator approval; recheck pricing after 2027-01-01 | Close sending on any charge |
 
 F7 remains Won't (this increment). Revisit only with a separate record, provider support for custom clients, cost proof and per-action approval.
 
 ## GTM
 
-**Projects:** the MVP slice and PAIN1–PAIN5 at `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0`.
+**Projects:** the MVP slice and PAIN1–PAIN5 at `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0`.
 
 | Stream | Segment exists now | Distance to first dollar | Mechanism | Demand | Collected revenue |
 |---|---|---|---|---|---|
@@ -444,13 +463,15 @@ F7 remains Won't (this increment). Revisit only with a separate record, provider
 
 S1 passes the $0 constraint and S2 needs buyer evidence first, so S1 ranks nearer. Monetization is deferred. Market size, geography, price and channel are unknown.
 
-Learning: before P2, register hypothesis H1 that an operator can follow the handoff unaided. Proposed threshold: at least 2 of 3 trial operators complete F1 and F2 on fixtures. Otherwise revise the handoff or stop. Measure integration time, failed actions and support minutes on the same journey before and after.
+Learning: before P2b, register hypothesis H1 that an operator can follow the handoff unaided. Proposed threshold: at least 2 of 3 trial operators complete F1 and F2 on fixtures. Otherwise revise the handoff or stop. Measure integration time, failed actions and support minutes on the same journey before and after.
+
+Rehearsal on 2026-12-30: three agents without context each finished F1, F4 and F2 on the practice host with one call to each job's tool (E12). That is not a trial with people and does not count toward H1. All three said, unprompted, that the webhook step comes before the values it needs, that nothing says where each host value comes from, that connecting a client to the setup server is not a step, and that the reply draft does not name its fields. P2a covers these before anyone's time is spent on the trial.
 
 Operations: Integration Engineering owns provider documentation drift and the `v23.0` expiry. The provider's messaging policy and platform terms need review before live messaging. No hiring, entity or funding is needed for P1.
 
 ## Coverage and continuity
 
-**Join:** `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0` · **As of:** 2026-12-30 · **Owner:** Integration Engineering
+**Join:** `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` · **As of:** 2026-12-30 · **Owner:** Integration Engineering
 
 | ID | Decision | Source | Evidence / gap | Next check / trigger |
 |---|---|---|---|---|
@@ -461,7 +482,7 @@ Operations: Integration Engineering owns provider documentation drift and the `v
 | C05 | covered | TAD | Owners, contracts and flows | V9 |
 | C06 | covered | TAD | Threats and limits | V3, V8 |
 | C07 | covered | ADR | Three decisions | Lane admission |
-| C08 | covered | MVP | E1–E6 local evidence | V10 |
+| C08 | covered | MVP | E1–E12 local evidence | V13, V10 |
 | C09 | deferred | GTM | No acquisition or retention data | After P2 |
 | C10 | covered | GTM | Drift owner named | Provider change |
 | C11 | deferred | GTM | Provider terms unreviewed | Before P5 |
@@ -478,7 +499,7 @@ Operations: Integration Engineering owns provider documentation drift and the `v
 | Input | Owner and revision | Use |
 |---|---|---|
 | Authoring rules | `huijoohwee.github.io@63cbee844f496692b0f84a9c7e89a5be43cc8927`, guidelines 3.6.0, templates 1.6.1. Gateway reference `guideline/prd-tad-adr-mvp-gtm` still pins 3.5.2 | Structure |
-| Gateway source | `agentic-gateway@0ee5d95ecb8d2a075a5ee3f64f8edf2c4ca2cee4` | T1–T9 |
+| Gateway source | `agentic-gateway@0ee5d95ecb8d2a075a5ee3f64f8edf2c4ca2cee4` for T1–T9; `agentic-gateway@f4163d71b1df7115672ca4df917cb32f82190501` for T10 and the fixes | T1–T10 |
 | Parent record | `portable-capability-gateway@1.4.3`, SHA-256 `7ed3fb10aa26fc46114f08a5907ce688b56eab6cd46e58fabb9e5848ffa5cb7d` | ADR-3 and ADR-4 |
 | Sibling record | `portable-capability-gateway-whatsapp-cloud@1.1.0`, SHA-256 `0905a1c9492e2ee16844b592f0a16d1356024041ae44f7259abb03fe91ceefb6` | Amended by ADR-2 and ADR-3 |
 | Consumer | `msme-launch@66b93715eaf103d5e7f0282dabf7800953cce8ab`, pinned to `agentic-gateway@5f8f557393ff5dec011bfd207c4b7f96df17ceab` | `scripts/place-chat.mjs` extracts five messaging modules |
@@ -486,6 +507,7 @@ Operations: Integration Engineering owns provider documentation drift and the `v
 | Lifecycle | `agentic-os@1dc400a0957911b66a8f22b7e39483cb608fcebf` | START and release |
 | Provider setup server | [WhatsApp Business Tools MCP](https://developers.facebook.com/documentation/mcp/whatsapp-business-tools-mcp.md), SHA-256 `2b03109f6f1db27b41c8eef903237cdfeec872e852337f892c749f8fd7bbbb3d`, and [Connect an MCP client](https://developers.facebook.com/documentation/mcp/connect-an-mcp-client.md), read 2026-12-30 | T1 and ADR-1 |
 | Provider setup skill | `facebook/agentic-tools@d691271044560b6caa8a70eddb881c116c619819`, `plugins/devtools/skills/whatsapp-business-integration/SKILL.md` | Setup order and webhook fields |
+| Provider webhooks | [Create a webhook endpoint](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint) and [paging](https://developers.facebook.com/docs/graph-api/results), read 2026-12-30 | V13 and the token rule in T7 |
 | Provider API | [Phone numbers](https://developers.facebook.com/documentation/business-messaging/whatsapp/reference/whatsapp-business-account/phone-number-management-api), [template filters](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/), [languages](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/supported-languages), [versions](https://developers.facebook.com/docs/graph-api/changelog/versions/), read 2026-12-30 | T7 |
 
 Baseline at `0ee5d95`: 79 related tests passed, and an offline probe with a fake transport forwarded `whatsapp_biz_delete_template` through `self-hosted-mcp` with `readOnly: true`. At `9c9943b`, whose WhatsApp and deployment files are unchanged, a local Worker with the WhatsApp secrets and the `open-data` profile listed 15 tools and no WhatsApp tool while `verifyGatewayDeployment` passed, and a signed 300 kB webhook returned 413. No provider API call was made.
@@ -496,22 +518,24 @@ Baseline at `0ee5d95`: 79 related tests passed, and an offline probe with a fake
 
 | PRD-TAD-ADR-MVP-GTM | CID | RAO | Updated Date |
 |---|---|---|---|
-| `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0` | C: WhatsApp Business Tools MCP page read 2026-12-30 · I: Connect setup to runtime · D: Add the pure T1 contract and expose it through T2 and T3 for F1 | R: Integration Engineering · A: T2 serves the setup handoff · O: connectors/whatsapp-business-tools-mcp.mjs and its tool · check: V1 | 2026-12-30 |
-| `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0` | C: agentic-gateway@0ee5d95 mcp/tools-messaging.mjs · I: Gate every tool-surface send · D: Route the send tool to T5 through T2 and T4 for F2 | R: Integration Engineering · A: T2 answers turns through the channel · O: Channel-gated send tool · check: V2, V3 | 2026-12-30 |
-| `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0` | C: agentic-gateway@0ee5d95 .github/workflows/deploy-cloudflare-worker.yml · I: Match the check to what is served · D: Remove the WhatsApp option from T6 for F3 | R: Integration Engineering · A: T6 deploys open data only · O: Reduced deployment path · check: V4 | 2026-12-30 |
-| `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0` | C: agentic-gateway@0ee5d95 connectors/whatsapp-cloud.mjs · I: Cover the reads setup needs · D: Extend T7 for F4 | R: Integration Engineering · A: T7 requests status and filters templates · O: Updated Cloud API connector · check: V5, V6, V7 | 2026-12-30 |
-| `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0` | C: agentic-gateway@0ee5d95 connectors/hosted-mcp.mjs · I: Close the generic route · D: Add the setup host to T8 for F5 | R: Integration Engineering · A: T8 refuses the setup host · O: Updated hosted transport · check: V8 | 2026-12-30 |
-| `portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0` | C: agentic-gateway@0ee5d95 connectors/whatsapp-webhook.mjs · I: Surface account changes · D: Extend T9 and T5 for F6 | R: Integration Engineering · A: T5 emits bounded account change events · O: Updated webhook projection and channel · check: V11 | 2026-12-30 |
+| `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` | C: WhatsApp Business Tools MCP page read 2026-12-30 · I: Connect setup to runtime · D: Add the pure T1 contract and expose it through T2 and T3 for F1 | R: Integration Engineering · A: T2 serves the setup handoff · O: connectors/whatsapp-business-tools-mcp.mjs and its tool · check: V1 | 2026-12-30 |
+| `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` | C: agentic-gateway@0ee5d95 mcp/tools-messaging.mjs · I: Gate every tool-surface send · D: Route the send tool to T5 through T2 and T4 for F2 | R: Integration Engineering · A: T2 answers turns through the channel · O: Channel-gated send tool · check: V2, V3 | 2026-12-30 |
+| `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` | C: agentic-gateway@0ee5d95 .github/workflows/deploy-cloudflare-worker.yml · I: Match the check to what is served · D: Remove the WhatsApp option from T6 for F3 | R: Integration Engineering · A: T6 deploys open data only · O: Reduced deployment path · check: V4 | 2026-12-30 |
+| `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` | C: agentic-gateway@0ee5d95 connectors/whatsapp-cloud.mjs · I: Cover the reads setup needs · D: Extend T7 for F4 | R: Integration Engineering · A: T7 requests status and filters templates · O: Updated Cloud API connector · check: V5, V6, V7 | 2026-12-30 |
+| `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` | C: agentic-gateway@0ee5d95 connectors/hosted-mcp.mjs · I: Close the generic route · D: Add the setup host to T8 for F5 | R: Integration Engineering · A: T8 refuses the setup host · O: Updated hosted transport · check: V8 | 2026-12-30 |
+| `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` | C: agentic-gateway@0ee5d95 connectors/whatsapp-webhook.mjs · I: Surface account changes · D: Extend T9 and T5 for F6 | R: Integration Engineering · A: T5 emits bounded account change events · O: Updated webhook projection and channel · check: V11 | 2026-12-30 |
+| `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` | C: agentic-gateway@f4163d7 tools/rehearse-message-channel.mjs · I: Make the clean-user trial possible on fixtures · D: Add the practice host T10 for V10 | R: Integration Engineering · A: T10 serves and times F1, F4 and F2 · O: Practice mode of the rehearsal command · check: V12 | 2026-12-30 |
+| `portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0` | C: Audit of agentic-gateway@f0fa71b against this record · I: Close what the tests missed · D: Fix T4, T5 and T7 | R: Integration Engineering · A: T7 hides the host token, T5 reports a stored reply as unknown and survives a failing observer · O: Updated connector, channel and server · check: E8 | 2026-12-30 |
 
-Handoff: `within 180 min and $0 | Integration Engineering | via agentic-os lane | transforms portable-capability-gateway-whatsapp-business-tools-mcp@0.2.0 | delivers P1 candidate | to evaluator | checked by npm test | on failure keep the lane and fix the failing check`
+Handoff: `within 45 min and $0 | Integration Engineering | via agentic-os lane | transforms portable-capability-gateway-whatsapp-business-tools-mcp@0.3.0 | delivers the trial candidate | to evaluator | checked by npm test | on failure keep the lane and fix the failing check`
 
-Lane paths used: `connectors/whatsapp-business-tools-mcp.mjs`, `connectors/whatsapp-business-tools-mcp.d.mts`, `connectors/whatsapp-cloud.mjs`, `connectors/whatsapp-cloud.d.mts`, `connectors/whatsapp-webhook.mjs`, `connectors/whatsapp-webhook.d.mts`, `connectors/message-channel.mjs`, `connectors/message-channel.d.mts`, `connectors/hosted-mcp.mjs`, `connectors/profiles.json`, `mcp/tools-messaging.mjs`, `mcp/tools.mjs`, `mcp/tools.d.mts`, `mcp/profiles.mjs`, `tools/gateway-http.mjs`, `tools/cloudflare-deployment.mjs`, `.github/workflows/deploy-cloudflare-worker.yml`, `package.json`, `README.md`, `docs/MCP.md`, `docs/prd-tad-adr-mvp-gtm-agentic-gateway.md`, `docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-cloud.md`, `docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-business-tools-mcp.md`, and the tests `whatsapp-business-tools-mcp`, `whatsapp-cloud`, `whatsapp-mcp`, `whatsapp-interactive`, `message-channel-webhook`, `cloudflare-deployment`, `gateway-budgets`, `mcp-server`, `mcp-stdio`, `mcp-pack`, `mcp-security`, `provider-connectors`, `tool-recommendation`.
+Lane paths used: `connectors/message-channel.mjs`, `connectors/message-channel.d.mts`, `connectors/whatsapp-cloud.mjs`, `connectors/whatsapp-cloud.d.mts`, `connectors/whatsapp-webhook.d.mts`, `tools/rehearse-message-channel.mjs`, `tools/gateway-http.mjs`, this record, the parent record, and the tests `message-channel`, `message-channel-handoff`, `message-channel-rehearsal`, `message-channel-webhook`, `whatsapp-business-tools-mcp` and `whatsapp-cloud`.
 
-The lane refreshed the sibling record's references to `gateway.whatsapp_cloud.call` and to the Worker deployment, and corrected the parent record's note on the send tool in place.
+The lane also corrected the parent record in place: the public Worker is deployed with open data only, and its deployment check covers no webhook and takes no Meta secret.
 
 ## Evidence
 
-All checks ran on the authoring surface of lane `agent/device-0232231d4a19/whatsapp-business-tools-mcp` over base `d676755`.
+E1–E6 ran on lane `agent/device-0232231d4a19/whatsapp-business-tools-mcp` over base `d676755`. E7–E10 and E12 ran on lane `agent/device-0232231d4a19/whatsapp-clean-user-trial` over base `f4163d7`, and E11 read the deployed Worker.
 
 | ID | VCC | Named check | Result |
 |---|---|---|---|
@@ -520,22 +544,30 @@ All checks ran on the authoring surface of lane `agent/device-0232231d4a19/whats
 | E3 | V5–V7 | `node --test test/whatsapp-cloud.test.mjs` | Exit 0 |
 | E4 | V11 | `node --test test/message-channel-webhook.test.mjs` | Exit 0 |
 | E5 | V9 | `npm test` | Exit 0, 721 of 721 passed |
-| E6 | Consumer fit | `msme-launch` `node --test test/place-chat.test.mjs` with `MSME_GATEWAY_DIR` set to this lane | Exit 0, 26 of 26 passed |
+| E6 | Consumer fit | `msme-launch` `node --test test/place-chat.test.mjs` with `MSME_GATEWAY_DIR` set to that lane | Exit 0, 26 of 26 passed |
+| E7 | V12 | `node --test test/message-channel-rehearsal.test.mjs` | Exit 0, 4 of 4 passed |
+| E8 | V2, V3, V11 and the token rule in T7 | `node --test test/whatsapp-cloud.test.mjs test/whatsapp-business-tools-mcp.test.mjs test/message-channel-webhook.test.mjs`; 7 of the 9 new cases failed on `f4163d7` first, and the other two guard behaviour that was already right | Exit 0, 33 of 33 passed |
+| E9 | V9 | `npm test` on the lane, and on `9a62c63` with the lane's change applied | Exit 0, 732 of 732 and 739 of 739 passed |
+| E10 | Consumer fit | `msme-launch` `test/place-chat.test.mjs` and `agentic-database` `test/message-store.test.mjs` against this lane | Exit 0, 26 of 26 and 6 of 6 passed |
+| E11 | V4 | `tools/list` on the public Worker, read 2026-12-30 | 15 tools, no messaging tool |
+| E12 | V10 rehearsal | Three agents without context, each with a clean copy and `npm ci`, using only the screen and the tools | F1, F4 and F2 finished with one call to each job's tool; F1 took 20 to 23 s, 0 outside connections. Not a trial with people |
 
 ## Findings, readiness and cost
 
 | Workstream | Local rung | Delivered rung | Gap | Priority | Exit criteria |
 |---|---|---|---|---|---|
-| F1–F5 | dev-proven | undocumented | Not released | none | Source promotion |
-| Clean-user timing | spec-complete | undocumented | Unmeasured | major | V10 |
-| F6 events | dev-proven | undocumented | Not released | none | Source promotion |
+| F1–F6 | dev-proven | undocumented | Merged as `495b0ad`; no live messaging host | none | P4, P5 |
+| Handoff in order | spec-complete | undocumented | V13 fails. The fix changes `connectors/profiles.json` and `mcp/tools-messaging.mjs`, which the open `stripe` lane has reserved | major | V13 |
+| Clean-user timing | spec-complete | undocumented | No trial with people yet | major | V10, after V13 |
+| Send tool and the HTTP limit | spec-complete | undocumented | When a turn store hangs, the send tool waits past the 30 s limit; same reserved file | minor | A test with a store that never answers |
+| Offline request builder | spec-complete | undocumented | `gateway.self_hosted_mcp.build_request` can still prepare a call for the setup server, although nothing is sent; the `stripe` lane refuses it | minor | That lane merges |
 
 | Finding Type | Severity | Rule anchor | Artifact reference | Evidence excerpt | Remediation |
 |---|---|---|---|---|---|
-| unimplemented-guideline | major | PAG-037 — "Validate TTV on a clean environment before Phase 3 sign-off" | PRD V10 | "deferred to P2" | Locally reproducible check: timed clean-user trial |
+| unimplemented-guideline | major | PAG-037 — "Validate TTV on a clean environment before Phase 3 sign-off" | PRD V10 | "no person has done it yet" | Locally reproducible check: timed clean-user trial |
 
 Bounded rule sample: 11 of 12 linked (PAG-006, PAG-007, PAG-009, PAG-033, PAG-036, PAG-042, PAG-047, PAG-052, PAG-080, PAG-083, PAG-103 linked; PAG-037 open); advisory 0. Open counts: 0 blocker, 1 major, 0 minor. This is not a full conformance audit, and Phase 3 sign-off has not occurred.
 
-Cost: 0 provider API requests, 0 writes, $0 provider spend, 1 new runtime module. Authoring tokens and time are unmetered.
+Cost: 0 provider API requests, 0 writes, $0 provider spend, and no new runtime module in the trial lane. Authoring tokens and time are unmetered.
 
-Successor: Integration Engineering reviews this candidate for release, then runs P2.
+Successor: Integration Engineering reviews this candidate for release, applies P2a once the reserved files are free, then runs P2b with three people.

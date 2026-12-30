@@ -1,6 +1,6 @@
 import type { MessageConversationState, MessageTurnState, MessageTurnStore, MessageUnknownReason } from './message-channel-store.mjs';
 import type { WhatsAppListRow, WhatsAppRecipient, WhatsAppReplyButton } from './whatsapp-interactive.mjs';
-import type { WhatsAppAccountChange, WhatsAppAccountChangeField } from './whatsapp-webhook.mjs';
+import type { WhatsAppAccountChange } from './whatsapp-webhook.mjs';
 
 export declare const MESSAGE_TURN_SCHEMA: 'agentic-gateway/message-turn/v1';
 export declare const MESSAGE_CHANNEL_LIMITS: Readonly<{
@@ -90,11 +90,17 @@ export type MessageHandler = (turn: MessageTurn) => Promise<MessageDraft | null>
  */
 export type MessageHeldCallback = (held: { readonly turn: MessageTurn; readonly reason: MessageHeldReason }) => unknown;
 
-/** `sent`, `withheld` when nothing left, or `unknown` when it may have left. Only `withheld` can be tried again. */
+/**
+ * `sent`, `withheld` when nothing left, or `unknown` when it may have left or may still leave.
+ * Only `withheld` can be tried again.
+ */
 export interface MessageAnswerResult {
   readonly state: MessageTurnState;
   readonly reason: MessageWithheldReason | MessageUnknownReason | null;
-  /** The refused draft field, or a provider error code. */
+  /**
+   * The refused draft field, a provider error code, or `MESSAGE_STORE_UNAVAILABLE` when the store failed after it
+   * had the reply.
+   */
   readonly detail: string | null;
 }
 
@@ -126,14 +132,17 @@ export interface MessageChannelPolicy {
   readonly sendTimeoutMs?: number;
 }
 
-/** Holds no message content, message ID or address. */
+/**
+ * Holds no message content, message ID or address. Account changes are not stored, so a delivery that Meta sends
+ * twice reports its `account_change` twice.
+ */
 export type MessageChannelEvent = { readonly at: number } & (
   | { readonly type: 'turn'; readonly turnId: string; readonly state: MessageTurnState; readonly reason: MessageWithheldReason | MessageUnknownReason | null }
   | { readonly type: 'refusal'; readonly code: string; readonly turnId: string | null }
   | { readonly type: 'held_failed'; readonly turnId: string; readonly reason: MessageHeldReason }
   | { readonly type: 'sending_closed'; readonly reason: string }
   | { readonly type: 'delivery_failed'; readonly code: number | null }
-  | { readonly type: 'account_change'; readonly field: WhatsAppAccountChangeField; readonly change: WhatsAppAccountChange }
+  | ({ readonly type: 'account_change' } & WhatsAppAccountChange)
 );
 
 export interface MessageReceipt {
@@ -153,6 +162,8 @@ export interface MessageChannel {
    * Send one reply written by a person to a turn whose conversation is handed off. It passes the same window, cap
    * and closed checks as an automatic reply, comes in addition to it, and does not resume automation. Once the
    * person has stopped the conversation it is withheld as `stopped`. Call it in the process that drains the store.
+   * It rejects with `MESSAGE_STORE_UNAVAILABLE` when the store fails before it confirms the reply. Repeat the same
+   * reply then, not a different one: the first may still leave, and one turn never gets two.
    */
   answer(turnId: string, draft: MessageDraft): Promise<MessageAnswerResult>;
   /** Resolves when the current run and any open answer have ended. */
@@ -178,7 +189,8 @@ export declare function createMessageChannel(options: {
   clock?: () => number;
   policy: MessageChannelPolicy;
   onHeld?: MessageHeldCallback | null;
-  onEvent?: ((event: Readonly<MessageChannelEvent>) => void) | null;
+  /** An observer. If it throws, or the promise it returns rejects, nothing changes. Return the promise of any later work. */
+  onEvent?: ((event: Readonly<MessageChannelEvent>) => unknown) | null;
 }): Readonly<MessageChannel>;
 
 /** Calendar month such as `2026-12`, or null when the time zone is not usable. */
