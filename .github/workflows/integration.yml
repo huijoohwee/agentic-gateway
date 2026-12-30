@@ -25,6 +25,8 @@ jobs:
           baseline: cdb000925729a729732206a32de36e6bc7db011c
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Run the built Worker on the Cloudflare runtime
+        run: node --test test/cloudflare-runtime.mjs
       - name: Install Chromium for the Gateway surface gate
         run: npx playwright install --with-deps chromium
       - name: Require pointer and overlay checks on Gateway references

@@ -5,8 +5,10 @@
 ## Module Architecture
 
 1. **`agentic-gateway/connectors/open-data-http`** (`connectors/open-data-http.mjs`):
-   - Allowlisted fixed-origin `GET` client (`redirect: 'error'`, `credentials: 'omit'`, `cache: 'no-store'`, `referrerPolicy: 'no-referrer'`).
-   - Streaming response byte ceiling (`<= 262,144` B default; `<= 480,000` B hard cap), per-origin request spacing gate (`50ms` default), bounded exponential backoff on HTTP `429`/`503` (`maxRetries = 2`), and HTTP-200 application error-envelope detection (`success: false`, non-zero `code`, `statusCode >= 400`, or `error`/`errorMsg`).
+   - Allowlisted fixed-origin `GET` client (`redirect: 'manual'`, `credentials: 'omit'`, `cache: 'no-store'`, `referrerPolicy: 'no-referrer'`). Any redirect fails with `OPEN_DATA_REDIRECT_REFUSED` and is never followed or retried.
+   - The optional `quotas` setting caps requests per origin in a rolling window. A call that would wait longer than `maxWaitMs` fails with `OPEN_DATA_RATE_LIMITED`, and a 429 pauses that origin for one window. The Gateway's MCP tools use data.gov.sg's published limits: 6 real-time calls and 4 datastore searches per 10 seconds without a key, doubled with `DATA_GOV_SG_API_KEY`.
+   - The optional `userAgent` setting sends a `User-Agent` header unless a call names its own. It is unset by default, so browser callers add no preflight. The Gateway's MCP tools set `agentic-gateway/0.1.0 (+https://github.com/huijoohwee/agentic-gateway)`, which SingStat needs on Cloudflare Workers.
+   - Streaming response byte ceiling (`<= 262,144` B default; `<= 480,000` B hard cap), per-origin request spacing gate (`50ms` default, with a separate timer for each request), bounded exponential backoff on HTTP `429`/`503` (`maxRetries = 2`), and HTTP-200 application error-envelope detection (`success: false`, non-zero `code`, `statusCode >= 400`, or `error`/`errorMsg`).
    - Credential-isolated TTL + byte-bounded LRU cache (`hashCacheScope` hashes auth header identities via SHA-256 so cached entries never leak across credentials or retain raw keys).
    - Structured `$0` provenance envelope (`buildProvenanceEnvelope` + `classifyOpenDataFreshness`: `fresh <= 60d`, `stale <= 365d`, `frozen > 365d`).
 2. **`agentic-gateway/connectors/open-data-analytics`** (`connectors/open-data-analytics.mjs`):
@@ -14,9 +16,10 @@
    - Pure local loan amortisation (`calculateAmortisation`), multi-rate stress testing (`stressTestRates`), and MSR/TDSR debt-service headroom math (`calculateRepaymentHeadroom` with mandatory non-financial-advice caveat).
 3. **`agentic-gateway/connectors/open-data-catalog`** (`connectors/open-data-catalog.mjs`):
    - Jurisdiction-neutral source/dataset schema with the curated `sg-public` profile (`Singapore Open Data Licence v1.0`):
-     - Zero-auth portals: `data.gov.sg` v2 (`datasets`, `metadata`, `list_rows`), `data.gov.sg` CKAN (`datastore_search`), NEA/MSS real-time environment feeds (`two-hr-forecast`, `twenty-four-hr-forecast`, `four-day-outlook`, `air-temperature`, `rainfall`, `relative-humidity`, `wind-speed`, `wind-direction`, `psi`, `pm25`, `uv`), SingStat TableBuilder (`tabledata`), and OneMap elastic address search.
+     - Zero-auth portals: `data.gov.sg` v2 (`datasets`, `metadata`, `list_rows`), `data.gov.sg` CKAN (`datastore_search`), NEA/MSS real-time environment feeds (`two-hr-forecast`, `twenty-four-hr-forecast`, `four-day-outlook`, `air-temperature`, `rainfall`, `relative-humidity`, `wind-speed`, `wind-direction`, `psi`, `pm25`, `uv`), and SingStat TableBuilder (`tabledata`).
      - Curated public ACRA 27 entity shards (`A`..`Z` + `OTHERS`) carrying mandatory `CORPORATE_ENTITY_CAVEAT` (never establishes solvency, active licensing, beneficial ownership, creditworthiness, or endorsement).
-     - Free key-authenticated portals (`LTA_ACCOUNT_KEY` for LTA DataMall; `ONEMAP_API_TOKEN` for OneMap reverse geocoding, multimodal routing, and civic themes) with offline Tier-1 request builders/wire projectors and structured `missing_credential` errors in Tier-2 when unset.
+     - Free key-authenticated portals (`LTA_ACCOUNT_KEY` for LTA DataMall; `ONEMAP_API_TOKEN` for every OneMap operation, address search included) with offline Tier-1 request builders/wire projectors and structured `missing_credential` errors in Tier-2 when unset.
+     - OneMap takes the token as the raw `Authorization` value. A token lasts three days and the host renews it. The MCP tools require it for search; the library catalog in `connectors/open-data-catalog.mjs` still describes search as keyless.
 4. **`agentic-gateway/connectors/open-data-sg-rail`** (`connectors/open-data-sg-rail.mjs`):
    - Bundled offline Singapore MRT/LRT station & interchange index (`NS`, `EW`, `CG`, `NE`, `CC`, `DT`, `TE`, `BP`, `SK`, `PG`) with haversine coordinate proximity search. The 184 stations come from `agentic-geo/data/sg/rail.geojson`, and their planning areas from Geo's official boundaries. Chinese names cover 62 stations; the rest return `nameZh: null`.
    - After moving the `agentic-geo` pin, run `node tools/project-sg-rail.mjs --write`. Stations that opened after the snapshot date in the result are missing.

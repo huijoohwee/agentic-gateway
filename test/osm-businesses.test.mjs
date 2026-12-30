@@ -31,7 +31,7 @@ test('a search sends one bounded request and returns facts with their source and
   assert.equal(url.origin + url.pathname, 'https://overpass-api.de/api/interpreter');
   assert.match(query, /nwr\(around:800,1\.284700,103\.831800\)\["name"\]\["amenity"~"\^\(cafe\)\$"\];/);
   assert.match(query, new RegExp(`out tags center meta ${OSM_BUSINESS_LIMITS.maxBusinesses + 1};$`));
-  assert.deepEqual([init.method, init.credentials, init.redirect, init.referrerPolicy, 'Authorization' in init.headers], ['GET', 'omit', 'error', 'no-referrer', false]);
+  assert.deepEqual([init.method, init.credentials, init.redirect, init.referrerPolicy, 'Authorization' in init.headers], ['GET', 'omit', 'manual', 'no-referrer', false]);
   assert.match(init.headers['User-Agent'], /^local-business-lookup\/[\d.]+$/);
   await lookup.search({ point: POINT, radiusMeters: 800, categories: ['cafe', 'cafe'] });
   assert.equal(calls.length, 1, 'a repeated search is answered from memory');

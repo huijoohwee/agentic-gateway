@@ -246,26 +246,45 @@ function defaultSleep(ms, signal) {
 
 export function createSpacingGate({
   minIntervalMs = OPEN_DATA_HTTP_LIMITS.defaultSpacingMs,
+  quota = null,
   now = () => Date.now(),
   sleep = defaultSleep,
 } = {}) {
   const interval = Number.isFinite(minIntervalMs) && minIntervalMs >= 0 ? Math.floor(minIntervalMs) : 0;
-  let tail = Promise.resolve();
   let nextAllowedAt = 0;
+  const recent = [];
 
+  // Each call reserves its own slot and waits on its own timer, so no request depends on another's I/O.
   return Object.freeze({
-    schedule(signal) {
-      const run = tail.then(async () => {
-        signal?.throwIfAborted?.();
-        const current = now();
-        const waitMs = nextAllowedAt - current;
-        if (waitMs > 0) await sleep(waitMs, signal);
-        nextAllowedAt = now() + interval;
-      });
-      tail = run.catch(() => {});
-      return run;
+    async schedule(signal) {
+      signal?.throwIfAborted?.();
+      const current = now();
+      let slot = Math.max(current, nextAllowedAt);
+      if (quota) {
+        if (recent.length === quota.limit) slot = Math.max(slot, recent[0] + quota.windowMs);
+        if (slot - current > quota.maxWaitMs) {
+          throw codedError('OPEN_DATA_RATE_LIMITED', `Source rate limit reached; retry in ${Math.ceil((slot - current) / 1000)} seconds`);
+        }
+        if (recent.length === quota.limit) recent.shift();
+        recent.push(slot);
+      }
+      nextAllowedAt = slot + interval;
+      if (slot > current) await sleep(slot - current, signal);
+      signal?.throwIfAborted?.();
+    },
+    // After the source reports its limit, hold every later call for one window.
+    pause() {
+      if (quota) nextAllowedAt = Math.max(nextAllowedAt, now() + quota.windowMs);
     },
   });
+}
+
+function readQuota(value) {
+  const { limit, windowMs, maxWaitMs = windowMs } = value ?? {};
+  if (![limit, windowMs, maxWaitMs].every(n => Number.isSafeInteger(n) && n > 0) || limit > 1_000 || windowMs > 60_000 || maxWaitMs > 60_000) {
+    throw codedError('OPEN_DATA_INVALID_QUOTA', 'quota needs a limit of 1 to 1000 and a window and wait of 1 to 60000 ms');
+  }
+  return Object.freeze({ limit, windowMs, maxWaitMs });
 }
 
 async function readBoundedResponseJson(response, maxBytes) {
@@ -312,6 +331,8 @@ export function createOpenDataHttpClient({
   timeoutMs = OPEN_DATA_HTTP_LIMITS.defaultTimeoutMs,
   maxRetries = OPEN_DATA_HTTP_LIMITS.maxRetries,
   baseBackoffMs = OPEN_DATA_HTTP_LIMITS.baseBackoffMs,
+  userAgent = null,
+  quotas = {},
   now = () => Date.now(),
   sleep = defaultSleep,
 } = {}) {
@@ -321,15 +342,23 @@ export function createOpenDataHttpClient({
   if (typeof fetchImpl !== 'function') {
     throw codedError('OPEN_DATA_FETCH_REQUIRED', 'fetchImpl must be a function');
   }
+  if (userAgent !== null && (typeof userAgent !== 'string' || !/^[\x20-\x7e]{1,200}$/.test(userAgent))) {
+    throw codedError('OPEN_DATA_INVALID_USER_AGENT', 'userAgent must be 1 to 200 printable ASCII characters');
+  }
   const originSet = new Set(allowedOrigins.map(validateHttpsOrigin));
   const gates = new Map();
+  const quotaByOrigin = new Map(Object.entries(quotas ?? {}).map(([origin, quota]) => {
+    const clean = validateHttpsOrigin(origin);
+    if (!originSet.has(clean)) throw codedError('OPEN_DATA_ORIGIN_FORBIDDEN', `Origin is not allowlisted: ${clean}`);
+    return [clean, readQuota(quota)];
+  }));
   const effectiveMaxBytes = Math.min(maxBytes, OPEN_DATA_HTTP_LIMITS.maxAllowedBytes);
   const effectiveTimeoutMs = Math.min(timeoutMs, OPEN_DATA_HTTP_LIMITS.maxTimeoutMs);
 
   function gateFor(origin) {
     let gate = gates.get(origin);
     if (!gate) {
-      gate = createSpacingGate({ minIntervalMs: spacingMs, now, sleep });
+      gate = createSpacingGate({ minIntervalMs: spacingMs, quota: quotaByOrigin.get(origin) ?? null, now, sleep });
       gates.set(origin, gate);
     }
     return gate;
@@ -384,6 +413,9 @@ export function createOpenDataHttpClient({
     const byteCeiling = Math.min(callMaxBytes ?? effectiveMaxBytes, OPEN_DATA_HTTP_LIMITS.maxAllowedBytes);
     const deadlineMs = Math.min(callTimeoutMs ?? effectiveTimeoutMs, OPEN_DATA_HTTP_LIMITS.maxTimeoutMs);
     const requestHeaders = { Accept: 'application/json', ...(headers ?? {}) };
+    if (userAgent !== null && !Object.keys(requestHeaders).some(name => name.toLowerCase() === 'user-agent')) {
+      requestHeaders['User-Agent'] = userAgent;
+    }
 
     let lastError;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
@@ -399,7 +431,8 @@ export function createOpenDataHttpClient({
       try {
         response = await fetchImpl(url.href, {
           method: 'GET',
-          redirect: 'error',
+          // 'manual' works on every runtime; a redirect is refused below.
+          redirect: 'manual',
           credentials: 'omit',
           cache: 'no-store',
           referrerPolicy: 'no-referrer',
@@ -411,6 +444,19 @@ export function createOpenDataHttpClient({
         lastError = codedError('OPEN_DATA_NETWORK_ERROR', err?.message ?? 'Upstream fetch failed');
         if (attempt < maxRetries) continue;
         throw lastError;
+      }
+
+      if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+        response.body?.cancel?.().catch(() => {});
+        throw codedError('OPEN_DATA_REDIRECT_REFUSED', 'Upstream redirect was refused', { status: response.status });
+      }
+
+      if (response.status === 429 && quotaByOrigin.has(cleanOrigin)) {
+        gateFor(cleanOrigin).pause();
+        if (attempt > 0) {
+          response.body?.cancel?.().catch(() => {});
+          throw codedError('OPEN_DATA_HTTP_STATUS', `Upstream returned HTTP ${response.status}`, { status: response.status });
+        }
       }
 
       if ((response.status === 429 || response.status === 503) && attempt < maxRetries) {

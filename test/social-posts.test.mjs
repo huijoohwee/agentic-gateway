@@ -39,7 +39,7 @@ test('a search asks both networks, keeps matching posts and ranks them by reacti
   assert.equal(first.url.searchParams.get('q'), '"Maxwell Food Centre"');
   assert.equal(first.url.searchParams.get('since'), '2026-11-28T00:00:00.000Z');
   assert.equal(second.url.pathname, '/api/v1/timelines/tag/maxwellfoodcentre');
-  for (const { init } of calls) assert.deepEqual([init.credentials, init.redirect, init.referrerPolicy, 'Authorization' in init.headers], ['omit', 'error', 'no-referrer', false]);
+  for (const { init } of calls) assert.deepEqual([init.credentials, init.redirect, init.referrerPolicy, 'Authorization' in init.headers], ['omit', 'manual', 'no-referrer', false]);
   await posts.search({ queries: [{ phrase: 'Maxwell Food Centre' }], tags: ['Maxwell Food Centre'], days: 30 });
   assert.equal(calls.length, 2, 'a repeated search is answered from memory');
 });

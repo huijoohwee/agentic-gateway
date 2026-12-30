@@ -114,6 +114,7 @@ jobs:
             existing: Boolean(gateway),
             requested: process.env.ROLLBACK_VERSION_ID,
             versions: gateway ? await read(`/accounts/${account}/workers/scripts/agentic-gateway/versions?deployable=true`) : null,
+            deployments: gateway ? await read(`/accounts/${account}/workers/scripts/agentic-gateway/deployments`) : null,
           });
           await import('node:fs/promises').then(({ appendFile }) => appendFile(process.env.GITHUB_OUTPUT,
             `existing_worker=${Boolean(gateway)}\nrollback_version_id=${rollbackVersion}\n`));
@@ -125,7 +126,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: ./node_modules/.bin/cf deploy --prebuilt --no-provision --worker agentic-gateway
+        run: ./node_modules/.bin/cf deploy --prebuilt --no-provision --worker agentic-gateway --tag "$GITHUB_SHA" --message "agentic-gateway $GITHUB_SHA"
 
       - name: Verify remote health and MCP
         id: verify
@@ -139,10 +140,11 @@ jobs:
           import { verifyGatewayDeployment } from './tools/cloudflare-deployment.mjs';
           await verifyGatewayDeployment({
             origin: process.env.ORIGIN,
+            revision: process.env.GITHUB_SHA,
             bearer: process.env.MCP_BEARER_TOKEN,
             log: console.log,
           });
-          process.stdout.write('Remote health, readiness and MCP checks passed.\n');
+          process.stdout.write('Remote revision, health, readiness, MCP and data checks passed.\n');
           NODE
 
       - name: Roll back failed Worker verification

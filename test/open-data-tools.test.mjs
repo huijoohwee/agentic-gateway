@@ -118,7 +118,9 @@ test('Tier-1 offline open-data tools, MRT/LRT lookup, profiles, resources, and a
 });
 
 test('Tier-2 live open-data tools enforce $0 provenance, caveats, and clean missing_credential errors', async () => {
-  const fetchMock = async url => {
+  const sent = [];
+  const fetchMock = async (url, init) => {
+    sent.push(init.headers);
     const u = new URL(url);
     if (u.origin === 'https://data.gov.sg') {
       return new Response(JSON.stringify({
@@ -181,12 +183,19 @@ test('Tier-2 live open-data tools enforce $0 provenance, caveats, and clean miss
   });
   assert.equal(singstat.records[0].columns.length, 1);
 
-  // Zero-auth OneMap search works without ONEMAP_API_TOKEN
-  const onemapSearch = await unauthedServer.callTool('gateway.open_data.onemap_query', {
-    operation: 'search',
-    query: 'Raffles Place',
+  assert.equal(sent.length, 4);
+  for (const headers of sent) assert.equal(headers['User-Agent'], 'agentic-gateway/0.1.0 (+https://github.com/huijoohwee/agentic-gateway)');
+
+  await assert.rejects(unauthedServer.callTool('gateway.open_data.onemap_query', { operation: 'search', query: 'Raffles Place' }),
+    { code: 'missing_credential' });
+  assert.equal(sent.length, 4);
+  const { request } = await unauthedServer.callTool('gateway.open_data.build_request', {
+    provider: 'onemap', operation: 'search', params: { query: 'Raffles Place' },
   });
-  assert.equal(onemapSearch.returnedCount, 1);
+  assert.deepEqual([request.authTier, request.credentialRequired, request.credentialEnv], ['free-api-key', true, 'ONEMAP_API_TOKEN']);
+  assert.deepEqual(request.symbolicHeaders, { Authorization: { env: 'ONEMAP_API_TOKEN', required: true } });
+  const { sources } = await unauthedServer.callTool('gateway.open_data.catalog', { section: 'sources' });
+  assert.equal(sources.find(source => source.id === 'onemap').authTier, 'free-api-key');
 
   // Missing LTA_ACCOUNT_KEY and ONEMAP_API_TOKEN return structured missing_credential errors
   const missingLta = await unauthedServer.handleRequest({
@@ -218,7 +227,7 @@ test('Tier-2 live open-data tools enforce $0 provenance, caveats, and clean miss
   // With LTA_ACCOUNT_KEY configured on server env, LTA query succeeds
   const authedServer = createGatewayMcpServer({
     enableOpenData: true,
-    env: { LTA_ACCOUNT_KEY: 'test-lta-key' },
+    env: { LTA_ACCOUNT_KEY: 'test-lta-key', ONEMAP_API_TOKEN: 'test-onemap-token' },
     fetchImpl: fetchMock,
   });
   const ltaOk = await authedServer.callTool('gateway.open_data.lta_query', {
@@ -226,6 +235,9 @@ test('Tier-2 live open-data tools enforce $0 provenance, caveats, and clean miss
     busStopCode: '83139',
   });
   assert.equal(ltaOk.returnedCount, 1);
+  const onemapSearch = await authedServer.callTool('gateway.open_data.onemap_query', { operation: 'search', query: 'Raffles Place' });
+  assert.equal(onemapSearch.returnedCount, 1);
+  assert.equal(sent.at(-1).Authorization, 'test-onemap-token');
 });
 
 test('portable SKILL.md assets and multi-host plugin/registry manifests obey strict bounds', () => {
