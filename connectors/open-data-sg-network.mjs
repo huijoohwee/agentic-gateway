@@ -1,24 +1,24 @@
-// Reviewed service order for the 20 December 2026 snapshot. Never infer adjacency
+// Reviewed service order for the 29 December 2026 snapshot. Never infer adjacency
 // by sorting the proximity catalogue or by linking geographically close stations.
 import {SG_RAIL_LINES} from './open-data-sg-rail.mjs';
 import {SG_OPEN_DATA_LICENCE} from './open-data-catalog.mjs';
 
-export const EXIT_SHA256 = 'd40ce16fc6998669b5e94f1be11f6acabf4109df9246ca2be051bb4aae8c62fa';
+export const EXIT_SHA256 = '4ed6db3ee6477b1d0aa3c4f5d0bdda722a7e8718688b3f1548ec68acaa043532';
 const lines = {
   NS:'Jurong East|Bukit Batok|Bukit Gombak|Choa Chu Kang|Yew Tee|-|Kranji|Marsiling|Woodlands|Admiralty|Sembawang|Canberra|Yishun|Khatib|Yio Chu Kang|Ang Mo Kio|Bishan|Braddell|Toa Payoh|Novena|Newton|Orchard|Somerset|Dhoby Ghaut|City Hall|Raffles Place|Marina Bay|Marina South Pier',
   EW:'Pasir Ris|Tampines|Simei|Tanah Merah|Bedok|Kembangan|Eunos|Paya Lebar|Aljunied|Kallang|Lavender|Bugis|City Hall|Raffles Place|Tanjong Pagar|Outram Park|Tiong Bahru|Redhill|Queenstown|Commonwealth|Buona Vista|Dover|Clementi|Jurong East|Chinese Garden|Lakeside|Boon Lay|Pioneer|Joo Koon|Gul Circle|Tuas Crescent|Tuas West Road|Tuas Link',
   CG:'Expo|Changi Airport',
   NE:'HarbourFront|-|Outram Park|Chinatown|Clarke Quay|Dhoby Ghaut|Little India|Farrer Park|Boon Keng|Potong Pasir|Woodleigh|Serangoon|Kovan|Hougang|Buangkok|Sengkang|Punggol|Punggol Coast',
   CC:'Dhoby Ghaut|Bras Basah|Esplanade|Promenade|Nicoll Highway|Stadium|Mountbatten|Dakota|Paya Lebar|MacPherson|Tai Seng|Bartley|Serangoon|Lorong Chuan|Bishan|Marymount|Caldecott|-|Botanic Gardens|Farrer Road|Holland Village|Buona Vista|one-north|Kent Ridge|Haw Par Villa|Pasir Panjang|Labrador Park|Telok Blangah|HarbourFront|Keppel|Cantonment|Prince Edward Road|Marina Bay|Bayfront',
-  DT:'Bukit Panjang|Cashew|Hillview|Hume|Beauty World|King Albert Park|Sixth Avenue|Tan Kah Kee|Botanic Gardens|Stevens|Newton|Little India|Rochor|Bugis|Promenade|Bayfront|Downtown|Telok Ayer|Chinatown|Fort Canning|Bencoolen|Jalan Besar|Bendemeer|Geylang Bahru|Mattar|MacPherson|Ubi|Kaki Bukit|Bedok North|Bedok Reservoir|Tampines West|Tampines|Tampines East|Upper Changi|Expo',
-  TE:'Woodlands North|Woodlands|Woodlands South|Springleaf|Lentor|Mayflower|Bright Hill|Upper Thomson|Caldecott|-|Stevens|Napier|Orchard Boulevard|Orchard|Great World|Havelock|Outram Park|Maxwell|Shenton Way|Marina Bay|-|Gardens by the Bay|Tanjong Rhu|Katong Park|Tanjong Katong|Marine Parade|Marine Terrace|Siglap|Bayshore',
+  DT:'Bukit Panjang|Cashew|Hillview|Hume|Beauty World|King Albert Park|Sixth Avenue|Tan Kah Kee|Botanic Gardens|Stevens|Newton|Little India|Rochor|Bugis|Promenade|Bayfront|Downtown|Telok Ayer|Chinatown|Fort Canning|Bencoolen|Jalan Besar|Bendemeer|Geylang Bahru|Mattar|MacPherson|Ubi|Kaki Bukit|Bedok North|Bedok Reservoir|Tampines West|Tampines|Tampines East|Upper Changi|Expo|Xilin|Sungei Bedok',
+  TE:'Woodlands North|Woodlands|Woodlands South|Springleaf|Lentor|Mayflower|Bright Hill|Upper Thomson|Caldecott|-|Stevens|Napier|Orchard Boulevard|Orchard|Great World|Havelock|Outram Park|Maxwell|Shenton Way|Marina Bay|-|Gardens by the Bay|Tanjong Rhu|Katong Park|Tanjong Katong|Marine Parade|Marine Terrace|Siglap|Bayshore|Bedok South|Sungei Bedok',
   BP:'Choa Chu Kang|South View|Keat Hong|Teck Whye|Phoenix|Bukit Panjang|Petir|Pending|Bangkit|Fajar|Segar|Jelapang|Senja',
   PE:'Cove|Meridian|Coral Edge|Riviera|Kadaloor|Oasis|Damai',
   PW:'Sam Kee|Teck Lee|Punggol Point|Samudera|Nibong|Sumang|Soo Teck',
   SE:'Compassvale|Rumbia|Bakau|Kangkar|Ranggung',
   SW:'Cheng Lim|Farmway|Kupang|Thanggam|Fernvale|Layar|Tongkang|Renjong',
 };
-const omit = new Set(['TE30','DT36','DT37 / TE31','MARINA SOUTH MRT STATION']);
+const omit = new Set(['MARINA SOUTH MRT STATION']);
 const hex = bytes => Array.from(new Uint8Array(bytes), n=>n.toString(16).padStart(2,'0')).join('');
 
 export async function singaporeRailNetwork(input) {
@@ -66,7 +66,7 @@ export async function singaporeRailNetwork(input) {
   return {kind:'model',stops,routes,credit:{
     source:'LTA MRT Station Exit',sourceUrl:'https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view',
     networkUrl:'https://www.lta.gov.sg/content/ltagov/en/map/train.html',licence:SG_OPEN_DATA_LICENCE,
-    licenceUrl:'https://data.gov.sg/open-data-licence',accessedOn:'2026-12-20',asOf:'2026-12-20',
+    licenceUrl:'https://data.gov.sg/open-data-licence',accessedOn:'2026-12-31',asOf:'2026-12-29',
     inputSha256:EXIT_SHA256,exits:features.length,withheld,
   }};
 }
