@@ -116,7 +116,7 @@ export const PARAMETER_DESCRIPTIONS = Object.freeze({
     limit: `${LIMIT} Default 50.`,
   },
   'gateway.open_data.onemap_query': {
-    operation: 'search finds addresses without a key; the other operations need a OneMap token on the server.',
+    operation: 'search finds addresses; every operation needs a OneMap token on the server.',
     query: 'Address, building or postal code, for search.',
     page: 'Result page, for search. Default 1.',
     includeGeometry: 'false leaves coordinates out of search results. Default true.',

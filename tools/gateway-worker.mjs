@@ -113,8 +113,11 @@ async function getGateway(env) {
   let pending = gatewayByEnv.get(env);
   if (!pending) {
     const readAssetByLabel = label => readAsset(env, assetKeyForLabel(label));
+    const tag = env.CF_VERSION_METADATA?.tag;
     pending = createGatewayHandler({
       assetReader: readAssetByLabel,
+      // Deployment tags each version with its commit SHA.
+      revision: typeof tag === 'string' && /^[a-f0-9]{40}$/u.test(tag) ? tag : null,
       mcpOptions: mcpOptionsFor(env),
     });
     gatewayByEnv.set(env, pending);

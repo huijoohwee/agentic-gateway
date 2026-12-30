@@ -18,5 +18,5 @@
 
 ## Free Key-Authenticated Surfaces (Graceful Degradation)
 
-- **`gateway.open_data.onemap_query`**: `operation: "search"` works zero-auth; `reverse_geocode`, `route`, `themes`, and `retrieve_theme` require `ONEMAP_API_TOKEN` in server `env` (returns structured `missing_credential` error when unset).
+- **`gateway.open_data.onemap_query`**: `search`, `reverse_geocode`, `route`, `themes`, and `retrieve_theme` all require `ONEMAP_API_TOKEN` in server `env` (returns structured `missing_credential` error when unset; the hosted Worker leaves the tool out).
 - **`gateway.open_data.lta_query`**: `bus_arrival`, `bus_stops`, `traffic_incidents`, `traffic_images`, `carpark_availability`, and `taxi_availability` require `LTA_ACCOUNT_KEY` in server `env` (`missing_credential` when unset; Tier-1 `gateway.open_data.build_request` and `project_wire` work offline without keys).
