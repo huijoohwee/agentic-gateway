@@ -251,7 +251,7 @@
     ]
   },
   "agentic-skills": {
-    "revision": "957f21f63a9f1d71bc5387d8c4dbe5b93ef32220",
+    "revision": "7ac40a887a899fba225fbdb9f1bab8d75c724afa",
     "entries": [
       {
         "id": "skill/adlc-closeout",
@@ -280,6 +280,10 @@
       {
         "id": "skill/code-review",
         "path": "skills/code-review/SKILL.md"
+      },
+      {
+        "id": "skill/presentation",
+        "path": "skills/presentation/SKILL.md"
       },
       {
         "id": "skill/skill-selection",
