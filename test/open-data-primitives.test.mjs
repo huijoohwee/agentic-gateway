@@ -19,6 +19,7 @@ import {
   classifyOpenDataFreshness,
   createOpenDataCache,
   createOpenDataHttpClient,
+  createSpacingGate,
   detectEnvelopeError,
   hashCacheScope,
 } from '../connectors/open-data-http.mjs';
@@ -82,7 +83,7 @@ test('open-data-http enforces allowlisted origins, HTTP-200 error detection, byt
   assert.equal(first.cached, false);
   assert.equal(first.data.data.ok, true);
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].redirect, 'error');
+  assert.equal(calls[0].redirect, 'manual');
   assert.equal(calls[0].credentials, 'omit');
 
   const second = await client.getJson({
@@ -216,4 +217,73 @@ test('open-data-analytics computes stats, sparklines, period alignment, Pearson 
   assert.equal(headroom.withinTdsr, true);
   assert.equal(headroom.remainingMonthlyHeadroom, 1_700);
   assert.equal(headroom.caveat, NON_ADVICE_FINANCE_CAVEAT);
+});
+
+test('open-data-http refuses redirects and sends a user agent only when configured', async () => {
+  const origin = 'https://tablebuilder.singstat.gov.sg';
+  const seen = [];
+  let cancelled = false;
+  const client = createOpenDataHttpClient({ allowedOrigins: [origin], spacingMs: 0, cache: null, userAgent: 'gateway-test/1',
+    fetchImpl: async (url, init) => {
+      seen.push(init.headers);
+      if (url.endsWith('/moved')) {
+        const body = new ReadableStream({ cancel() { cancelled = true; } });
+        return new Response(body, { status: 302, headers: { Location: 'https://elsewhere.example/' } });
+      }
+      return Response.json({ ok: true });
+    } });
+  await assert.rejects(client.getJson({ origin, path: '/moved' }), { code: 'OPEN_DATA_REDIRECT_REFUSED', status: 302 });
+  assert.equal(seen.length, 1);
+  assert.equal(cancelled, true);
+  assert.equal(seen[0]['User-Agent'], 'gateway-test/1');
+  await client.getJson({ origin, path: '/ok', headers: { 'user-agent': 'caller/2' } });
+  assert.equal(seen[1]['user-agent'], 'caller/2');
+  assert.equal('User-Agent' in seen[1], false);
+  assert.throws(() => createOpenDataHttpClient({ allowedOrigins: [origin], userAgent: 'bad\nvalue' }), { code: 'OPEN_DATA_INVALID_USER_AGENT' });
+
+  let plain;
+  await createOpenDataHttpClient({ allowedOrigins: [origin], spacingMs: 0, cache: null,
+    fetchImpl: async (_url, init) => { plain = init.headers; return Response.json({}); } }).getJson({ origin, path: '/ok' });
+  assert.deepEqual(plain, { Accept: 'application/json' });
+});
+
+test('createSpacingGate gives each call its own slot and timer', async () => {
+  const waits = [];
+  let release;
+  const gate = createSpacingGate({ minIntervalMs: 100, now: () => 1_000,
+    sleep: ms => { waits.push(ms); return waits.length === 1 ? new Promise(resolve => { release = resolve; }) : Promise.resolve(); } });
+  await gate.schedule();
+  const stalled = gate.schedule();
+  await gate.schedule();
+  assert.deepEqual(waits, [100, 200]);
+  release();
+  await stalled;
+  await assert.rejects(gate.schedule(AbortSignal.abort()), { name: 'AbortError' });
+});
+
+test('open-data-http paces requests inside a source quota and waits out a reported limit', async () => {
+  const origin = 'https://api-open.data.gov.sg';
+  let clock = 0;
+  const sent = [];
+  let limited = false;
+  const client = createOpenDataHttpClient({ allowedOrigins: [origin], spacingMs: 0, cache: null,
+    quotas: { [origin]: { limit: 2, windowMs: 1_000, maxWaitMs: 1_500 } },
+    now: () => clock, sleep: async ms => { clock += ms; },
+    fetchImpl: async () => {
+      sent.push(clock);
+      if (limited) { limited = false; return new Response('', { status: 429 }); }
+      return Response.json({ ok: true });
+    } });
+  for (let i = 0; i < 3; i += 1) await client.getJson({ origin, path: '/a' });
+  assert.deepEqual(sent, [0, 0, 1_000]);
+  limited = true;
+  await client.getJson({ origin, path: '/b' });
+  assert.deepEqual(sent.slice(3), [1_000, 2_000]);
+
+  const gate = createSpacingGate({ minIntervalMs: 0, quota: { limit: 1, windowMs: 1_000, maxWaitMs: 1_000 }, now: () => 0, sleep: async () => {} });
+  await gate.schedule();
+  await gate.schedule();
+  await assert.rejects(gate.schedule(), { code: 'OPEN_DATA_RATE_LIMITED' });
+  assert.throws(() => createOpenDataHttpClient({ allowedOrigins: [origin], quotas: { [origin]: { limit: 0, windowMs: 1 } } }), { code: 'OPEN_DATA_INVALID_QUOTA' });
+  assert.throws(() => createOpenDataHttpClient({ allowedOrigins: [origin], quotas: { 'https://other.example': { limit: 1, windowMs: 1 } } }), { code: 'OPEN_DATA_ORIGIN_FORBIDDEN' });
 });
