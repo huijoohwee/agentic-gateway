@@ -47,6 +47,7 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'trading/moomoo-snapshot': 'moomoo.mjs',
   'commerce/hitpay': 'hitpay.mjs',
   'commerce/stripe-payment-link': 'stripe-payment-link.mjs',
+  'commerce/stripe-directory': 'stripe-directory.mjs',
   'geo/google-maps-mcp': 'google-maps-mcp.mjs',
   'vcs/github-mcp': 'github-mcp.mjs',
   'commerce/a2a-x402': 'x402-facilitator.mjs',

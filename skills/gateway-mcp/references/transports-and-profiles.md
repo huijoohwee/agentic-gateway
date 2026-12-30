@@ -20,6 +20,7 @@
 | `open-data` | Core orientation tools + all `gateway.open_data.*` offline and enabled live tools |
 | `environment` | Weather/PSI/PM2.5/UV real-time feeds, open-data catalog/portal, series analytics, Google Maps descriptor |
 | `economy` | SingStat tables, public corporate UEN lookup, portal datasets, finance scenarios, series analytics, Moomoo/HitPay/Stripe offline specs |
+| `commerce` | Offline UCP and ACP checkout descriptors and Stripe Directory route inspection |
 | `mobility` | Offline MRT/LRT rail index, LTA DataMall, OneMap, COE/carpark datasets, Google Maps contracts |
 | `spatial` | Offline rail coordinates, OneMap search/reverse-geocode/themes, Google Maps contracts |
 | `presets` | `gateway.presets.list` and `gateway.references.*` |

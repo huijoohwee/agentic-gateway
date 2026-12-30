@@ -21,6 +21,7 @@ export const stripePaymentLinks: Readonly<{
   subscriptionPaymentCount: false;
   purchaseLimitIsNotBillingCount: true;
   buyButton: 'dashboard';
+  fulfillmentEvents: readonly ['checkout.session.completed', 'checkout.session.async_payment_succeeded'];
 }>;
 
 export interface StripeFormRequest {
@@ -29,11 +30,18 @@ export interface StripeFormRequest {
   method: 'POST';
   url: string;
   headers: {
-    Authorization: { env: string; scheme: 'Basic' };
+    Authorization: { env: 'STRIPE_RESTRICTED_KEY'; scheme: 'Bearer'; keyPrefix: 'rk_test_' | 'rk_live_' };
     'Content-Type': 'application/x-www-form-urlencoded';
     'Stripe-Version': string;
+    'Idempotency-Key': string;
   };
   body: string;
+  permissions: string[];
+  hostOwnedRequirements: string[];
+  fulfillmentEvents: string[];
+  fulfillmentRule: string;
+  networkDispatched: false;
+  dispatchReady: false;
   dynamicPaymentMethods?: boolean;
   customerChoosesAmount?: boolean;
   purchaseLimitIsNotBillingCount?: boolean;
@@ -41,6 +49,7 @@ export interface StripeFormRequest {
 
 export function buildStripeCustomAmountPrice(input: {
   mode?: StripeMode;
+  idempotencyKey: string;
   product: string;
   currency: string;
   preset?: number;
@@ -63,11 +72,11 @@ export interface StripeLineItemInput {
 
 export function buildStripePaymentLink(input: {
   mode?: StripeMode;
+  idempotencyKey: string;
   lineItems: readonly StripeLineItemInput[];
   customerChoosesAmount?: boolean;
   recurring?: boolean;
   trialPeriodDays?: number;
-  paymentMethodTypes?: readonly string[];
   allowPromotionCodes?: boolean;
   billingAddressCollection?: 'auto' | 'required';
   phoneNumberCollection?: boolean;
@@ -86,6 +95,7 @@ export function buildStripePaymentLinkUpdate(input: {
   active: boolean;
   inactiveMessage?: string;
   mode?: StripeMode;
+  idempotencyKey: string;
 }): StripeFormRequest;
 
 export function shareStripePaymentLink(
@@ -93,7 +103,10 @@ export function shareStripePaymentLink(
   query?: {
     client_reference_id?: string;
     prefilled_email?: string;
+    locked_prefilled_email?: string;
     prefilled_promo_code?: string;
+    prefilled_amount?: number;
+    locale?: string;
     utm_source?: string;
     utm_medium?: string;
     utm_campaign?: string;
@@ -102,7 +115,7 @@ export function shareStripePaymentLink(
   },
 ): string;
 
-export function projectStripePaymentLink(payload: Record<string, unknown>): {
+export function projectStripePaymentLink(payload: Record<string, unknown>, options: { mode: StripeMode }): {
   id: string;
   active: boolean;
   livemode: boolean;

@@ -113,6 +113,7 @@ test('connectors/profiles.json preserves exact Git blob SHA-1 revisions and SHA-
     'trading/moomoo-snapshot': 'moomoo.mjs',
     'commerce/hitpay': 'hitpay.mjs',
     'commerce/stripe-payment-link': 'stripe-payment-link.mjs',
+    'commerce/stripe-directory': 'stripe-directory.mjs',
     'geo/google-maps-mcp': 'google-maps-mcp.mjs',
     'vcs/github-mcp': 'github-mcp.mjs',
     'web/app-manifest': 'web-app-manifest.mjs',
@@ -204,9 +205,10 @@ test('ADLC $0 cost/locality gate, loopback SSRF boundary and sandbox/test defaul
   assert.deepEqual(hitpayDefault.headers['X-BUSINESS-API-KEY'], { env: 'HITPAY_API_KEY' });
 
   const stripeDefault = buildStripePaymentLink({
+    idempotencyKey: 'fixture-key-1',
     lineItems: [{ price: 'price_12345678', quantity: 1 }],
   });
   assert.equal(stripeDefault.mode, 'test');
   assert.equal(stripeDefault.liveMoney, false);
-  assert.deepEqual(stripeDefault.headers.Authorization, { env: 'STRIPE_SECRET_KEY', scheme: 'Basic' });
+  assert.deepEqual(stripeDefault.headers.Authorization, { env: 'STRIPE_RESTRICTED_KEY', scheme: 'Bearer', keyPrefix: 'rk_test_' });
 });

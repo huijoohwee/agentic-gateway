@@ -15,9 +15,9 @@ export const hitpayDocs: Readonly<{
 export const hitpayStripe: Readonly<{
   flows: readonly ['one-time', 'auto-charge', 'out-of-band'];
   serverSecrets: readonly string[];
+  stripePermissions: readonly ['payment_records_write'];
   publishableKeys: readonly string[];
   envName: string;
-  stripeJsBeta: string;
   paymentIntentStaysIncomplete: true;
   icons: string;
 }>;
@@ -189,7 +189,17 @@ export function buildHitpayStripeRecord(input: {
   hitpayStatus: string;
 }): {
   operation: 'paymentRecords.reportPayment';
-  outcome: 'guaranteed' | 'failed';
+  method: 'POST';
+  url: string;
+  params: {
+    amount_requested: { value: number; currency: string };
+    payment_method_details: { type: 'custom'; custom: { type: string } };
+    processor_details: { type: 'custom'; custom: { payment_reference: string } };
+    customer_presence: 'on_session' | 'off_session';
+    outcome?: 'guaranteed';
+  };
+  outcome?: 'guaranteed';
+  followUp?: { operation: 'paymentRecords.reportPaymentAttemptGuaranteed'; path: string; requiresHitpayStatus: 'completed' };
   confirmByWebhook: boolean;
   customerPresence: 'on_session' | 'off_session';
   amountCents: number;
@@ -197,6 +207,7 @@ export function buildHitpayStripeRecord(input: {
   paymentReference: string;
   cpmId: string;
   requiresHostTimestamp: true;
+  requiresIdempotencyKey: true;
   paymentIntentStaysIncomplete: true;
 };
 

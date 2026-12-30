@@ -109,27 +109,30 @@
       ]
     },
     "schemaDigest": "919141a2de6ef6c46700abff04ef8f4929048824fe52eb125ebfdb9cad7219db",
-    "revision": "50c9eca5cb4c9dd1ccb435ccf85d3008fb83b056"
+    "revision": "36c2012ed7089f0ce8f2e24a08732cf187f4121d"
   },
   {
     "id": "commerce/stripe-payment-link",
     "major": 1,
     "owner": "agentic-gateway",
     "operation": "collect",
-    "input": "price or inline amount and optional checkout limits",
+    "input": "price or inline amount, idempotency key and optional checkout limits",
     "output": "hosted payment link request",
     "mode": "request",
-    "fidelity": "integer cents",
+    "fidelity": "integer minor units",
     "locality": "device",
     "features": [
       "payment-link",
       "subscription",
       "customer-amount",
       "promotion-code",
-      "utm"
+      "utm",
+      "idempotency",
+      "mode-binding"
     ],
     "losses": [
-      "connector does not send requests or hold the secret key",
+      "connector does not send requests or hold the restricted key",
+      "fulfillment needs a host-owned Stripe webhook handler",
       "a payment link cannot set a subscription billing date, end date, or payment count",
       "partial payments and quotes stay on invoicing"
     ],
@@ -138,11 +141,12 @@
     ],
     "requirements": {
       "api": [
-        "stripe-secret-key"
+        "stripe-restricted-key",
+        "stripe-webhook-handler"
       ]
     },
-    "schemaDigest": "ae21ded2ff2d5e0d56372d8c3467183d2466ef615aeb95167169958981623ab5",
-    "revision": "62a6119741ab2552de57c1bac6ae81251fae1a27"
+    "schemaDigest": "cc489baf2dcf0f6af91d5f2596ca495ae0bd3fc0ef8cb1494782a4b99e557554",
+    "revision": "1ab50ac80ac965ed7ce8625202907c1549b894c8"
   },
   {
     "id": "geo/google-maps-mcp",
@@ -505,5 +509,38 @@
     },
     "schemaDigest": "bad2b5579a9baea7380313143a76bd02ffdaec6454a55fa03e698f11f05c5b3c",
     "revision": "1bc7770b3903a5db6d0d16ef326023805f24861d"
+  },
+  {
+    "id": "commerce/stripe-directory",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "merchant hostname or HTTPS URL and a saved Stripe Directory reply",
+    "output": "credential-free lookup request or typed route candidates",
+    "mode": "read",
+    "fidelity": "typed-routes",
+    "locality": "device",
+    "features": [
+      "hostname-normalization",
+      "offline-request-preview",
+      "route-projection",
+      "no-payment-authority"
+    ],
+    "losses": [
+      "the connector sends nothing; the host performs the lookup",
+      "Stripe Directory is in preview and coverage is limited",
+      "free-text instructions and payment setup guidance are dropped",
+      "a route candidate grants no payment or settlement authority"
+    ],
+    "routes": [
+      "offline"
+    ],
+    "requirements": {
+      "offline": [
+        "web-standard-runtime"
+      ]
+    },
+    "schemaDigest": "8e84f0c367329b5c848905390c04ed8397d50c8c30746f8ca6a3d4210049bd76",
+    "revision": "289ecd78ec768cff090771c6e9b2f9d687c71b40"
   }
 ]

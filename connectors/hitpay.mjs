@@ -35,10 +35,10 @@ export const hitpayDocs = Object.freeze({
 });
 export const hitpayStripe = Object.freeze({
   flows: Object.freeze(['one-time', 'auto-charge', 'out-of-band']),
-  serverSecrets: Object.freeze(['STRIPE_SECRET_KEY', 'HITPAY_API_KEY', 'HITPAY_SALT']),
+  serverSecrets: Object.freeze(['STRIPE_RESTRICTED_KEY', 'HITPAY_API_KEY', 'HITPAY_SALT']),
+  stripePermissions: Object.freeze(['payment_records_write']),
   publishableKeys: Object.freeze(['NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY']),
   envName: 'NEXT_PUBLIC_HITPAY_ENV',
-  stripeJsBeta: 'custom_payment_methods_beta_1',
   paymentIntentStaysIncomplete: true,
   icons: 'https://docs.hitpayapp.com/files/payment_icons.zip',
 });
@@ -329,6 +329,17 @@ function amountFromCents(cents) {
   if (scaled < 30n || scaled > 99999999999n) reject('INVALID_AMOUNT');
   return (scaled / 100n).toString() + '.' + (scaled % 100n).toString().padStart(2, '0');
 }
+// amountCents assumes two decimals, so currencies with none or three are refused.
+const otherMinorUnits = new Set([
+  'BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
+  'BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND',
+]);
+function centsCurrency(value) {
+  if (typeof value !== 'string' || !/^[A-Za-z]{3}$/.test(value)) reject('INVALID_CURRENCY');
+  const code = value.toUpperCase();
+  if (otherMinorUnits.has(code) || !Intl.supportedValuesOf('currency').includes(code)) reject('INVALID_CURRENCY');
+  return code;
+}
 function redirectUrl(value) {
   text(value, 1028, 'INVALID_URL');
   let url;
@@ -371,15 +382,14 @@ export function planHitpayStripeCheckout(input) {
   const method = defineHitpayStripeMethod(input.method);
   if (input.flow === 'auto-charge' && !method.chargeAutomatically) reject('NO_TOKEN');
   const amount = amountFromCents(input.amountCents);
-  if (typeof input.currency !== 'string' || !/^[A-Za-z]{3}$/.test(input.currency)) reject('INVALID_CURRENCY');
-  const currency = input.currency.toUpperCase();
+  const currency = centsCurrency(input.currency);
   const reference = referenceText(input.reference);
   const [env, profile] = environment(input.env);
   const plan = {
     flow: input.flow, env, liveMoney: profile.liveMoney, cpmId: method.id,
     redirectIsPaymentProof: false, paymentIntentStaysIncomplete: true, serverSecrets: hitpayStripe.serverSecrets,
   };
-  if (input.embed === true) plan.embedded = { type: 'embedded', subtitle: 'Pay with ' + method.displayName, handleRender: true, handleDestroy: true };
+  if (input.embed === true) plan.embedded = { type: 'embedded', subtitle: 'Pay with ' + method.displayName, handleRender: true, handleDestroy: true, preview: true };
   else if (Object.hasOwn(input, 'embed')) reject('INVALID_INPUT');
   if (input.flow === 'auto-charge') {
     if (Object.hasOwn(input, 'webhook')) reject('INVALID_INPUT');
@@ -419,11 +429,11 @@ export function buildHitpayRecurringChargeRequest({ id, amountCents, currency, c
   admitHitpayOperation('api-key', 'recurring-charge');
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) reject('INVALID_PAYMENT');
   const amount = amountFromCents(amountCents);
-  if (typeof currency !== 'string' || !/^[A-Za-z]{3}$/.test(currency)) reject('INVALID_CURRENCY');
+  const code = centsCurrency(currency);
   const [name, profile] = environment(env);
   return {
     env: name, liveMoney: profile.liveMoney, method: 'POST', url: profile.api + '/v1/charge/recurring-billing/' + id,
-    headers: headersFor('api-key', 'json', 'POST'), body: '{"amount":' + amount + ',"currency":"' + currency.toUpperCase() + '"}',
+    headers: headersFor('api-key', 'json', 'POST'), body: '{"amount":' + amount + ',"currency":"' + code + '"}',
     requiresRecurringStatus: 'active',
   };
 }
@@ -432,15 +442,26 @@ export function buildHitpayStripeRecord({ cpmId, amountCents, currency, hitpayPa
   if (typeof cpmId !== 'string' || !/^cpmt_[A-Za-z0-9]{8,64}$/.test(cpmId)) reject('INVALID_CPM');
   if (presence !== 'on_session' && presence !== 'off_session') reject('INVALID_INPUT');
   amountFromCents(amountCents);
-  if (typeof currency !== 'string' || !/^[A-Za-z]{3}$/.test(currency)) reject('INVALID_CURRENCY');
+  const code = centsCurrency(currency).toLowerCase();
   const paymentReference = text(hitpayPaymentId, 255, 'INVALID_PAYMENT');
   const confirmed = hitpayStatus === 'completed' || hitpayStatus === 'succeeded';
   const pendingRenewal = hitpayStatus === 'pending' && presence === 'off_session';
   if (!confirmed && !pendingRenewal) reject('UNCONFIRMED_PAYMENT');
   return {
-    operation: 'paymentRecords.reportPayment', outcome: confirmed ? 'guaranteed' : 'failed', confirmByWebhook: pendingRenewal,
-    customerPresence: presence, amountCents, currency: currency.toLowerCase(), paymentReference, cpmId,
-    requiresHostTimestamp: true, paymentIntentStaysIncomplete: true,
+    operation: 'paymentRecords.reportPayment', method: 'POST', url: 'https://api.stripe.com/v1/payment_records/report_payment',
+    params: {
+      amount_requested: { value: amountCents, currency: code },
+      payment_method_details: { type: 'custom', custom: { type: cpmId } },
+      processor_details: { type: 'custom', custom: { payment_reference: paymentReference } },
+      customer_presence: presence,
+      ...(confirmed ? { outcome: 'guaranteed' } : {}),
+    },
+    ...(confirmed ? { outcome: 'guaranteed' } : {
+      followUp: { operation: 'paymentRecords.reportPaymentAttemptGuaranteed', path: '/v1/payment_records/{id}/report_payment_attempt_guaranteed', requiresHitpayStatus: 'completed' },
+    }),
+    confirmByWebhook: pendingRenewal,
+    customerPresence: presence, amountCents, currency: code, paymentReference, cpmId,
+    requiresHostTimestamp: true, requiresIdempotencyKey: true, paymentIntentStaysIncomplete: true,
   };
 }
 

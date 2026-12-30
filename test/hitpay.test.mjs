@@ -82,7 +82,7 @@ test('Stripe one-time PayNow embeds a QR request and leaves the PaymentIntent in
   assert.equal(plan.paymentIntentStaysIncomplete, true);
   assert.equal(plan.hitpay.body.includes('"amount":25.00'), true);
   assert.equal(plan.hitpay.body.includes('"generate_qr":true'), true);
-  assert.deepEqual(plan.embedded, { type: 'embedded', subtitle: 'Pay with PayNow', handleRender: true, handleDestroy: true });
+  assert.deepEqual(plan.embedded, { type: 'embedded', subtitle: 'Pay with PayNow', handleRender: true, handleDestroy: true, preview: true });
   assert.equal(plan.stripe.recordAfter, 'completed');
   assert.throws(() => planHitpayStripeCheckout({
     flow: 'auto-charge', method: paynowMethod, amountCents: 2500, currency: 'SGD', reference: 'sub_1234567890abcd',
@@ -120,7 +120,7 @@ test('auto-charge tokenizes ShopeePay and out-of-band PayNow waits for a complet
   assert.throws(() => buildHitpayStripeRecord({
     cpmId: paynowMethod.id, amountCents: 2500, currency: 'SGD', hitpayPaymentId: 'pay_12345678', presence: 'on_session', hitpayStatus: 'pending',
   }), { code: 'UNCONFIRMED_PAYMENT' });
-  assert.deepEqual(hitpayStripe.serverSecrets, ['STRIPE_SECRET_KEY', 'HITPAY_API_KEY', 'HITPAY_SALT']);
+  assert.deepEqual(hitpayStripe.serverSecrets, ['STRIPE_RESTRICTED_KEY', 'HITPAY_API_KEY', 'HITPAY_SALT']);
   assert.deepEqual(projectHitpayCheckoutPresentation({
     qr_code_data: { qr_code: 'PAYNOW-QR' }, url: 'https://securecheckout.sandbox.hit-pay.com/payment-request/checkout',
   }), { redirectIsPaymentProof: false, qrCode: 'PAYNOW-QR', checkoutUrl: 'https://securecheckout.sandbox.hit-pay.com/payment-request/checkout' });
@@ -136,4 +136,31 @@ test('MCP and WebMCP keep the published money and confirmation limits', () => {
   assert.deepEqual(admitHitpayOperation('webmcp', 'submit_payment', { confirmed: true }), { surface: 'webmcp', operation: 'submit_payment', consequential: true });
   assert.throws(() => admitHitpayOperation('webmcp', 'submit_payment', { store: true, confirmed: true }), { code: 'STORE_DOES_NOT_SUBMIT' });
   assert.equal(admitHitpayOperation('webmcp', 'search_products', { store: true }).discovered, true);
+});
+
+test('Stripe records keep pending renewals open and refuse currencies without cents', () => {
+  const input = { cpmId: shopeeMethod.id, amountCents: 1000, currency: 'SGD', hitpayPaymentId: 'pay_12345678', presence: 'off_session' };
+  const pending = buildHitpayStripeRecord({ ...input, hitpayStatus: 'pending' });
+  assert.equal(pending.url, 'https://api.stripe.com/v1/payment_records/report_payment');
+  assert.equal(pending.outcome, undefined);
+  assert.deepEqual(pending.params, {
+    amount_requested: { value: 1000, currency: 'sgd' },
+    payment_method_details: { type: 'custom', custom: { type: shopeeMethod.id } },
+    processor_details: { type: 'custom', custom: { payment_reference: 'pay_12345678' } },
+    customer_presence: 'off_session',
+  });
+  assert.equal(pending.followUp.operation, 'paymentRecords.reportPaymentAttemptGuaranteed');
+  const done = buildHitpayStripeRecord({ ...input, hitpayStatus: 'succeeded' });
+  assert.equal(done.params.outcome, 'guaranteed');
+  assert.equal(done.followUp, undefined);
+  assert.equal(hitpayStripe.stripeJsBeta, undefined);
+  assert.deepEqual(hitpayStripe.stripePermissions, ['payment_records_write']);
+  for (const currency of ['JPY', 'krw', 'ISK', 'KWD', 'bhd', 'TND', 'ZZZ']) {
+    assert.throws(() => buildHitpayStripeRecord({ ...input, currency, hitpayStatus: 'completed' }), { code: 'INVALID_CURRENCY' });
+    assert.throws(() => buildHitpayRecurringChargeRequest({ id: 'recur_12345678', amountCents: 1000, currency, credential: 'api-key' }), { code: 'INVALID_CURRENCY' });
+    assert.throws(() => planHitpayStripeCheckout({
+      flow: 'one-time', method: paynowMethod, amountCents: 2500, currency, reference: 'pi_3Abcd1234567890',
+      webhook: 'https://shop.example/api/hitpay/webhook', credential: 'api-key',
+    }), { code: 'INVALID_CURRENCY' });
+  }
 });
