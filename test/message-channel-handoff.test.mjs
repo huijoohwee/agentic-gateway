@@ -69,7 +69,7 @@ test('V14: a stored answer does not leave once the stop is processed', async () 
   const working = f.store;
   f.store = { ...working, reserve: async () => { throw new Error('process stopped'); } };
   f.start();
-  await assert.rejects(f.answer('wamid.held', 'Too late'), { code: 'MESSAGE_STORE_UNAVAILABLE' });
+  assert.equal(await f.answer('wamid.held', 'Too late'), 'unknown:interrupted');
   f.store = working;
   f.start({ handler: productHandler });
   // The stop is older by the provider's clock, so it is handled before the stored answer.

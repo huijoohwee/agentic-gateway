@@ -8,9 +8,16 @@ export declare const WHATSAPP_WEBHOOK_ENV: Readonly<{
 /** Meta's 3 MB payload limit, read as 3 × 1,024 × 1,024 bytes. */
 export declare const WHATSAPP_WEBHOOK_MAX_BYTES: 3145728;
 export declare const WHATSAPP_ACCOUNT_CHANGE_FIELDS: readonly WhatsAppAccountChangeField[];
-export type WhatsAppAccountChangeField = 'message_template_status_update' | 'account_update' | 'phone_number_name_update';
 /** Short provider tokens. A missing or unexpected value is null. */
-export type WhatsAppAccountChange = Readonly<Record<string, string | null>>;
+type ChangeTokens<Key extends string> = Readonly<Record<Key, string | null>>;
+export type WhatsAppAccountChange =
+  | {
+    readonly field: 'message_template_status_update';
+    readonly change: ChangeTokens<'event' | 'message_template_name' | 'message_template_language' | 'reason'>;
+  }
+  | { readonly field: 'account_update'; readonly change: ChangeTokens<'event'> }
+  | { readonly field: 'phone_number_name_update'; readonly change: ChangeTokens<'decision' | 'rejection_reason'> };
+export type WhatsAppAccountChangeField = WhatsAppAccountChange['field'];
 
 export declare function verifyWhatsAppWebhookChallenge(input: {
   mode?: string;
@@ -70,7 +77,7 @@ export declare function projectWhatsAppMessages(
   }[];
   statuses: { status: string | null; charged: boolean; errorCode: number | null }[];
   refusals: { code: string; source: Record<string, unknown> }[];
-  changes: { field: WhatsAppAccountChangeField; change: WhatsAppAccountChange }[];
+  changes: WhatsAppAccountChange[];
 };
 
 /** The two channel calls the webhook needs. `createMessageChannel` returns them. */

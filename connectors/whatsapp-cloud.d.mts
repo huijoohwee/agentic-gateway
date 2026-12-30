@@ -84,7 +84,7 @@ export declare function describeWhatsAppCloudTool(tool: string): Readonly<{
 
 export declare function admitWhatsAppCloudTool(
   tool: string,
-  rawArgs?: Record<string, unknown>,
+  rawArgs?: object,
   bindings?: WhatsAppCloudBindings,
 ): Readonly<{
   tool: string;
@@ -96,7 +96,7 @@ export declare function admitWhatsAppCloudTool(
 
 export declare function buildWhatsAppCloudRequest(
   tool: string,
-  rawArgs?: Record<string, unknown>,
+  rawArgs?: object,
   bindings?: WhatsAppCloudBindings,
 ): WhatsAppCloudRequestSpec;
 
@@ -105,10 +105,14 @@ export declare function projectWhatsAppCloudResponse(
   responsePayload: string | Record<string, unknown>,
 ): Readonly<Record<string, unknown>>;
 
-/** A failed HTTP response rejects with `status` set, so a caller can tell a refusal from an unknown result. */
+/**
+ * A failed HTTP response rejects with `status` set, so a caller can tell a refusal from an unknown result.
+ * No value in the result and no error repeats `accessToken`. One that a request header cannot carry, for example with a
+ * line break inside, is refused with `WHATSAPP_ACCESS_TOKEN_INVALID` before anything is sent.
+ */
 export declare function callWhatsAppCloudTool(options: {
   tool: string;
-  arguments?: Record<string, unknown>;
+  arguments?: object;
   accessToken: string;
   phoneNumberId?: string;
   businessAccountId?: string;

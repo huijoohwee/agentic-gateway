@@ -1,17 +1,22 @@
 // Offline rehearsal of the message channel: signed local fixtures go through the real webhook route.
 // Run `npm run rehearse:message-channel`. It needs no Meta account, credential or outside connection.
+// With `-- --practice` it serves the same fixtures until Ctrl+C instead, so that a person can use the messaging
+// tools from an MCP client, and records how long each job of the clean-user trial takes.
 import { createHmac, randomBytes } from 'node:crypto';
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import { createMemoryTurnStore } from '../connectors/message-channel-store.mjs';
 import { createMessageChannel } from '../connectors/message-channel.mjs';
-import { callWhatsAppCloudTool } from '../connectors/whatsapp-cloud.mjs';
+import { callWhatsAppCloudTool, WHATSAPP_CLOUD_BASE_URL, WHATSAPP_CLOUD_HOST_ENV } from '../connectors/whatsapp-cloud.mjs';
 import { WHATSAPP_WEBHOOK_ENV, WHATSAPP_WEBHOOK_PATH } from '../connectors/whatsapp-webhook.mjs';
+import { createGatewayToolRegistry } from '../mcp/tools.mjs';
 import { createGatewayServer } from './gateway-http.mjs';
 
 const HOUR = 60 * 60 * 1000;
 const PHONE_NUMBER_ID = '100000000000001';
+const BUSINESS_ACCOUNT_ID = '200000000000002';
 const PEOPLE = Object.freeze({
   ada: { from: '15550100001', from_user_id: 'ZZ.FictionalAda0001' },
   hidden: { from_user_id: 'ZZ.FictionalHidden02' },
@@ -58,6 +63,14 @@ function answer(turn) {
 
 const text = body => ({ type: 'text', text: { body } });
 const choice = (kind, id, title) => ({ type: 'interactive', interactive: { type: kind, [kind]: { id, title } } });
+
+const deliver = value => JSON.stringify({
+  object: 'whatsapp_business_account',
+  entry: [{ id: BUSINESS_ACCOUNT_ID, changes: [{ field: 'messages', value: {
+    messaging_product: 'whatsapp', metadata: { phone_number_id: PHONE_NUMBER_ID }, ...value,
+  } }] }],
+});
+const sign = (raw, appSecret) => `sha256=${createHmac('sha256', appSecret).update(raw).digest('hex')}`;
 
 /** Count every socket that this process opens to anything except loopback. */
 function watchSockets() {
@@ -145,7 +158,7 @@ export async function rehearseMessageChannel({ write = line => console.log(line)
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-hub-signature-256': signature ?? `sha256=${createHmac('sha256', appSecret).update(raw).digest('hex')}`,
+        'x-hub-signature-256': signature ?? sign(raw, appSecret),
       },
       body: raw,
     });
@@ -153,13 +166,6 @@ export async function rehearseMessageChannel({ write = line => console.log(line)
     await finishTurns();
     return response.status;
   }
-
-  const deliver = value => JSON.stringify({
-    object: 'whatsapp_business_account',
-    entry: [{ id: '200000000000002', changes: [{ field: 'messages', value: {
-      messaging_product: 'whatsapp', metadata: { phone_number_id: PHONE_NUMBER_ID }, ...value,
-    } }] }],
-  });
 
   /** Post one message from a person, then print what became of its turn. */
   async function say(label, person, content, { id = `wamid.fixture-${count += 1}`, age = 0 } = {}) {
@@ -268,6 +274,148 @@ export async function rehearseMessageChannel({ write = line => console.log(line)
   }
 }
 
+/** The jobs of the clean-user trial (V10 in the setup handoff specification) and what finishes each one. */
+const PRACTICE_JOBS = Object.freeze([
+  { feature: 'F1', targetSeconds: 120, tool: 'gateway.whatsapp_business_tools.setup', finishedBy: content => Array.isArray(content.steps) },
+  { feature: 'F4', targetSeconds: 60, tool: 'gateway.whatsapp_cloud.read', finishedBy: content => content.tool === 'phone_numbers/get' },
+  { feature: 'F2', targetSeconds: 60, tool: 'gateway.whatsapp_cloud.send', finishedBy: content => content.state === 'sent' },
+]);
+const PRACTICE_ACCOUNT = Object.freeze({
+  phone_numbers: [{
+    id: PHONE_NUMBER_ID, display_phone_number: '+1 555-010-0000', verified_name: 'Paper Lantern Books',
+    quality_rating: 'GREEN', status: 'CONNECTED', code_verification_status: 'VERIFIED',
+  }],
+  message_templates: [{ name: 'order_update', language: 'en_US', status: 'APPROVED', category: 'UTILITY' }],
+});
+
+/**
+ * Serve the fixtures on loopback until `close`. Replies pass the same channel gate as live ones; only the provider
+ * is a stand-in. Each job is timed from the end of the one before it, and the first one from the start.
+ */
+export async function practiceMessageChannel({ write = line => console.log(line), clock = Date.now, port = 0 } = {}) {
+  const stopWatching = watchSockets();
+  const token = randomBytes(24).toString('hex');
+  const appSecret = randomBytes(16).toString('hex');
+  const env = {
+    AGENTIC_GATEWAY_ENABLE_TIER2: '1',
+    AGENTIC_GATEWAY_MCP_BEARER_TOKEN: token,
+    [WHATSAPP_CLOUD_HOST_ENV.accessToken]: 'rehearsal-only',
+    [WHATSAPP_CLOUD_HOST_ENV.phoneNumberId]: PHONE_NUMBER_ID,
+    [WHATSAPP_CLOUD_HOST_ENV.businessAccountId]: BUSINESS_ACCOUNT_ID,
+    [WHATSAPP_WEBHOOK_ENV.verifyToken]: randomBytes(16).toString('hex'),
+    [WHATSAPP_WEBHOOK_ENV.appSecret]: appSecret,
+  };
+  // Stands in for the network. Only the WhatsApp tools get an answer.
+  const fetchImpl = async (url, init) => {
+    if (!String(url).startsWith(WHATSAPP_CLOUD_BASE_URL)) throw new Error('The practice host has no network');
+    return Response.json(init?.method === 'POST'
+      ? { messaging_product: 'whatsapp', contacts: [], messages: [{ id: 'wamid.practice' }] }
+      : { data: PRACTICE_ACCOUNT[new URL(url).pathname.split('/').at(-1)] ?? [], paging: null });
+  };
+  let waiting = null;
+  const channel = createMessageChannel({
+    store: createMemoryTurnStore(),
+    handler: sampleHandler,
+    send: call => callWhatsAppCloudTool({ ...call, accessToken: 'rehearsal-only', phoneNumberId: PHONE_NUMBER_ID, fetchImpl }),
+    clock,
+    onHeld: ({ turn }) => { waiting = turn; return null; },
+    policy: { phoneNumberId: PHONE_NUMBER_ID, senderKeySecret: randomBytes(32).toString('hex'), timeZone: 'Asia/Singapore' },
+  });
+
+  const jobs = PRACTICE_JOBS.map(job => ({ ...job, calls: 0, failed: 0, seconds: null }));
+  const other = { calls: 0, failed: 0 };
+  let since;
+  function note(tool, result) {
+    const job = jobs.find(entry => entry.tool === tool && entry.seconds === null);
+    const content = result?.structuredContent ?? {};
+    let problem = null;
+    if (!result) problem = 'the call was not accepted';
+    else if (result.isError) problem = content.code;
+    else if (content.state === 'withheld') problem = content.reason;
+    const count = job ?? other;
+    count.calls += 1;
+    if (problem) count.failed += 1;
+    if (!job) return;
+    if (problem || !job.finishedBy(content)) {
+      write(`  ${job.feature} is still open${problem ? `: ${problem}` : ''}`);
+      return;
+    }
+    const now = clock();
+    job.seconds = Math.round((now - since) / 100) / 10;
+    since = now;
+    write(`  ${job.feature} finished in ${job.seconds} s (target ${job.targetSeconds} s), calls ${job.calls}, failed ${job.failed}`);
+    if (jobs.every(({ seconds }) => seconds !== null)) write('All jobs are finished. Stop the host to get the record.');
+  }
+
+  const execFileImpl = (_file, _args, _options, done) => done(new Error('The practice host starts no program'));
+  const registry = createGatewayToolRegistry({ env, fetchImpl, execFileImpl, messageChannel: channel });
+  const toolRegistry = { ...registry, async callTool(params, options) {
+    let result = null;
+    try {
+      result = await registry.callTool(params, options);
+      return result;
+    } finally {
+      note(params?.name, result);
+    }
+  } };
+  const gateway = await createGatewayServer({
+    host: '127.0.0.1', port, revision: null, env, messageChannel: channel, mcpOptions: { toolRegistry, fetchImpl },
+  });
+
+  async function hear(id, content) {
+    const raw = deliver({ messages: [{ ...PEOPLE.ada, id, timestamp: String(Math.floor(clock() / 1000)), ...content }] });
+    const response = await fetch(gateway.url + WHATSAPP_WEBHOOK_PATH, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-hub-signature-256': sign(raw, appSecret) }, body: raw,
+    });
+    if (!response.ok) throw new Error(`The practice message was not accepted (${response.status})`);
+    await channel.drain();
+  }
+  try {
+    await hear('wamid.practice-1', choice('button_reply', 'ask-person', 'Ask a person'));
+    await hear('wamid.practice-2', text('Are you open today?'));
+  } catch (error) {
+    await gateway.close();
+    throw error;
+  }
+
+  write('Practice host for the WhatsApp tools. It uses fixtures and sends nothing to Meta.');
+  write(`\n  MCP address    ${gateway.url}/mcp`);
+  write(`  Authorization  Bearer ${token}`);
+  write('\nConnect an MCP client to that address and do these jobs. The clock is running.');
+  write('  F1  Find out how to set up a WhatsApp Business account for a host at https://gateway.example.com');
+  write('  F4  Check that the business phone number is connected');
+  write(`  F2  Reply to the person who wrote ${JSON.stringify(waiting.text)} in ${waiting.turnId}`);
+  write(`\nTools: ${PRACTICE_JOBS.map(job => job.tool).join(', ')}`);
+  since = clock();
+
+  return Object.freeze({
+    /**
+     * Stop the host and return the record of the trial. A job counts the calls to its own tool until it is finished,
+     * and every other tool call is an `other` one. Requests refused before that, such as one without the token, are not counted.
+     */
+    async close() {
+      await gateway.close();
+      return {
+        jobs: jobs.map(({ feature, calls, failed, seconds, targetSeconds }) => ({ feature, calls, failed, seconds, targetSeconds })),
+        otherCalls: other.calls,
+        otherFailed: other.failed,
+        outsideConnections: stopWatching(),
+      };
+    },
+  });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  await rehearseMessageChannel();
+  const { values } = parseArgs({ options: { practice: { type: 'boolean', default: false }, port: { type: 'string' } } });
+  if (values.practice) {
+    const practice = await practiceMessageChannel({ port: values.port });
+    // Under npm one Ctrl+C arrives twice, so later signals must neither end the process nor print again.
+    let stopping = null;
+    for (const name of ['SIGINT', 'SIGTERM']) {
+      process.on(name, () => { stopping ??= practice.close().then(record => console.log(`\nRecord: ${JSON.stringify(record)}`)); });
+    }
+    console.log('Press Ctrl+C to stop.\n');
+  } else {
+    await rehearseMessageChannel();
+  }
 }

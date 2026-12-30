@@ -506,7 +506,7 @@ test('V14: an answer with an unknown result is never repeated, and a stored one 
   const { reserve } = crash.store;
   crash.store = { ...crash.store, reserve: async () => { throw new Error('process stopped'); } };
   crash.start();
-  await assert.rejects(crash.answer('wamid.person'), { code: 'MESSAGE_STORE_UNAVAILABLE' });
+  assert.equal(await crash.answer('wamid.person'), 'unknown:interrupted');
   crash.store = { ...crash.store, reserve };
   crash.start();
   await crash.channel.drain();
@@ -519,7 +519,7 @@ test('V14: an answer with an unknown result is never repeated, and a stored one 
   const working = resumed.store;
   resumed.store = { ...resumed.store, reserve: async () => { throw new Error('process stopped'); } };
   resumed.start();
-  await assert.rejects(resumed.answer('wamid.person'), { code: 'MESSAGE_STORE_UNAVAILABLE' });
+  assert.equal(await resumed.answer('wamid.person'), 'unknown:interrupted');
   await resumed.channel.resumeConversation(resumed.handled[0].senderKey);
   resumed.store = working;
   resumed.start();
