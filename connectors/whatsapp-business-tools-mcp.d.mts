@@ -18,10 +18,14 @@ export interface WhatsAppSetupStep {
 export interface WhatsAppSetupHandoff {
   readonly networkDispatched: false;
   readonly requiresUserAction: true;
+  /** What must be in place before the first step. */
+  readonly prerequisites: readonly string[];
   readonly steps: readonly WhatsAppSetupStep[];
+  /** Where an MCP client reaches the Gateway host, and the variable that holds its caller token. */
+  readonly mcp: Readonly<{ callerTokenEnv: string } & ({ url: string } | { path: string })>;
   readonly webhook: Readonly<{ topic: 'whatsapp_business_account'; fields: readonly string[] } & ({ url: string } | { path: string })>;
-  /** Environment variable names only. */
-  readonly hostEnv: readonly string[];
+  /** Each environment variable of the host and where its value comes from. Never a value that is secret. */
+  readonly hostEnv: readonly Readonly<{ name: string; value: string }>[];
   readonly costPolicy: Readonly<{ paymentMethod: 'none'; templateSends: 'off'; note: string }>;
 }
 

@@ -134,6 +134,16 @@ async function callBoundWhatsAppTool(args, ctx, refusal, signal) {
   });
 }
 
+/** Stop waiting at the caller's limit. The channel still finishes the turn. */
+function untilAborted(work, signal) {
+  if (!signal) return work;
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    signal.addEventListener('abort', stop, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+
 export function buildWhatsAppTikTokTier2Specs({ spec, obj, dynamicBag, ctx, refusal }) {
   return [
     spec('gateway.whatsapp_cloud.read', 'Read WhatsApp Cloud API Account Data',
@@ -145,17 +155,17 @@ export function buildWhatsAppTikTokTier2Specs({ spec, obj, dynamicBag, ctx, refu
     spec('gateway.whatsapp_cloud.send', 'Send WhatsApp Message',
       'Answer one handed-off WhatsApp turn through the host message channel, inside the 24-hour window and the monthly cap. A sent message cannot be recalled. Requires confirmSend=true.',
       obj({
-        turnId: { type: 'string', pattern: '^turn_[0-9a-f]{32}$', description: 'Turn to answer, from the message channel.' },
-        draft: { ...dynamicBag, description: 'Reply draft: { kind: "text" | "buttons" | "list" | "location-request", ...content }.' },
+        turnId: { type: 'string', pattern: '^turn_[0-9a-f]{32}$', description: 'Turn to answer. The host receives it with the waiting message in onHeld.' },
+        draft: { ...dynamicBag, description: 'Reply, for example { kind: "text", text: "Yes, we are open." }. Other kinds: buttons (text, buttons: [{ id, title }]), list (text, button, rows: [{ id, title, description }]) and location-request (text).' },
         confirmSend: { type: 'boolean', description: 'Must be true to send.' },
-      }, ['turnId', 'draft']), TIER2_SEND_ANNOTATIONS, async args => {
+      }, ['turnId', 'draft']), TIER2_SEND_ANNOTATIONS, async (args, signal) => {
         if (args.confirmSend !== true) {
           throw refusal('WHATSAPP_SEND_CONFIRMATION_REQUIRED', 'Set confirmSend=true before invoking a WhatsApp send tool');
         }
         if (typeof ctx.messageChannel?.answer !== 'function') {
           throw refusal('WHATSAPP_CHANNEL_REQUIRED', 'Give the Gateway host a messageChannel before sending a WhatsApp reply');
         }
-        const { state, reason, detail } = await ctx.messageChannel.answer(args.turnId, args.draft);
+        const { state, reason, detail } = await untilAborted(ctx.messageChannel.answer(args.turnId, args.draft), signal);
         return { state, reason, detail };
       }),
     spec('gateway.tiktok_ads.call_readonly', 'Call Read-Only TikTok for Business Tool ($0 Reserved)',
