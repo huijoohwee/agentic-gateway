@@ -149,12 +149,13 @@ Protocol and tool references: [Notion MCP clients](https://developers.notion.com
 
 `agentic-gateway/connectors/open-data-sg-network` accepts the pinned
 [LTA MRT Station Exit snapshot](https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view)
-accessed on 20 December 2026 under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
+dated 29 December 2026 and accessed on 31 December, under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
 `singaporeRailNetwork(bytes)` checks SHA-256, associates station aliases and averages exit coordinates.
 The dated line order follows the [LTA train map](https://www.lta.gov.sg/content/ltagov/en/map/train.html).
-It includes the Circle Line extension and excludes unopened stops, including the
-[26 December service extension](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/tel5-dtl3e-passenger-service-26-dec-2026.html).
-The 624 input exits include 15 withheld rows. Review departures, aliases, order, file hash, dates and exclusions
+It includes the Circle Line extension and the
+[Thomson-East Coast and Downtown line extension](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/tel5-dtl3e-passenger-service-26-dec-2026.html)
+that opened on 26 December 2026. It leaves out Marina South, which has not opened.
+The 624 input exits include 4 withheld rows. Review departures, aliases, order, file hash, dates and exclusions
 together before accepting another snapshot. The result describes a model, with no actual departure times.
 
 `agentic-gateway/connectors/transit-feed` exposes `compileServiceDay(tables, serviceDate, literalRecords)`.
