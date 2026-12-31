@@ -3,6 +3,28 @@ import test from 'node:test';
 import { recommendGatewayTools } from '../mcp/profiles.mjs';
 import { createGatewayMcpServer } from '../mcp/server.mjs';
 
+test('private reviews suggest only bound evidence discovery and never dispatch tools', async () => {
+  let calls = 0;
+  const tableSource = Object.fromEntries(['list', 'describe', 'profile', 'query'].map(key => [key, async () => { calls++; }]));
+  const server = createGatewayMcpServer({ env: {}, profile: 'tables', tableSource });
+  const available = server.listTools().map(t => t.name);
+  for (const query of ['who owes me money', 'reconcile bank statement', 'reconcile my invoices',
+    'accounting review', 'reconcile Singapore payment link and bank statement', 'invoice aging', 'our general ledger']) {
+    const result = await server.callTool('gateway.tools.recommend', { query });
+    assert.equal(result.matched, false);
+    assert.deepEqual(result.recommendations, []);
+    assert.equal(result.discoveryTools[0], 'gateway.tables.list', query);
+    assert.ok(result.discoveryTools.every(name => available.includes(name)));
+    assert.equal(result.networkDispatched, false);
+    const unbound = recommendGatewayTools(query, { availableTools: ['gateway.open_data.catalog', 'gateway.stripe.payment_link'] });
+    assert.deepEqual(unbound.discoveryTools, []);
+    assert.deepEqual(unbound.recommendations, []);
+    assert.match(unbound.noMatchReason, /selected local export/);
+  }
+  assert.equal(calls, 0);
+  assert.deepEqual(recommendGatewayTools('unrelated question', { availableTools: [] }).discoveryTools, []);
+});
+
 const top = query => recommendGatewayTools(query).recommendations[0]?.tool;
 
 test('a question no rule covers reports no match and recommends nothing', async () => {

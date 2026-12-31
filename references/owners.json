@@ -251,8 +251,12 @@
     ]
   },
   "agentic-skills": {
-    "revision": "957f21f63a9f1d71bc5387d8c4dbe5b93ef32220",
+    "revision": "3c8b51abcd2e45dad84608ffdeb3a5fc4bc4c578",
     "entries": [
+      {
+        "id": "skill/accounting-review",
+        "path": "skills/accounting-review/SKILL.md"
+      },
       {
         "id": "skill/adlc-closeout",
         "path": "skills/adlc-closeout/SKILL.md"
@@ -280,6 +284,10 @@
       {
         "id": "skill/code-review",
         "path": "skills/code-review/SKILL.md"
+      },
+      {
+        "id": "skill/presentation",
+        "path": "skills/presentation/SKILL.md"
       },
       {
         "id": "skill/skill-selection",
