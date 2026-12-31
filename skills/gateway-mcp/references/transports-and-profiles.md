@@ -24,4 +24,5 @@
 | `mobility` | Offline MRT/LRT rail index, LTA DataMall, OneMap, COE/carpark datasets, Google Maps contracts |
 | `spatial` | Offline rail coordinates, OneMap search/reverse-geocode/themes, Google Maps contracts |
 | `presets` | `gateway.presets.list` and `gateway.references.*` |
+| `tables` | `gateway.tables.*` read-only SQL when started with `--tables=<module>`, series analytics, record export |
 | `all` | Complete registered tool inventory |

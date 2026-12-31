@@ -9,7 +9,7 @@ Node `>=22.23.0` and zero external npm packages.
 
 ## Host configuration (`mcpServers`) & Streamable HTTP
 
-The npm package is not published yet, so run from a local checkout and do not `npx` the name.
+The npm package is not published yet: run from a local checkout, not `npx`.
 Configure Claude Desktop, Cursor, Antigravity, or `agentic-os` with:
 
 ```json
@@ -38,10 +38,11 @@ CLI flags supported by `bin/agentic-gateway-mcp.mjs`:
 - `--stdio` (default): run NDJSON JSON-RPC 2.0 on `process.stdin` / `process.stdout`
 - `--http`, `--host=<host>`, `--port=<port>`: run stateless Streamable HTTP MCP on `/mcp` and `/healthz`
 - `--profile=<id>`: subset tools (`all`, `core`, `open-data`, `environment`, `economy`, `commerce`, `mobility`,
-  `spatial`, `presets`)
+  `spatial`, `presets`, `tables`)
 - `--enable-open-data`: enable `$0` read-only live public open-data tools (`data.gov.sg`, SingStat, LTA, OneMap)
 - `--enable-tier2`: enable `$0`-reserved read-only live Tier 2 tools (includes `--enable-open-data`)
 - `--owners=<dir>`: resolve verified reference document bodies from `<dir>/<owner>/<path>`
+- `--tables=<module>`: serve local tables as read-only SQL tools ([Guide](tables.md))
 - `--allow-dev-presets`: opt in to exposing Dev-only prompt presets (`prompts/list`, `prompts/get`)
 - `--list-tools`, `--call=<tool> [json]`: inspect or invoke tools in-process via CLI
 - `--help`, `--version`: print CLI usage or version and exit `0`
@@ -81,11 +82,11 @@ Set `AGENTIC_GATEWAY_MCP_BEARER_TOKEN` (32 to 512 bearer-token characters) in th
 `callerAuth` from an embedding host, to require `Authorization: Bearer <token>` on `POST /mcp`. Callers without it get
 `401`. This applies to `agentic-gateway-mcp --http`, `server.mjs` and the Cloudflare Worker.
 
-Tier 2 tools act with host credentials, so every HTTP surface refuses to start (`MCP_AUTH_REQUIRED`) when Tier 2 is
-on without caller authentication, loopback included: a local proxy or tunnel can forward remote callers with a local
-`Host` header. The Worker answers `503` on every route in that state. A token that is too short or malformed is refused
-(`MCP_BEARER_TOKEN_INVALID`) instead of ignored. An embedding host can pass `anonymousLoopback: true` for development,
-only on a loopback socket that nothing forwards to. `stdio` is unaffected.
+Tier 2 tools act with host credentials and table tools read local data. Every HTTP surface refuses to start
+(`MCP_AUTH_REQUIRED`) with either and no caller authentication, loopback included: a local proxy or tunnel can
+forward remote callers with a local `Host` header. The Worker answers `503` on every route in that state. A token that
+is too short or malformed is refused (`MCP_BEARER_TOKEN_INVALID`). A host can pass `anonymousLoopback: true` for
+development, only on a loopback socket that nothing forwards to. `stdio` is unaffected.
 
 Tier 1 and `--enable-open-data` stay available without authentication. When `LTA_ACCOUNT_KEY`, `ONEMAP_API_TOKEN` or
 `DATA_GOV_SG_API_KEY` is set, anonymous open-data calls use that key and its quota.
@@ -122,8 +123,7 @@ const webRegistration = await registerGatewayWebMcp(document.modelContext ?? nav
 
 Every surface enforces ADLC `$0.00` cost rules, FOSS boundaries, and strict secret isolation (`additionalProperties:
 false` on all schemas; zero API keys, tokens, salts, brokerage `acc_id`s, or TCP `port`s in tool arguments). Commerce
-tools accept only bounded protocol-native profile/endpoint input for offline descriptor construction; they never fetch
-or dispatch to those targets, and consumers must bind them to a merchant before use:
+tools only build offline descriptors. They never fetch or dispatch, and consumers must bind them to a merchant first:
 
 - **Tier 0 (Default-On Read-Only Resources)**: `gateway://profiles`, `gateway://presets/{index,pin}`,
   `gateway://references/{index,pin,browse}`, template `gateway://references/entry/{id}`,
@@ -165,7 +165,7 @@ or dispatch to those targets, and consumers must bind them to a merchant before 
   prompts (`open-data-{research,neighbourhood,entity,macro}-brief`) by default, while `catalog/PROMPT-PRESETS.md` stays
   gated behind `--allow-dev-presets` / `AGENTIC_GATEWAY_ALLOW_DEV_PRESETS=1`.
 - **Portable Skills & Bundles**: Gateway-owned `skills/gateway-mcp/SKILL.md` and
-  `skills/open-data-research/SKILL.md` remain local. The shared `code-review` procedure is indexed from
+  `skills/{open-data-research,table-analysis}/SKILL.md` remain local. The shared `code-review` procedure is indexed from
   `agentic-skills` at an exact revision and is read on demand through
   `gateway://references/entry/skill%2Fcode-review` when `--owners` points to a local workspace containing the
   pinned checkout. Gateway verifies the returned bytes against the index digest and performs no fetch. The

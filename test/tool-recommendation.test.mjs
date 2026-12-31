@@ -107,6 +107,8 @@ test('existing questions keep their first tool, including plurals and punctuatio
     ['UCP checkout protocol', 'gateway.commerce.protocol.inspect'],
     ['which prompt presets exist', 'gateway.references.list'],
     ['export this as CSV', 'gateway.transfer.serialize_records'],
+    ['write SQL against my local tables', 'gateway.tables.list'],
+    ['check the data quality', 'gateway.tables.list'],
   ]) {
     assert.equal(recommendGatewayTools(query).matched, true, query);
     assert.equal(top(query), tool, query);
