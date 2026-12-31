@@ -251,7 +251,7 @@
     ]
   },
   "agentic-skills": {
-    "revision": "acdaca44e1ba2fcdd67eb8e9796086d66a0850de",
+    "revision": "7fd291a3708afc9a336e70137f6ee42588f1c234",
     "entries": [
       {
         "id": "skill/accounting-review",
@@ -280,6 +280,10 @@
       {
         "id": "skill/build-prd-product",
         "path": "skills/build-prd-product/SKILL.md"
+      },
+      {
+        "id": "skill/ci-economy",
+        "path": "skills/ci-economy/SKILL.md"
       },
       {
         "id": "skill/code-review",
