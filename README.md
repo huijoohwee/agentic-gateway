@@ -43,7 +43,7 @@ Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` f
 
 `gateway.whatsapp_business_tools.setup` lists, offline, the steps to set up an account with Meta's WhatsApp Business Tools MCP in one of Meta's supported clients, the webhook address for your host and the environment variable names it needs. See the [setup handoff specification](docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-business-tools-mcp.md).
 
-`npm run rehearse:message-channel` posts signed local fixtures through the webhook route and prints every request body and turn state. It needs no Meta account and makes no outside connection.
+`npm run rehearse:message-channel` posts signed local fixtures through the webhook route and prints every request body and turn state. It needs no Meta account and makes no outside connection. Add `-- --practice` to keep a host running on the same fixtures and try the setup, read and send tools from your own MCP client.
 
 To answer people in chat, give `createGatewayServer` a `messageChannel`. The channel accepts each message once, calls your handler, and sends at most one reply inside the 24-hour window and the monthly cap. Otherwise it records why it stayed silent. `turn.first` stays true until a reply has been sent in the conversation, so use it for a notice that must not be skipped.
 
