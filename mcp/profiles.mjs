@@ -171,8 +171,8 @@ export function toolMatchesProfile(toolName, profile = 'all') {
   return PROFILE_RULES[active]?.has(toolName) === true;
 }
 
-// Gateway reads public data. When a question is about the business's own money or trade, a rule's `everyday`
-// words do not count, so "cash forecast" is not weather. Its specific words, such as "uen" or "rain", still do.
+// Public data cannot answer a question about the business's own money or trade, so a rule's `everyday` words do not
+// count there and "cash forecast" is not weather. Its specific words, such as "uen" or "rain", still do.
 const OWN_RECORDS = Object.freeze([
   /\b(?:cash|cash ?flow|revenue|sales|turnover|budget|profit|financial|demand|spending|cost|income|payroll)(?: flow)? (?:forecast|projection|outlook)s?\b/u,
   /\b(?:forecast|projection|outlook)s? (?:of |for |my |our |the )*(?:cash|revenue|sales|turnover|budget|profit|demand|spending|costs?|income|payroll|business|company|shop)\b/u,
@@ -338,6 +338,7 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
   }
 
   if (scores.size === 0) {
+    const ownTables = ownRecords && allowedSet?.has('gateway.tables.list') === true;
     return {
       authority: false,
       deterministic: true,
@@ -348,9 +349,10 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
       workflowChecklist: [],
       recommendations: [],
       noMatchReason: ownRecords
-        ? "No Gateway rule covers this question. It is about the business's own records, and Gateway reads public data only. Say so instead of choosing a tool."
+        ? "No Gateway rule covers this question. It is about the business's own records, which Gateway's public data does not hold. "
+          + (ownTables ? 'Check gateway.tables.list for a table the operator supplied. If none fits, say so.' : 'Say so instead of choosing a tool.')
         : 'No Gateway rule covers this question. Say so instead of choosing a tool.',
-      discoveryTools: ['gateway.open_data.catalog', 'gateway.references.list', 'gateway.profiles.discover'],
+      discoveryTools: [...(ownTables ? ['gateway.tables.list'] : ['gateway.open_data.catalog']), 'gateway.references.list', 'gateway.profiles.discover'],
     };
   }
 

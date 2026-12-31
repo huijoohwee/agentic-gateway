@@ -47,9 +47,14 @@ test("a question about the business's own money is not sent to public data", () 
     const result = recommendGatewayTools(query);
     assert.equal(result.matched, false, query);
     assert.deepEqual(result.recommendations, [], query);
-    assert.match(result.noMatchReason, /own records, and Gateway reads public data only/u, query);
+    assert.match(result.noMatchReason, /own records, which Gateway's public data does not hold\. Say so/u, query);
   }
   assert.doesNotMatch(recommendGatewayTools('write a cold email to leads').noMatchReason, /own records/u);
+
+  // When the operator supplies tables, they may hold the answer, so the reply points there and still picks nothing.
+  const withTables = recommendGatewayTools('sales forecast for next quarter', { availableTools: ['gateway.tables.list', 'gateway.open_data.catalog'] });
+  assert.deepEqual([withTables.matched, withTables.recommendations, withTables.discoveryTools[0]], [false, [], 'gateway.tables.list']);
+  assert.match(withTables.noMatchReason, /Check gateway\.tables\.list for a table the operator supplied/u);
 });
 
 test('public questions that share those words still reach public data', () => {
