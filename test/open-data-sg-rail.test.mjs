@@ -10,7 +10,7 @@ import { OUTPUT, projectSgRail } from '../tools/project-sg-rail.mjs';
 
 test('the bundled stations are the exact projection of the pinned Agentic Geo data', () => {
   assert.equal(readFileSync(OUTPUT, 'utf8'), projectSgRail());
-  assert.equal(SG_RAIL_SNAPSHOT_META.snapshotDate, '2026-12-20');
+  assert.equal(SG_RAIL_SNAPSHOT_META.snapshotDate, '2026-12-29');
 });
 
 test('every line and station is complete and immutable', () => {
@@ -28,7 +28,8 @@ test('every line and station is complete and immutable', () => {
 });
 
 test('stations missing from the former list are found by code and name', () => {
-  for (const [code, name] of [['NS2', 'Bukit Batok'], ['EW12', 'Bugis'], ['PE1', 'Cove'], ['CC33', 'Marina Bay'], ['CC34', 'Bayfront']]) {
+  for (const [code, name] of [['NS2', 'Bukit Batok'], ['EW12', 'Bugis'], ['PE1', 'Cove'], ['CC33', 'Marina Bay'], ['CC34', 'Bayfront'],
+    ['TE30', 'Bedok South'], ['TE31', 'Sungei Bedok'], ['DT36', 'Xilin']]) {
     assert.equal(getSgRailStation(code).station.name, name);
     assert.equal(getSgRailStation(name.toUpperCase()).station.name, name);
   }

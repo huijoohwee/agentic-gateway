@@ -1,4 +1,4 @@
-{"schema":"gateway/sg-rail-stations/v1","source":{"owner":"agentic-geo","path":"data/sg/rail/stations.geojson","sha256":"3f181e67fbaa9b412be6e52718bf37672ce9dca6ee313d5d7f97d1bb4b249ce0"},"credit":{"source":"LTA MRT Station Exit","sourceUrl":"https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view","networkUrl":"https://www.lta.gov.sg/content/ltagov/en/map/train.html","licence":"Singapore Open Data Licence v1.0","licenceUrl":"https://data.gov.sg/open-data-licence","accessedOn":"2026-12-20","asOf":"2026-12-20","inputSha256":"d40ce16fc6998669b5e94f1be11f6acabf4109df9246ca2be051bb4aae8c62fa","exits":624,"withheld":15},"stations":[
+{"schema":"gateway/sg-rail-stations/v1","source":{"owner":"agentic-geo","path":"data/sg/rail/stations.geojson","sha256":"ba9137afd4de1a77f7bf08701dbc4434ccd6856a96fcc3f45a19a6fc0b20bb6d"},"credit":{"source":"LTA MRT Station Exit","sourceUrl":"https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view","networkUrl":"https://www.lta.gov.sg/content/ltagov/en/map/train.html","licence":"Singapore Open Data Licence v1.0","licenceUrl":"https://data.gov.sg/open-data-licence","accessedOn":"2026-12-31","asOf":"2026-12-29","inputSha256":"4ed6db3ee6477b1d0aa3c4f5d0bdda722a7e8718688b3f1548ec68acaa043532","exits":624,"withheld":4},"stations":[
 {"codes":["NS1","EW24"],"name":"Jurong East","nameZh":"裕廊东","planningArea":"Jurong East","lines":["NS","EW"],"latitude":1.333211,"longitude":103.742365},
 {"codes":["NS2"],"name":"Bukit Batok","nameZh":null,"planningArea":"Bukit Batok","lines":["NS"],"latitude":1.349219,"longitude":103.749699},
 {"codes":["NS3"],"name":"Bukit Gombak","nameZh":null,"planningArea":"Bukit Batok","lines":["NS"],"latitude":1.359032,"longitude":103.751962},
@@ -124,6 +124,8 @@
 {"codes":["DT31"],"name":"Tampines West","nameZh":null,"planningArea":"Tampines","lines":["DT"],"latitude":1.345315,"longitude":103.938573},
 {"codes":["DT33"],"name":"Tampines East","nameZh":null,"planningArea":"Tampines","lines":["DT"],"latitude":1.356143,"longitude":103.955283},
 {"codes":["DT34"],"name":"Upper Changi","nameZh":null,"planningArea":"Tampines","lines":["DT"],"latitude":1.341548,"longitude":103.961285},
+{"codes":["DT36"],"name":"Xilin","nameZh":null,"planningArea":"Tampines","lines":["DT"],"latitude":1.32899,"longitude":103.964723},
+{"codes":["DT37","TE31"],"name":"Sungei Bedok","nameZh":null,"planningArea":"Bedok","lines":["DT","TE"],"latitude":1.320215,"longitude":103.95642},
 {"codes":["TE1"],"name":"Woodlands North","nameZh":null,"planningArea":"Woodlands","lines":["TE"],"latitude":1.448492,"longitude":103.785266},
 {"codes":["TE3"],"name":"Woodlands South","nameZh":null,"planningArea":"Woodlands","lines":["TE"],"latitude":1.426972,"longitude":103.793958},
 {"codes":["TE4"],"name":"Springleaf","nameZh":null,"planningArea":"Yishun","lines":["TE"],"latitude":1.398097,"longitude":103.818159},
@@ -145,6 +147,7 @@
 {"codes":["TE27"],"name":"Marine Terrace","nameZh":null,"planningArea":"Marine Parade","lines":["TE"],"latitude":1.306694,"longitude":103.915074},
 {"codes":["TE28"],"name":"Siglap","nameZh":null,"planningArea":"Bedok","lines":["TE"],"latitude":1.309854,"longitude":103.929979},
 {"codes":["TE29"],"name":"Bayshore","nameZh":"碧湾","planningArea":"Bedok","lines":["TE"],"latitude":1.312815,"longitude":103.941583},
+{"codes":["TE30"],"name":"Bedok South","nameZh":null,"planningArea":"Bedok","lines":["TE"],"latitude":1.316556,"longitude":103.948883},
 {"codes":["BP2"],"name":"South View","nameZh":null,"planningArea":"Choa Chu Kang","lines":["BP"],"latitude":1.380318,"longitude":103.745101},
 {"codes":["BP3"],"name":"Keat Hong","nameZh":null,"planningArea":"Choa Chu Kang","lines":["BP"],"latitude":1.378465,"longitude":103.749227},
 {"codes":["BP4"],"name":"Teck Whye","nameZh":null,"planningArea":"Choa Chu Kang","lines":["BP"],"latitude":1.376564,"longitude":103.753826},
