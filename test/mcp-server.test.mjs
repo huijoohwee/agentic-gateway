@@ -86,7 +86,7 @@ test('server: modern 2026-07-28 stateless discovery, ping, and version/initializ
   const discovered = await server.handleRequest(modernReq(1, 'server/discover'));
   assert.equal(discovered.result.resultType, 'complete');
   assert.deepEqual(discovered.result.supportedVersions, [MODERN_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION]);
-  assert.deepEqual(discovered.result.capabilities, { tools: {}, resources: {}, prompts: {} });
+  assert.deepEqual(discovered.result.capabilities, { tools: {}, resources: {}, prompts: {}, extensions: { 'io.modelcontextprotocol/skills': {} } });
   assert.equal(discovered.result._meta['io.modelcontextprotocol/serverInfo'].name, 'agentic-gateway');
 
   const pong = await server.handleRequest(modernReq(2, 'ping'));

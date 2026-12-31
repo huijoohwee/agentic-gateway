@@ -49,7 +49,16 @@ Without MCP, open the exported CSV files in the analysis tool and give it `datap
 | `gateway.tables.query` | Rows from one `SELECT` or `WITH` query, with the sources it used |
 
 All four are marked read-only and closed-world. They appear only when a table source is present, in the `all` and `tables`
-profiles. The `table-analysis` skill gives the workflow and the SQLite notes.
+profiles. The `table-analysis` skill gives the workflow and the SQLite notes. Gateway serves it with the tools, so a host
+that supports [skills over MCP](#skills-over-mcp) needs no plugin to get it.
+
+## Skills over MCP
+
+Gateway serves its own skills with the `io.modelcontextprotocol/skills` extension, on protocol `2026-07-28` only.
+`skills/list` and `skills/get` name each skill's files with their size and SHA-256 digest, and `resources/read` returns the
+files from `skill://<name>/<path>`. A skill is listed only beside the tool it explains: `table-analysis` with a table source,
+`open-data-research` with the open-data catalog and `gateway-mcp` with the reference tools. A host that passes its own
+`readPackageText`, such as the Cloudflare Worker, serves none.
 
 ## Supply another source
 
