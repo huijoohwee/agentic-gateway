@@ -508,7 +508,7 @@
       ]
     },
     "schemaDigest": "bad2b5579a9baea7380313143a76bd02ffdaec6454a55fa03e698f11f05c5b3c",
-    "revision": "1bc7770b3903a5db6d0d16ef326023805f24861d"
+    "revision": "30ab221445bc58840bc7b640594b7011691a985a"
   },
   {
     "id": "commerce/stripe-directory",

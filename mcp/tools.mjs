@@ -129,8 +129,7 @@ function buildTier1Specs(ctx) {
       'Inspect pinned local capability manifests, losses, and route availability against host facts.',
       obj({ hostFacts: { type: 'array', maxItems: 64, uniqueItems: true, items: str(128) }, route: str(64) }),
       TIER1_ANNOTATIONS, async args => {
-        const profiles = discoverProviderProfiles(args.hostFacts ?? [], args.route ? { route: args.route } : undefined)
-          .map(entry => ({ ...entry, mcpToolName: normalizeMcpToolName(entry.manifest.id) }));
+        const profiles = discoverProviderProfiles(args.hostFacts ?? [], args.route ? { route: args.route } : undefined);
         return { count: profiles.length, profiles };
       }),
     spec('gateway.profiles.list', 'List Server MCP Tool Profiles',

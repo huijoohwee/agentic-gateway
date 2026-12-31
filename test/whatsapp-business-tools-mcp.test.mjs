@@ -5,6 +5,7 @@ import { get } from 'node:http';
 import { MESSAGE_TURN_STORE_METHODS } from 'agentic-gateway/connectors/message-channel-store';
 import { whatsappBusinessToolsMcp, whatsappSetupHandoff } from 'agentic-gateway/connectors/whatsapp-business-tools-mcp';
 import { createHostedMcpGateway, discoverProviderProfiles } from 'agentic-gateway/provider-profiles';
+import { MCP_BEARER_TOKEN_ENV, MCP_HTTP_PATH } from '../mcp/http.mjs';
 import { createGatewayMcpServer } from '../mcp/server.mjs';
 import { createGatewayToolRegistry } from '../mcp/tools.mjs';
 import { createGatewayServer } from '../server.mjs';
@@ -24,20 +25,69 @@ test('V1: the setup handoff describes the steps offline and carries no credentia
     topic: 'whatsapp_business_account',
     fields: ['messages', 'message_template_status_update', 'account_update', 'phone_number_name_update'],
   });
-  assert.deepEqual([...result.hostEnv].sort(), ['AGENTIC_GATEWAY_WHATSAPP_APP_SECRET', 'AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN',
-    'WHATSAPP_CLOUD_ACCESS_TOKEN', 'WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID', 'WHATSAPP_CLOUD_PHONE_NUMBER_ID']);
+  assert.deepEqual(result.hostEnv.map(entry => entry.name).sort(), ['AGENTIC_GATEWAY_ENABLE_TIER2', 'AGENTIC_GATEWAY_MCP_BEARER_TOKEN',
+    'AGENTIC_GATEWAY_WHATSAPP_APP_SECRET', 'AGENTIC_GATEWAY_WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_CLOUD_ACCESS_TOKEN',
+    'WHATSAPP_CLOUD_BUSINESS_ACCOUNT_ID', 'WHATSAPP_CLOUD_PHONE_NUMBER_ID']);
   assert.deepEqual([result.costPolicy.paymentMethod, result.costPolicy.templateSends], ['none', 'off']);
   assert.doesNotMatch(JSON.stringify(result), /secret-value|tools\/call/u);
-  assert.equal((await server.callTool(SETUP, {})).webhook.path, '/webhooks/whatsapp-cloud');
+  assert.deepEqual(result.mcp, { url: `https://gateway.example.com${MCP_HTTP_PATH}`, callerTokenEnv: MCP_BEARER_TOKEN_ENV });
+  assert.ok(result.prerequisites.some(item => item.includes('Meta app')), 'the app secret needs an app');
+  const plain = await server.callTool(SETUP, {});
+  assert.deepEqual([plain.webhook.path, plain.mcp.path], ['/webhooks/whatsapp-cloud', MCP_HTTP_PATH]);
 
   const { tools, supportedClients, scopes, status } = whatsappBusinessToolsMcp;
   assert.deepEqual([tools.length, supportedClients.length, scopes.length, status], [20, 6, 3, 'beta']);
   assert.ok(Object.isFrozen(tools[0]) && Object.isFrozen(whatsappSetupHandoff().steps[0].tools));
   const names = new Set(tools.map(item => item.tool));
   const tier2 = createGatewayToolRegistry({ env: {}, enableTier2: true });
-  assert.equal(result.steps.length, 6);
+  assert.equal(result.steps.length, 7);
   for (const name of result.steps.flatMap(step => step.tools)) assert.ok(names.has(name) || tier2.hasTool(name), name);
   for (const { gateway } of tools) assert.ok(gateway === null || tier2.hasTool(gateway), gateway);
+});
+
+test('V13: the steps work in the order given, with only the values the handoff names', { timeout: 15000 }, async t => {
+  const { steps, hostEnv, webhook } = whatsappSetupHandoff({ origin: 'https://gateway.example.com' });
+  const chosen = 'v'.repeat(40);
+  let env = {};
+  const reached = [];
+  for (const { where, tools } of steps) {
+    if (where === 'gateway-host') {
+      env = Object.fromEntries(hostEnv.map(({ name, value }) => [name, value === '1' ? value : chosen]));
+      reached.push('bound');
+    } else if (tools.includes('whatsapp_biz_configure_webhooks')) {
+      // Meta sends this request as soon as the address is configured.
+      const gateway = await createGatewayServer({ host: '127.0.0.1', port: 0, revision: null, env });
+      t.after(() => gateway.close());
+      const query = new URLSearchParams({ 'hub.mode': 'subscribe', 'hub.verify_token': chosen, 'hub.challenge': '4242' });
+      reached.push((await fetch(`${gateway.url}${new URL(webhook.url).pathname}?${query}`)).status);
+    } else if (where === 'gateway') {
+      const registry = createGatewayToolRegistry({ env });
+      reached.push(...tools.map(name => registry.hasTool(name)));
+    }
+  }
+  assert.deepEqual(reached, ['bound', 200, true]);
+  const { description } = createGatewayToolRegistry({ env }).listTools().find(tool => tool.name === SEND).inputSchema.properties.draft;
+  for (const field of ['text: "', 'buttons: [{ id, title }]', 'rows: [{ id, title, description }]', 'location-request (text)']) assert.ok(description.includes(field), field);
+});
+
+test('F2: a turn store that never answers does not hold the caller past the HTTP limit', { timeout: 15000 }, async t => {
+  const f = await handedOff();
+  let release;
+  f.store = { ...f.store, reserve: () => new Promise((_, fail) => { release = () => fail(new Error('offline')); }) };
+  f.start();
+  const token = 't'.repeat(40);
+  const gateway = await createGatewayServer({
+    host: '127.0.0.1', port: 0, revision: null, messageChannel: f.channel,
+    env: { AGENTIC_GATEWAY_ENABLE_TIER2: '1', AGENTIC_GATEWAY_MCP_BEARER_TOKEN: token }, mcpOptions: { fetchImpl: noNetwork, timeoutMs: 100 },
+  });
+  t.after(() => { release?.(); return gateway.close(); });
+  const response = await fetch(`${gateway.url}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: SEND, arguments: { turnId: f.turnId, draft, confirmSend: true } } }),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(response.status, 504);
 });
 
 test('V1: invalid origins are refused and the open-data profile does not serve the handoff', async () => {
