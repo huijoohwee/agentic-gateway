@@ -173,6 +173,7 @@ export function toolMatchesProfile(toolName, profile = 'all') {
 
 // Public data cannot answer a question about the business's own money or trade, so a rule's `everyday` words do not
 // count there and "cash forecast" is not weather. Its specific words, such as "uen" or "rain", still do.
+const ACCOUNTING_REVIEW = /\b(?:who owes (?:me|us)(?: money)?|what (?:do I|do we) owe|bank statements?|bank reconciliation|reconcil(?:e|ing|iation)|bookkeeping|accounting review|general ledger|accounts (?:receivable|payable)|(?:payment|invoice) allocations?|outstanding invoices?|invoice ag(?:e?ing)|overdue invoices?)\b/iu;
 const OWN_RECORDS = Object.freeze([
   /\b(?:cash|cash ?flow|revenue|sales|turnover|budget|profit|financial|demand|spending|cost|income|payroll)(?: flow)? (?:forecast|projection|outlook)s?\b/u,
   /\b(?:forecast|projection|outlook)s? (?:of |for |my |our |the )*(?:cash|revenue|sales|turnover|budget|profit|demand|spending|costs?|income|payroll|business|company|shop)\b/u,
@@ -310,7 +311,8 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
   }
   const limit = Number.isSafeInteger(maxResults) && maxResults >= 1 && maxResults <= 16 ? maxResults : 6;
   const text = query.trim().toLowerCase();
-  const ownRecords = asksAboutOwnRecords(text);
+  const review = ACCOUNTING_REVIEW.test(text);
+  const ownRecords = review || asksAboutOwnRecords(text);
   const allowedSet = Array.isArray(availableTools) ? new Set(availableTools.map(t => (typeof t === 'string' ? t : t.name))) : null;
 
   const scores = new Map();
@@ -319,6 +321,8 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
   let bestProfileScore = 0;
 
   for (const rule of INTENT_MATCHERS) {
+    // A request for reconciliation establishes neither a data source nor authority to act.
+    if (review) break;
     let hits = 0;
     for (const { pattern, weight, everyday } of rule.patterns) {
       if (!(everyday && ownRecords) && pattern.test(text)) hits += weight;
@@ -350,9 +354,10 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
       recommendations: [],
       noMatchReason: ownRecords
         ? "No Gateway rule covers this question. It is about the business's own records, which Gateway's public data does not hold. "
-          + (ownTables ? 'Check gateway.tables.list for a table the operator supplied. If none fits, say so.' : 'Say so instead of choosing a tool.')
+          + (ownTables ? 'Check gateway.tables.list for a table the operator supplied. If none fits, say so.' : 'Say so and request a selected local export.')
         : 'No Gateway rule covers this question. Say so instead of choosing a tool.',
-      discoveryTools: [...(ownTables ? ['gateway.tables.list'] : ['gateway.open_data.catalog']), 'gateway.references.list', 'gateway.profiles.discover'],
+      discoveryTools: [...(ownTables ? ['gateway.tables.list'] : ownRecords ? [] : ['gateway.open_data.catalog']),
+        'gateway.references.list', 'gateway.profiles.discover'].filter(name => !allowedSet || allowedSet.has(name)),
     };
   }
 

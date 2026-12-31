@@ -4,6 +4,23 @@ Gateway can offer tables on this computer to an MCP host. Data-analysis skills a
 can then explore the schema, check data quality and run SQL. Gateway defines the tools and carries the calls. The host
 supplies the tables; Gateway stores none and adds no dependency.
 
+## Review a merchant month
+
+Preview the period, currency, count and omissions on the journal device. Keep the full backup private.
+For a workbook review, open the separate review copy locally and grant the reviewer only the chosen cells.
+For SQL, extract only the approved review tables and their `datapackage.json` into a new private directory.
+Point `AGENTIC_TABLES` at that directory alone and use the local stdio setup below for one trusted recipient.
+Anyone with access to that process can read all of its attached tables. Stop it after the review.
+
+Start with `gateway.tables.list`, then `gateway.tables.describe`. Confirm the package revision, fields and
+coverage before using `gateway.tables.query`. Group by currency and kind, sum integer minor units and check the
+row count against the preview. Missing dates remain unknown. A table of journal activity alone cannot show
+who owes money or which deposits cleared. Request independent invoice or statement evidence for those questions.
+
+Use the selected host accounting procedure or the verified portable `skill/accounting-review` reference once.
+The reference catalog provides metadata. A host reader must supply the exact verified bytes. Discovery suggestions
+grant no access and never initiate payment. Remove the temporary copy under the owner's retention policy.
+
 ## Set up with Agentic Data and Agentic Database
 
 1. In `agentic-data`, export the reviewed tables to a folder outside Git:
