@@ -37,6 +37,7 @@ import {
 } from './profiles.mjs';
 import { describeParameters } from './parameter-descriptions.mjs';
 import { buildOpenDataTier1Specs, buildOpenDataTier2Specs } from './tools-open-data.mjs';
+import { buildTableSpecs, validateTableSource } from './tools-tables.mjs';
 import {
   MAX_WIRE_BYTES, STRUCTURED_OUTPUT_SCHEMA, TIER1_ANNOTATIONS, TIER2_READ_ANNOTATIONS,
   deepFreeze, formatToolError, formatToolResult, invalidParams, isPlainObject,
@@ -133,7 +134,7 @@ function buildTier1Specs(ctx) {
         return { count: profiles.length, profiles };
       }),
     spec('gateway.profiles.list', 'List Server MCP Tool Profiles',
-      'List focused Gateway MCP tool profiles (all, core, open-data, environment, economy, commerce, mobility, spatial, presets) and counts.',
+      'List focused Gateway MCP tool profiles (all, core, open-data, environment, economy, commerce, mobility, spatial, presets, tables) and counts.',
       obj({}), TIER1_ANNOTATIONS, async () => {
         const allNames = ctx.getAllToolNames();
         const profiles = GATEWAY_TOOL_PROFILES.map(p => ({
@@ -374,6 +375,7 @@ export function createGatewayToolRegistry(options = {}) {
   const profile = validateGatewayProfile(options.profile ?? env?.AGENTIC_GATEWAY_PROFILE ?? 'all');
   const enableTier2 = options.enableTier2 === true || env?.AGENTIC_GATEWAY_ENABLE_TIER2 === '1';
   const enableOpenData = options.enableOpenData === true || env?.AGENTIC_GATEWAY_ENABLE_OPEN_DATA === '1' || enableTier2;
+  const tableSource = validateTableSource(options.tableSource);
   const allowDevPresets = typeof options.allowDevPresets === 'boolean'
     ? options.allowDevPresets
     : env?.AGENTIC_GATEWAY_ALLOW_DEV_PRESETS === '1';
@@ -424,6 +426,7 @@ export function createGatewayToolRegistry(options = {}) {
   const rawSpecs = [
     ...buildTier1Specs(ctx),
     ...buildOpenDataTier1Specs(),
+    ...buildTableSpecs({ spec, obj, str, int, tableSource }),
     ...(enableTier2 ? buildTier2Specs(ctx) : []),
     ...(enableOpenData ? buildOpenDataTier2Specs(ctx) : []),
   ].filter(item => !(options.omitUnavailableTools === true && item.requiredEnv && !hasText(env?.[item.requiredEnv])));
@@ -446,6 +449,7 @@ export function createGatewayToolRegistry(options = {}) {
     profile,
     enableTier2,
     enableOpenData,
+    servesTables: tableSource !== null,
     listTools: () => frozenList,
     hasTool: name => byName.has(name),
     async executeRaw(name, rawArgs = {}, { signal } = {}) {

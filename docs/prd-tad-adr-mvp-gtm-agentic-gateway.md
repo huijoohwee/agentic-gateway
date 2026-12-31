@@ -381,7 +381,7 @@ Human gates are exactly the operator's external-effect authority and the indepen
 
 ## ADR — reference implementation
 
-**Join:** `portable-capability-gateway@1.0.0`; ADR-1–ADR-3 accepted for local documentation of the existing candidate, dated 2026-12-07. No platform choice creates live authority. Constraints: bounded exact contracts, $0 external effects now, FOSS local implementation, no new runtime dependency, retained source ownership and intentional loss semantics.
+**Join:** `portable-capability-gateway@1.0.0`; ADR-1–ADR-3 accepted for local documentation of the existing candidate, dated 2026-12-07. ADR-5, on tables that the host supplies, is proposed in [tables.md](tables.md#decision). No platform choice creates live authority. Constraints: bounded exact contracts, $0 external effects now, FOSS local implementation, no new runtime dependency, retained source ownership and intentional loss semantics.
 
 ### ADR-1: Export first; optional read-only windows
 

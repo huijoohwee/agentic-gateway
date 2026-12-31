@@ -7,7 +7,8 @@
   "license": "MIT",
   "skills": [
     "skills/gateway-mcp",
-    "skills/open-data-research"
+    "skills/open-data-research",
+    "skills/table-analysis"
   ],
   "mcpServers": ".mcp.json"
 }

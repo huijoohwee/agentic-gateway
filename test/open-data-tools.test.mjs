@@ -30,7 +30,7 @@ test('Tier-1 offline open-data tools, MRT/LRT lookup, profiles, resources, and a
   }
 
   const profileList = await server.callTool('gateway.profiles.list', {});
-  assert.equal(profileList.count, 9);
+  assert.equal(profileList.count, 10);
   assert.equal(profileList.activeProfile, 'all');
 
   const rec = await server.callTool('gateway.tools.recommend', {
@@ -242,7 +242,7 @@ test('Tier-2 live open-data tools enforce $0 provenance, caveats, and clean miss
 
 test('portable SKILL.md assets and multi-host plugin/registry manifests obey strict bounds', () => {
   const skillSlugs = readdirSync(join(ROOT_DIR, 'skills'));
-  assert.deepEqual(skillSlugs.sort(), ['gateway-mcp', 'open-data-research']);
+  assert.deepEqual(skillSlugs.sort(), ['gateway-mcp', 'open-data-research', 'table-analysis']);
 
   for (const slug of skillSlugs) {
     const skillDir = join(ROOT_DIR, 'skills', slug);
@@ -279,6 +279,15 @@ test('portable SKILL.md assets and multi-host plugin/registry manifests obey str
     const parsed = JSON.parse(readFileSync(join(ROOT_DIR, manifestRel), 'utf8'));
     assert.ok(parsed && typeof parsed === 'object');
   }
+  // An installed plugin runs from the user's project, so its server path must start at the plugin folder. The name matches
+  // .mcp.json, which a host also loads, so that this entry replaces it.
+  const plugin = JSON.parse(readFileSync(join(ROOT_DIR, '.claude-plugin/plugin.json'), 'utf8')).mcpServers;
+  const project = JSON.parse(readFileSync(join(ROOT_DIR, '.mcp.json'), 'utf8')).mcpServers;
+  assert.deepEqual(Object.keys(plugin), Object.keys(project));
+  const [script, ...flags] = plugin.agentic_gateway.args, [projectScript, ...projectFlags] = project.agentic_gateway.args;
+  assert.equal(script, '${CLAUDE_PLUGIN_ROOT}/' + projectScript);
+  assert.deepEqual(flags, projectFlags);
+  assert.ok(existsSync(join(ROOT_DIR, projectScript)));
   const srv = JSON.parse(readFileSync(join(ROOT_DIR, 'server.json'), 'utf8'));
   // The registry lists public endpoints only. Add a remote here once one is deployed.
   for (const remote of srv.remotes ?? []) assert.match(remote.url, /^https:\/\/(?!localhost|127\.|\[)/);

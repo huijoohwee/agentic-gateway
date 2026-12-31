@@ -1,5 +1,5 @@
 export interface GatewayToolProfileDescriptor {
-  readonly id: 'all' | 'core' | 'open-data' | 'environment' | 'economy' | 'commerce' | 'mobility' | 'spatial' | 'presets';
+  readonly id: 'all' | 'core' | 'open-data' | 'environment' | 'economy' | 'commerce' | 'mobility' | 'spatial' | 'presets' | 'tables';
   readonly title: string;
   readonly description: string;
 }

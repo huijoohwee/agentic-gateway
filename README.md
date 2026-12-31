@@ -20,7 +20,8 @@ node bin/agentic-gateway-mcp.mjs --call=gateway.tools.recommend '{"query":"neare
 
 - **Protocol & Transport Guide**: [docs/MCP.md](docs/MCP.md) (`2026-07-28` stateless + `2025-11-25` initialize, `<=256 KiB` wire caps, `Origin`/`Host` DNS-rebinding guards, `ToolAnnotations`, Tier 0–3 `$0` security policy).
 - **Public Open-Data & Analytics Suite**: [docs/open-data.md](docs/open-data.md) (`open-data-http`, `open-data-analytics`, `open-data-catalog` with `sg-public` datasets/SingStat/NEA/ACRA/LTA/OneMap, and offline `open-data-sg-rail`).
-- **Portable Agent Skills & Plugin Manifests**: `skills/gateway-mcp/SKILL.md`, `skills/open-data-research/SKILL.md`, `server.json`, `plugins/agentic-gateway/plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, and `.mcp.json`.
+- **Local Tables & Read-Only SQL**: [docs/tables.md](docs/tables.md) (`--tables=<module>`, `--profile=tables`) lets data-analysis skills and plugins explore, profile and query tables on this computer.
+- **Portable Agent Skills & Plugin Manifests**: `skills/gateway-mcp/SKILL.md`, `skills/open-data-research/SKILL.md`, `skills/table-analysis/SKILL.md`, `server.json`, `plugins/agentic-gateway/plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, and `.mcp.json`.
 
 ## Local Reference Browser & Resolver API
 
