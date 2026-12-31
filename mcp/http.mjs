@@ -168,7 +168,7 @@ function modernHeaderError(item, headers, headerVersion) {
   return typeof name === 'string' && !headerMatches(headers['mcp-name'], name) ? mismatch('Mcp-Name') : null;
 }
 
-const KNOWN_METHOD_RE = /^(?:initialize|ping|server\/discover|(?:tools|resources|prompts)\/[a-z/]{1,24})$/;
+const KNOWN_METHOD_RE = /^(?:initialize|ping|server\/discover|(?:tools|resources|prompts|skills)\/[a-z/]{1,24})$/;
 const knownMethod = method => (typeof method === 'string' && KNOWN_METHOD_RE.test(method) ? method : 'other');
 
 function modernStatus(item, reply) {

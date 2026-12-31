@@ -164,11 +164,11 @@ tools only build offline descriptors. They never fetch or dispatch, and consumer
 - **Analytical Prompts & Dev-Preset Gate**: `prompts/list` and `prompts/get` serve 4 parameterized `$0` analytical
   prompts (`open-data-{research,neighbourhood,entity,macro}-brief`) by default, while `catalog/PROMPT-PRESETS.md` stays
   gated behind `--allow-dev-presets` / `AGENTIC_GATEWAY_ALLOW_DEV_PRESETS=1`.
-- **Portable Skills & Bundles**: Gateway-owned `skills/gateway-mcp/SKILL.md` and
-  `skills/{open-data-research,table-analysis}/SKILL.md` remain local. The shared `code-review` procedure is indexed from
-  `agentic-skills` at an exact revision and is read on demand through
-  `gateway://references/entry/skill%2Fcode-review` when `--owners` points to a local workspace containing the
-  pinned checkout. Gateway verifies the returned bytes against the index digest and performs no fetch. The
+- **Skills over MCP** (`2026-07-28`): `skills/list`, `skills/get` and `skill://` reads serve Gateway's skills beside
+  their tools ([Guide](tables.md#skills-over-mcp)).
+- **Portable Skills & Bundles**: the shared `code-review` is pinned from `agentic-skills` at an exact
+  revision and read through `gateway://references/entry/skill%2Fcode-review` when `--owners` points to a workspace with
+  that checkout. Gateway checks the returned bytes against the index digest and performs no fetch. The
   `io.github.huijoohwee/agentic-gateway` manifest remains in `server.json` (add a remote once one is public),
   `plugins/agentic-gateway`, `.claude-plugin`, `.cursor-plugin`, and `.mcp.json`. `server.json` names no npm package:
   the release workflow adds it from `tools/npm-package-entry.json` after `npm publish` succeeds.

@@ -2,6 +2,7 @@
 import packageJson from '../package.json' with { type: 'json' };
 import { createGatewayPromptStore } from './prompts.mjs';
 import { createGatewayResourceStore } from './resources.mjs';
+import { SKILLS_EXTENSION, createGatewaySkillStore } from './skills.mjs';
 import { createGatewayToolRegistry } from './tools.mjs';
 import { TABLES_INSTRUCTIONS } from './tools-tables.mjs';
 import { addReviewedApiTools } from './reviewed-api-tools.mjs';
@@ -149,6 +150,9 @@ export function createGatewayMcpServer(options = {}) {
   const toolRegistry = addReviewedApiTools(baseToolRegistry, options);
   const instructions = options.instructions ??
     (toolRegistry.servesTables ? `${DEFAULT_INSTRUCTIONS} ${TABLES_INSTRUCTIONS}` : DEFAULT_INSTRUCTIONS);
+  // The extension needs 2026-07-28. A host with its own package reader, such as the Worker, may not carry the skill files.
+  const skillStore = options.readPackageText ? null : createGatewaySkillStore(toolRegistry.listTools().map(tool => tool.name));
+  const modernCapabilities = skillStore ? deepFreeze({ ...capabilities, extensions: { [SKILLS_EXTENSION]: {} } }) : capabilities;
 
   // Default stateful session for direct handleRequest() callers when connection era isn't supplied.
   let defaultEra = 'unselected';
@@ -169,7 +173,7 @@ export function createGatewayMcpServer(options = {}) {
         return {
           resultType: 'complete',
           supportedVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
-          capabilities,
+          capabilities: modernCapabilities,
           _meta: serverMeta,
           instructions,
           ...LIST_CACHE,
@@ -206,7 +210,9 @@ export function createGatewayMcpServer(options = {}) {
       case 'resources/read':
         return {
           resultType: 'complete',
-          ...(await resourceStore.readResource(params, { signal })),
+          ...(await (skillStore && String(params.uri).startsWith('skill://') && onlyKeys(params, ['uri', '_meta'])
+            ? skillStore.read(params.uri)
+            : resourceStore.readResource(params, { signal }))),
           ...READ_CACHE,
           _meta: serverMeta,
         };
@@ -224,6 +230,14 @@ export function createGatewayMcpServer(options = {}) {
           ...(await promptStore.getPrompt(params, { signal })),
           _meta: serverMeta,
         };
+      case 'skills/list':
+        if (!skillStore) throw methodNotFound('Method not found');
+        validateListParams(params, true);
+        return { resultType: 'complete', skills: await skillStore.list(), ...LIST_CACHE, _meta: serverMeta };
+      case 'skills/get':
+        if (!skillStore) throw methodNotFound('Method not found');
+        if (!onlyKeys(params, ['uri', '_meta'])) throw invalidParams('skills/get accepts only uri');
+        return { resultType: 'complete', skill: await skillStore.get(params.uri), ...LIST_CACHE, _meta: serverMeta };
       default:
         throw methodNotFound('Method not found');
     }
