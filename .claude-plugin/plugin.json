@@ -9,5 +9,14 @@
   "repository": "https://github.com/huijoohwee/agentic-gateway",
   "license": "MIT",
   "skills": "./skills/",
-  "mcpServers": "./.mcp.json"
+  "mcpServers": {
+    "agentic_gateway": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/agentic-gateway-mcp.mjs",
+        "--stdio",
+        "--profile=all"
+      ]
+    }
+  }
 }

@@ -373,7 +373,7 @@ test('clean-room npm pack tarball extraction and standalone zero-dep stdio E2E s
   assert.equal(modernReplies[1].result.structuredContent.count, 14);
   assert.ok(
     modernReplies[1].result.structuredContent.profiles.some(
-      p => p.manifest?.id === 'vcs/github-mcp' && p.mcpToolName === 'vcs.github-mcp',
+      p => p.manifest?.id === 'vcs/github-mcp',
     ),
   );
 

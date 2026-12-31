@@ -27,8 +27,8 @@ export const RATE_LIMIT_CLIENT_ENV = 'AGENTIC_GATEWAY_RATE_LIMIT_CLIENT';
 export const MCP_BEARER_TOKEN_ENV = 'AGENTIC_GATEWAY_MCP_BEARER_TOKEN';
 const BEARER_RE = /^Bearer\s+([A-Za-z0-9._~+/=-]+)$/i;
 
-// Tier 2 tools act with host credentials, so HTTP callers must authenticate even on loopback: a local proxy or
-// tunnel can forward remote callers with a local Host header. `anonymousLoopback` is an explicit development opt-in.
+// Tier 2 tools act with host credentials and table tools read local data, so HTTP callers must authenticate even on
+// loopback: a local proxy or tunnel can forward remote callers with a local Host header. `anonymousLoopback` is an explicit development opt-in.
 export function resolveMcpHttpAccess(mcpServer, { callerAuth = null, env = globalThis.process?.env, anonymousLoopback = false } = {}) {
   let auth = callerAuth;
   const token = env?.[MCP_BEARER_TOKEN_ENV];
@@ -39,14 +39,15 @@ export function resolveMcpHttpAccess(mcpServer, { callerAuth = null, env = globa
     auth = { type: 'bearer', token };
   }
   // A registry that does not state its tier is treated as Tier 2.
-  const anonymousTier2 = !auth && mcpServer.toolRegistry?.enableTier2 !== false;
-  if (anonymousTier2 && anonymousLoopback !== true) {
+  const registry = mcpServer.toolRegistry, privileged = registry?.enableTier2 !== false || registry.servesTables === true;
+  const anonymousAccess = !auth && privileged;
+  if (anonymousAccess && anonymousLoopback !== true) {
     throw Object.assign(
-      new Error(`Tier 2 MCP tools over HTTP require caller authentication; set ${MCP_BEARER_TOKEN_ENV} or pass callerAuth`),
+      new Error(`Tier 2 and table MCP tools over HTTP require caller authentication; set ${MCP_BEARER_TOKEN_ENV} or pass callerAuth`),
       { code: 'MCP_AUTH_REQUIRED' },
     );
   }
-  return Object.freeze({ callerAuth: auth, requireLoopbackHost: anonymousTier2 });
+  return Object.freeze({ callerAuth: auth, requireLoopbackHost: anonymousAccess });
 }
 
 async function authenticateCaller(headers, callerAuth) {

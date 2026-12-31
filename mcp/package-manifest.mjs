@@ -64,6 +64,7 @@ export const MCP_SUBPATH_EXPORTS = Object.freeze({
   }),
   './skills/gateway-mcp': './skills/gateway-mcp/SKILL.md',
   './skills/open-data-research': './skills/open-data-research/SKILL.md',
+  './skills/table-analysis': './skills/table-analysis/SKILL.md',
   './server.json': './server.json',
 });
 
@@ -78,6 +79,7 @@ export const MCP_PACKAGE_FILES = Object.freeze([
   'server.json',
   'docs/MCP.md',
   'docs/open-data.md',
+  'docs/tables.md',
   'resolver.mjs',
   'resolver.d.mts',
   'presets.mjs',

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import packageJson from '../package.json' with { type: 'json' };
 import { createGatewayMcpHttpServer } from '../mcp/http.mjs';
@@ -14,11 +16,12 @@ Options:
   --http                 Run stateless Streamable HTTP MCP server on /mcp + /healthz
   --host=<host>          Bind host for --http mode (default: 127.0.0.1)
   --port=<port>          Bind port for --http mode (default: 3000, or 0 for ephemeral)
-  --profile=<id>         Filter tools: all|core|open-data|environment|economy|commerce|mobility|spatial|presets
+  --profile=<id>         Filter tools: all|core|open-data|environment|economy|commerce|mobility|spatial|presets|tables
   --enable-open-data     Enable $0 read-only live open-data tools (data.gov.sg, SingStat, LTA, OneMap)
   --enable-tier2         Enable env-bound $0 Tier 2 read-only tools (includes --enable-open-data)
   --allow-dev-presets    Enable dev-only prompt presets (catalog/PROMPT-PRESETS.md policy gate)
   --owners=<dir>         Local workspace directory of pinned owner repositories for reference bodies
+  --tables=<module>      Offer local tables for read-only SQL through a module that exports openTableSource
   --list-tools           Print active profile tool descriptors as JSON and exit
   --call=<tool>          Invoke one MCP tool in-process with optional [json-args] or --args=<json>
   --args=<json>          JSON object arguments for --call
@@ -28,9 +31,17 @@ Options:
 Environment:
   AGENTIC_GATEWAY_MCP_BEARER_TOKEN  Bearer token (32-512 characters) required from --http callers;
                                     --http refuses to start with --enable-tier2 without it
+  AGENTIC_GATEWAY_TABLES            Same as --tables; --http then needs the bearer token too
   AGENTIC_GATEWAY_RATE_LIMIT_CLIENT Limit --http requests per client: "socket", or the header in which
                                     a trusted proxy puts the client address
 `;
+
+// The operator names this module, as with any program they run. No MCP caller can choose it.
+async function loadTableSource(path) {
+  const { openTableSource } = await import(pathToFileURL(resolve(path)).href);
+  if (typeof openTableSource !== 'function') throw new Error('--tables needs a module that exports openTableSource');
+  return openTableSource();
+}
 
 // Exit only after stdout is flushed: process.exit() cuts piped output at the pipe buffer size.
 function finish(text, code = 0) {
@@ -62,6 +73,7 @@ try {
       'enable-tier2': { type: 'boolean' },
       'allow-dev-presets': { type: 'boolean' },
       owners: { type: 'string' },
+      tables: { type: 'string' },
       'list-tools': { type: 'boolean', default: false },
       call: { type: 'string' },
       args: { type: 'string' },
@@ -94,13 +106,20 @@ if (values.owners !== undefined && !values.owners.trim()) {
   process.exit(2);
 }
 
+if (values.tables !== undefined && !values.tables.trim()) {
+  process.stderr.write('agentic-gateway-mcp: --tables requires a non-empty module path\n');
+  process.exit(2);
+}
+
 if (!values.call && positionals.length > 0) {
   process.stderr.write(`agentic-gateway-mcp: unexpected positional argument: ${positionals[0]}\n`);
   process.exit(2);
 }
 
 try {
+  const tableModule = values.tables ?? process.env.AGENTIC_GATEWAY_TABLES?.trim();
   const serverOptions = {
+    ...(tableModule ? { tableSource: await loadTableSource(tableModule) } : {}),
     ...(values.owners ? { ownersDir: values.owners } : {}),
     ...(values.profile !== undefined ? { profile: values.profile } : {}),
     ...(values['allow-dev-presets'] !== undefined ? { allowDevPresets: values['allow-dev-presets'] } : {}),

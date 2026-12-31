@@ -15,7 +15,7 @@ environment variables, or Streamable HTTP headers.
 
 1. **Select the narrowest profile first**: Pass `--profile=<id>` (or `AGENTIC_GATEWAY_PROFILE`) to
    keep tool schemas compact: `core`, `open-data`, `environment`, `economy`, `mobility`, `spatial`,
-   `presets`, or `all`.
+   `presets`, `tables`, or `all`.
 2. **Orient deterministically before broad calls**: Run `gateway.profiles.list` and
    `gateway.tools.recommend` (`query`) to rank matching read-only tools without LLM or network calls.
    When it returns `matched: false`, say that Gateway does not cover the question. Do not pick a tool from

@@ -480,7 +480,10 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
   assert.equal(disc.count, 14);
   const ghProfile = disc.profiles.find(p => p.manifest.id === 'vcs/github-mcp');
   assert.ok(ghProfile);
-  assert.equal(ghProfile.mcpToolName, 'vcs.github-mcp');
+  // A profile ID is not a tool. Discovery must not name one that no registry has, even with every tool on.
+  const callable = new Set(createGatewayMcpServer({ enableTier2: true }).listTools().map(tool => tool.name));
+  const named = disc.profiles.flatMap(profile => Object.entries(profile).filter(([key]) => /tool/iu.test(key)).map(([, value]) => value));
+  assert.deepEqual(named.filter(name => !callable.has(name)), []);
   assert.equal(ghProfile.routes.find(r => r.route === 'gh-token').available, true);
 
   handle.dispose();

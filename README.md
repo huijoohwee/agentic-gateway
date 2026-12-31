@@ -20,7 +20,8 @@ node bin/agentic-gateway-mcp.mjs --call=gateway.tools.recommend '{"query":"neare
 
 - **Protocol & Transport Guide**: [docs/MCP.md](docs/MCP.md) (`2026-07-28` stateless + `2025-11-25` initialize, `<=256 KiB` wire caps, `Origin`/`Host` DNS-rebinding guards, `ToolAnnotations`, Tier 0–3 `$0` security policy).
 - **Public Open-Data & Analytics Suite**: [docs/open-data.md](docs/open-data.md) (`open-data-http`, `open-data-analytics`, `open-data-catalog` with `sg-public` datasets/SingStat/NEA/ACRA/LTA/OneMap, and offline `open-data-sg-rail`).
-- **Portable Agent Skills & Plugin Manifests**: `skills/gateway-mcp/SKILL.md`, `skills/open-data-research/SKILL.md`, `server.json`, `plugins/agentic-gateway/plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, and `.mcp.json`.
+- **Local Tables & Read-Only SQL**: [docs/tables.md](docs/tables.md) (`--tables=<module>`, `--profile=tables`) lets data-analysis skills and plugins explore, profile and query tables on this computer.
+- **Portable Agent Skills & Plugin Manifests**: `skills/gateway-mcp/SKILL.md`, `skills/open-data-research/SKILL.md`, `skills/table-analysis/SKILL.md`, `server.json`, `plugins/agentic-gateway/plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, and `.mcp.json`.
 
 ## Local Reference Browser & Resolver API
 
@@ -43,7 +44,7 @@ Run `node server.mjs` (default `0.0.0.0:8080`, or import `createGatewayServer` f
 
 `gateway.whatsapp_business_tools.setup` lists, offline, the steps to set up an account with Meta's WhatsApp Business Tools MCP in one of Meta's supported clients, the webhook address for your host and the environment variable names it needs. See the [setup handoff specification](docs/prd-tad-adr-mvp-gtm-agentic-gateway-whatsapp-business-tools-mcp.md).
 
-`npm run rehearse:message-channel` posts signed local fixtures through the webhook route and prints every request body and turn state. It needs no Meta account and makes no outside connection.
+`npm run rehearse:message-channel` posts signed local fixtures through the webhook route and prints every request body and turn state. It needs no Meta account and makes no outside connection. Add `-- --practice` to keep a host running on the same fixtures and try the setup, read and send tools from your own MCP client.
 
 To answer people in chat, give `createGatewayServer` a `messageChannel`. The channel accepts each message once, calls your handler, and sends at most one reply inside the 24-hour window and the monthly cap. Otherwise it records why it stayed silent. `turn.first` stays true until a reply has been sent in the conversation, so use it for a notice that must not be skipped.
 
@@ -149,12 +150,13 @@ Protocol and tool references: [Notion MCP clients](https://developers.notion.com
 
 `agentic-gateway/connectors/open-data-sg-network` accepts the pinned
 [LTA MRT Station Exit snapshot](https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view)
-accessed on 20 December 2026 under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
+dated 29 December 2026 and accessed on 31 December, under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
 `singaporeRailNetwork(bytes)` checks SHA-256, associates station aliases and averages exit coordinates.
 The dated line order follows the [LTA train map](https://www.lta.gov.sg/content/ltagov/en/map/train.html).
-It includes the Circle Line extension and excludes unopened stops, including the
-[26 December service extension](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/tel5-dtl3e-passenger-service-26-dec-2026.html).
-The 624 input exits include 15 withheld rows. Review departures, aliases, order, file hash, dates and exclusions
+It includes the Circle Line extension and the
+[Thomson-East Coast and Downtown line extension](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/tel5-dtl3e-passenger-service-26-dec-2026.html)
+that opened on 26 December 2026. It leaves out Marina South, which has not opened.
+The 624 input exits include 4 withheld rows. Review departures, aliases, order, file hash, dates and exclusions
 together before accepting another snapshot. The result describes a model, with no actual departure times.
 
 `agentic-gateway/connectors/transit-feed` exposes `compileServiceDay(tables, serviceDate, literalRecords)`.
