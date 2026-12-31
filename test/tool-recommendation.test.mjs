@@ -38,6 +38,40 @@ test('a keyword inside a longer word is not a match', () => {
   ]) assert.equal(recommendGatewayTools(query).matched, false, `${query} (${hidden})`);
 });
 
+test("a question about the business's own money is not sent to public data", () => {
+  for (const query of [
+    'cash forecast', 'cash flow forecast', 'sales forecast for next quarter', 'revenue forecast for next quarter', 'forecast my sales',
+    'can I cover wages next month', 'Can we make payroll and pay salaries?', 'labour as a percent of revenue', 'net income this month',
+    'how is my company doing', "how's our company this week", 'trade terms on my quote', 'our retail sales against last year',
+  ]) {
+    const result = recommendGatewayTools(query);
+    assert.equal(result.matched, false, query);
+    assert.deepEqual(result.recommendations, [], query);
+    assert.match(result.noMatchReason, /own records, and Gateway reads public data only/u, query);
+  }
+  assert.doesNotMatch(recommendGatewayTools('write a cold email to leads').noMatchReason, /own records/u);
+});
+
+test('public questions that share those words still reach public data', () => {
+  for (const [query, tool] of [
+    ['weather forecast', 'gateway.open_data.realtime_environment'],
+    ['forecast for tomorrow', 'gateway.open_data.realtime_environment'],
+    ['24-hour forecast', 'gateway.open_data.realtime_environment'],
+    ['will rain hurt my sales', 'gateway.open_data.realtime_environment'],
+    ['Are wages going up in my trade?', 'gateway.open_data.singstat_query'],
+    ['How is retail doing in Singapore?', 'gateway.open_data.singstat_query'],
+    ['compare my sales with official retail figures', 'gateway.open_data.singstat_query'],
+    ['median household income', 'gateway.open_data.singstat_query'],
+    ['which industries pay the highest wages', 'gateway.open_data.singstat_query'],
+    ['Is this supplier a real company?', 'gateway.open_data.corporate_lookup'],
+    ['Look up this company number', 'gateway.open_data.corporate_lookup'],
+    ['find the UEN for my company', 'gateway.open_data.corporate_lookup'],
+  ]) assert.equal(top(query), tool, query);
+  // A named format or payment tool is still offered when the figures are the owner's.
+  assert.equal(top('export my sales forecast as CSV'), 'gateway.transfer.serialize_records');
+  assert.equal(top('payment link for my customer'), 'gateway.stripe.build_test_payment_link');
+});
+
 test('payment questions reach the offline payment builders', () => {
   assert.equal(top('stripe payment link for a deposit'), 'gateway.stripe.build_test_payment_link');
   assert.equal(top('record a deposit payment link'), 'gateway.stripe.build_test_payment_link');

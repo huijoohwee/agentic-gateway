@@ -161,6 +161,21 @@ export function toolMatchesProfile(toolName, profile = 'all') {
   return PROFILE_RULES[active]?.has(toolName) === true;
 }
 
+// Gateway reads public data. When a question is about the business's own money or trade, a rule's `everyday`
+// words do not count, so "cash forecast" is not weather. Its specific words, such as "uen" or "rain", still do.
+const OWN_RECORDS = Object.freeze([
+  /\b(?:cash|cash ?flow|revenue|sales|turnover|budget|profit|financial|demand|spending|cost|income|payroll)(?: flow)? (?:forecast|projection|outlook)s?\b/u,
+  /\b(?:forecast|projection|outlook)s? (?:of |for |my |our |the )*(?:cash|revenue|sales|turnover|budget|profit|demand|spending|costs?|income|payroll|business|company|shop)\b/u,
+  /\b(?:cover|afford|meet)\b(?:\W+\w+){0,3}\W+(?:wages?|salar(?:y|ies)|payroll)\b/u,
+  /\b(?:i|we)\b(?:\W+\w+){0,3}\W+(?:make|pay|run)\b(?:\W+\w+){0,3}\W+(?:wages?|salar(?:y|ies)|payroll)\b/u,
+  /\b(?:wages?|salar(?:y|ies)|payroll|labou?r)\b.*(?:%|\bpercent(?:age)?\b|\bshare\b).*\b(?:revenue|sales|turnover)\b/u,
+  /\bnet (?:income|profit|margin)\b/u,
+  /\b(?:my|our)(?: \w+){0,2} (?:revenue|sales|turnover|income|profit|margin|cash|payroll|wage bill|salaries|costs|expenses|budget|books|accounts|quote|invoices?|customers?)\b/u,
+  /\bhow(?: is|'s| are)? (?:my|our|the) (?:business|company|shop|store|firm)\b/u,
+]);
+const PUBLIC_SCOPE = /\b(?:singapore|national|official|public|industry|industries|sector|economy|household|median|average)\b/u;
+const asksAboutOwnRecords = text => !PUBLIC_SCOPE.test(text) && OWN_RECORDS.some(pattern => pattern.test(text));
+
 const INTENT_RULES = Object.freeze([
   {
     keywords: ['ucp', 'acp', 'commerce protocol', 'checkout protocol', 'protocol interoperability', 'universal commerce'],
@@ -170,6 +185,7 @@ const INTENT_RULES = Object.freeze([
   },
   {
     keywords: ['weather', 'forecast', 'rain', 'raining', 'rainfall', 'temperature', 'humidity', 'wind', 'psi', 'pm25', 'pm2.5', 'haze', 'uv', 'air quality'],
+    everyday: ['forecast'],
     profile: 'environment',
     tools: ['gateway.open_data.realtime_environment', 'gateway.open_data.catalog', 'gateway.open_data.series_analyze'],
     rationale: 'Use NEA/MSS real-time environment feeds and local series statistics.',
@@ -194,12 +210,14 @@ const INTENT_RULES = Object.freeze([
   },
   {
     keywords: ['uen', 'acra', 'company', 'corporate', 'entity', 'business registration', 'incorporation', 'formation', 'cessation'],
+    everyday: ['company', 'corporate', 'entity', 'formation'],
     profile: 'economy',
     tools: ['gateway.open_data.corporate_lookup', 'gateway.open_data.singstat_query', 'gateway.open_data.catalog'],
     rationale: 'Query public ACRA UEN shards (with non-solvency caveat) and SingStat formation/cessation tables.',
   },
   {
     keywords: ['gdp', 'cpi', 'inflation', 'income', 'wage', 'salary', 'unemployment', 'labour', 'trade', 'retail', 'population', 'singstat', 'macro'],
+    everyday: ['income', 'wage', 'salary', 'labour', 'trade', 'retail'],
     profile: 'economy',
     tools: ['gateway.open_data.singstat_query', 'gateway.open_data.portal_query', 'gateway.open_data.series_analyze'],
     rationale: 'Fetch official SingStat/DOS series, align frequencies locally, and compute deterministic YoY/correlation metrics.',
@@ -265,7 +283,9 @@ const keywordPattern = keyword =>
   new RegExp(`(?<![\\p{L}\\p{N}])${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?(?![\\p{L}\\p{N}])`, 'u');
 const INTENT_MATCHERS = INTENT_RULES.map(rule => ({
   ...rule,
-  patterns: rule.keywords.map(keyword => ({ pattern: keywordPattern(keyword), weight: keyword.includes(' ') ? 2 : 1 })),
+  patterns: rule.keywords.map(keyword => ({
+    pattern: keywordPattern(keyword), weight: keyword.includes(' ') ? 2 : 1, everyday: rule.everyday?.includes(keyword) === true,
+  })),
 }));
 
 export function recommendGatewayTools(query, { availableTools = null, maxResults = 6 } = {}) {
@@ -274,6 +294,7 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
   }
   const limit = Number.isSafeInteger(maxResults) && maxResults >= 1 && maxResults <= 16 ? maxResults : 6;
   const text = query.trim().toLowerCase();
+  const ownRecords = asksAboutOwnRecords(text);
   const allowedSet = Array.isArray(availableTools) ? new Set(availableTools.map(t => (typeof t === 'string' ? t : t.name))) : null;
 
   const scores = new Map();
@@ -283,8 +304,8 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
 
   for (const rule of INTENT_MATCHERS) {
     let hits = 0;
-    for (const { pattern, weight } of rule.patterns) {
-      if (pattern.test(text)) hits += weight;
+    for (const { pattern, weight, everyday } of rule.patterns) {
+      if (!(everyday && ownRecords) && pattern.test(text)) hits += weight;
     }
     if (hits > 0) {
       if (hits > bestProfileScore) {
@@ -310,7 +331,9 @@ export function recommendGatewayTools(query, { availableTools = null, maxResults
       recommendedProfile,
       workflowChecklist: [],
       recommendations: [],
-      noMatchReason: 'No Gateway rule covers this question. Say so instead of choosing a tool.',
+      noMatchReason: ownRecords
+        ? "No Gateway rule covers this question. It is about the business's own records, and Gateway reads public data only. Say so instead of choosing a tool."
+        : 'No Gateway rule covers this question. Say so instead of choosing a tool.',
       discoveryTools: ['gateway.open_data.catalog', 'gateway.references.list', 'gateway.profiles.discover'],
     };
   }
