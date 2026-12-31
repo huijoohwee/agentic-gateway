@@ -44,7 +44,7 @@ surfaces:
 
 **0:** An operator asked how the capability gateway integrates with a provider's hosted business-messaging setup server. A source audit on 2026-12-29 found no integration. The server accepts only a fixed list of clients and requires an interactive sign-in. The gateway's own messaging connector fully covers 2 of the server's 20 documented tools and partly covers 2 more. The audit also found a direct send tool with no window or quota check, and a deployment option whose check passes while no messaging tool is served. Demand, frequency and willingness to pay are unvalidated.
 
-**1:** An operator can see offline how to set up a business messaging account and hand it to the gateway, and every message the gateway's tool surface sends passes the existing reply gate. F1–F6 are on `main` since `495b0ad`, and V13, a handoff that works in the order given, is built. What remains is V10: people who are new to the gateway finish F1 and F2 within the time targets. Observation window: three timed trials. Consumer adoption, live messaging and payment each need separate evidence.
+**1:** An operator can see offline how to set up a business messaging account and hand it to the gateway, and every message the gateway's tool surface sends passes the existing reply gate. F1–F6 are on `main` since `495b0ad`, and V13, a handoff that works in the order given, since `06bb832`. What remains is V10: people who are new to the gateway finish F1 and F2 within the time targets. Observation window: three timed trials. Consumer adoption, live messaging and payment each need separate evidence.
 
 **Ranked next outcome:** Run the clean-user trial. Riskiest uncertainty: whether an operator can follow the handoff and answer a person without help. Cheapest sufficient method: the practice host in T10, on fixtures. Threshold: H1 in GTM. Stop on any provider request or credential in source; at most three cycles.
 
@@ -446,7 +446,7 @@ These beats are planned; no timed demonstration has run. Domain object: a busine
 | Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
 |---|---|---|---|---|---|
 | P1 offline and gated slice, P3 account change events | PAIN1–PAIN6 / done | T1–T9 / Integration Engineering | Merged as `495b0ad` / V1–V9, V11 | Complete | Protected revert |
-| P2a handoff that works in order | PAIN1, reproduced / done | T1, T2, T3 / Integration Engineering | P1 / V13 | 0 modules, $0; built, not merged | Revert T1 |
+| P2a handoff that works in order | PAIN1, reproduced / done | T1, T2, T3 / Integration Engineering | P1 / V13 | Merged as `06bb832` | Revert T1 |
 | P2b clean-user proof | PAIN1, PAIN2, PAIN4 / 2 | T10 / Integration Engineering | P2a / V10 | 45 min, 0 modules, $0; needs three people | Missed target: simplify handoff |
 | P4 consumer adoption | PAIN2 / 4 | Consumer and turn-store pins / Release Engineering | Released P1 / consumer checks | `msme-launch` pins `f0fa71b`, which contains `495b0ad`; the turn store waits for release authority | Restore prior pins |
 | P5 live messaging pilot | PAIN2 / 5 | T5 / operator | P4, durable store, eligibility review | Wait for operator approval; recheck pricing after 2027-01-01 | Close sending on any charge |
@@ -562,9 +562,8 @@ E1–E6 ran on lane `agent/device-0232231d4a19/whatsapp-business-tools-mcp` over
 | Workstream | Local rung | Delivered rung | Gap | Priority | Exit criteria |
 |---|---|---|---|---|---|
 | F1–F6 | dev-proven | undocumented | Merged as `495b0ad`; no live messaging host | none | P4, P5 |
-| Handoff in order, send limit and discovery names | dev-proven | undocumented | Not merged | none | Source promotion |
+| Handoff in order, send limit and discovery names | dev-proven | undocumented | Merged as `06bb832`; steps at Meta not run | none | P5 |
 | Clean-user timing | spec-complete | undocumented | No trial with people yet | major | V10 |
-| Practice mode in the README | spec-complete | undocumented | No user guide mentions `-- --practice`; another lane has `README.md` reserved | minor | One sentence in `README.md` |
 
 | Finding Type | Severity | Rule anchor | Artifact reference | Evidence excerpt | Remediation |
 |---|---|---|---|---|---|
