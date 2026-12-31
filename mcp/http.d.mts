@@ -63,7 +63,7 @@ export function validateMcpHttpOriginAndHost(
   options?: { loopbackOnly?: boolean; allowedOrigins?: readonly string[] | null },
 ): OriginHostValidationResult;
 
-/** Throws `MCP_AUTH_REQUIRED` for anonymous Tier 2, or `MCP_BEARER_TOKEN_INVALID`. */
+/** Throws `MCP_AUTH_REQUIRED` for anonymous Tier 2 or table tools, or `MCP_BEARER_TOKEN_INVALID`. */
 export function resolveMcpHttpAccess(
   mcpServer: GatewayMcpServer,
   options?: Pick<GatewayMcpHttpHandlerOptions, 'callerAuth' | 'anonymousLoopback' | 'env'>,

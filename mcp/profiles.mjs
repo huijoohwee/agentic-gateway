@@ -47,6 +47,11 @@ export const GATEWAY_TOOL_PROFILES = deepFreeze([
     title: 'Prompt Presets & Pinned References',
     description: 'Prompt preset metadata, SHA-256-verified workspace guidelines, schemas, dictionaries, and portable skills.',
   },
+  {
+    id: 'tables',
+    title: 'Local Tables & Read-Only SQL',
+    description: 'Schema discovery, data profiling and read-only SQL over tables the operator supplies with --tables, plus series analytics and export.',
+  },
 ]);
 
 export const GATEWAY_PROFILE_IDS = deepFreeze(GATEWAY_TOOL_PROFILES.map(item => item.id));
@@ -57,6 +62,8 @@ const ALWAYS_INCLUDED = new Set([
   'gateway.profiles.list',
   'gateway.tools.recommend',
 ]);
+
+const PROFILE_PREFIXES = Object.freeze({ 'open-data': 'gateway.open_data.', tables: 'gateway.tables.' });
 
 const PROFILE_RULES = Object.freeze({
   core: new Set([
@@ -139,6 +146,11 @@ const PROFILE_RULES = Object.freeze({
     'gateway.references.list',
     'gateway.references.get',
   ]),
+  tables: new Set([
+    ...ALWAYS_INCLUDED,
+    'gateway.open_data.series_analyze',
+    'gateway.transfer.serialize_records',
+  ]),
 });
 
 export function validateGatewayProfile(profile = 'all') {
@@ -155,13 +167,17 @@ export function validateGatewayProfile(profile = 'all') {
 export function toolMatchesProfile(toolName, profile = 'all') {
   const active = validateGatewayProfile(profile);
   if (active === 'all') return true;
-  if (active === 'open-data') {
-    return PROFILE_RULES['open-data'].has(toolName) || toolName.startsWith('gateway.open_data.');
-  }
+  if (PROFILE_PREFIXES[active] && toolName.startsWith(PROFILE_PREFIXES[active])) return true;
   return PROFILE_RULES[active]?.has(toolName) === true;
 }
 
 const INTENT_RULES = Object.freeze([
+  {
+    keywords: ['sql', 'data warehouse', 'data quality', 'profile the data', 'profile the table', 'local table', 'local database', 'local dataset'],
+    profile: 'tables',
+    tools: ['gateway.tables.list', 'gateway.tables.describe', 'gateway.tables.query', 'gateway.tables.profile'],
+    rationale: 'Explore and query local tables with read-only SQL. Present only when the operator starts Gateway with --tables.',
+  },
   {
     keywords: ['ucp', 'acp', 'commerce protocol', 'checkout protocol', 'protocol interoperability', 'universal commerce'],
     profile: 'commerce',

@@ -13,6 +13,17 @@ export interface McpToolDescriptor {
   readonly annotations: ToolAnnotations;
 }
 
+/**
+ * Local tables that a host offers for read-only SQL. Each function returns a JSON object and must never change data.
+ * Failures carry a `code` and a message fit for the caller.
+ */
+export interface TableSource {
+  list(input: { search?: string }, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
+  describe(input: { table: string }, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
+  profile(input: { table: string; columns?: string[] }, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
+  query(input: { sql: string; maxRows?: number }, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
+}
+
 export interface GatewayToolRegistryOptions {
   profile?: string;
   enableTier2?: boolean;
@@ -29,6 +40,8 @@ export interface GatewayToolRegistryOptions {
   fetchImpl?: typeof fetch;
   /** Sends WhatsApp replies. Without it, gateway.whatsapp_cloud.send refuses. */
   messageChannel?: Pick<MessageChannel, 'answer'> | null;
+  /** Adds the gateway.tables.* tools. HTTP callers must then authenticate. */
+  tableSource?: TableSource | null;
   audioAdapter?: {
     transcribeAudio?(input: { baseUrl: string; model: string; file: Blob; signal?: AbortSignal }): Promise<string>;
     synthesizeSpeech?(input: { baseUrl: string; model: string; input: string; voice: string; signal?: AbortSignal }): Promise<Blob>;
@@ -39,6 +52,8 @@ export interface GatewayToolRegistry {
   readonly profile: string;
   readonly enableTier2: boolean;
   readonly enableOpenData: boolean;
+  /** True when the host supplied a table source. */
+  readonly servesTables: boolean;
   listTools(): readonly McpToolDescriptor[];
   hasTool(name: string): boolean;
   executeRaw(name: string, rawArgs?: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;

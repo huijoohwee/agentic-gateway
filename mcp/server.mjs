@@ -3,6 +3,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { createGatewayPromptStore } from './prompts.mjs';
 import { createGatewayResourceStore } from './resources.mjs';
 import { createGatewayToolRegistry } from './tools.mjs';
+import { TABLES_INSTRUCTIONS } from './tools-tables.mjs';
 import { addReviewedApiTools } from './reviewed-api-tools.mjs';
 import {
   deepFreeze,
@@ -136,7 +137,6 @@ export function createGatewayMcpServer(options = {}) {
     ? deepFreeze({ name: String(options.serverInfo.name), version: String(options.serverInfo.version) })
     : DEFAULT_SERVER_INFO;
   const serverMeta = deepFreeze({ [SERVER_INFO_KEY]: serverInfo });
-  const instructions = options.instructions ?? DEFAULT_INSTRUCTIONS;
   const capabilities = deepFreeze({ tools: {}, resources: {}, prompts: {} });
 
   const resourceStore = options.resourceStore ?? createGatewayResourceStore(options);
@@ -147,6 +147,8 @@ export function createGatewayMcpServer(options = {}) {
     promptStore,
   });
   const toolRegistry = addReviewedApiTools(baseToolRegistry, options);
+  const instructions = options.instructions ??
+    (toolRegistry.servesTables ? `${DEFAULT_INSTRUCTIONS} ${TABLES_INSTRUCTIONS}` : DEFAULT_INSTRUCTIONS);
 
   // Default stateful session for direct handleRequest() callers when connection era isn't supplied.
   let defaultEra = 'unselected';
