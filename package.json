@@ -417,7 +417,7 @@
     "@cloudflare/vite-plugin": "2.0.3",
     "agentic-design-system": "https://codeload.github.com/huijoohwee/agentic-design-system/tar.gz/215f188dd9ddebad433fa2dc91914f7ef84d044e",
     "agentic-geo": "https://codeload.github.com/huijoohwee/agentic-geo/tar.gz/bec33274934088da80a8ff19fa2182e46870bbc5",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/bbbbe07837cb1e05d43e44499b05375e843a7b22",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/322ae3833fdb0e80a633fecb0d4a4ec8393e3fec",
     "cf": "1.1.0",
     "js-yaml": "4.3.2",
     "playwright": "1.62.1",
