@@ -251,7 +251,7 @@
     ]
   },
   "agentic-skills": {
-    "revision": "2be1bca6b999fdd870f073982354f7887805f125",
+    "revision": "d517f5bea6d459aec6c80c90c5c8b6b3589b38a1",
     "entries": [
       {
         "id": "skill/accounting-review",
@@ -262,24 +262,8 @@
         "path": "skills/adlc-closeout/SKILL.md"
       },
       {
-        "id": "skill/build-prd-agentic",
-        "path": "skills/build-prd-agentic/SKILL.md"
-      },
-      {
-        "id": "skill/build-prd-core",
-        "path": "skills/build-prd-core/SKILL.md"
-      },
-      {
-        "id": "skill/build-prd-hackathon",
-        "path": "skills/build-prd-hackathon/SKILL.md"
-      },
-      {
-        "id": "skill/build-prd-platform",
-        "path": "skills/build-prd-platform/SKILL.md"
-      },
-      {
-        "id": "skill/build-prd-product",
-        "path": "skills/build-prd-product/SKILL.md"
+        "id": "skill/build-prd",
+        "path": "skills/build-prd/SKILL.md"
       },
       {
         "id": "skill/ci-economy",
