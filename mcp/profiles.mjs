@@ -74,6 +74,7 @@ const PROFILE_RULES = Object.freeze({
     'gateway.transfer.serialize_records',
     'gateway.github_mcp.describe',
     'gateway.hosted_mcp.call_readonly',
+    'gateway.github_mcp.call_readonly',
     'gateway.audio.transcribe_local',
     'gateway.audio.speech_local',
   ]),

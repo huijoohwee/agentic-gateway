@@ -1,8 +1,15 @@
-# GitHub MCP Server Connector (Local FOSS Stdio)
+# GitHub MCP Server Connector (Local FOSS Stdio + Hosted Remote)
 
-`agentic-gateway` connects to GitHub's official open-source MCP server
-([`github/github-mcp-server`](https://github.com/github/github-mcp-server), MIT license) over local newline-delimited
-JSON-RPC 2.0 `stdio` with zero runtime dependencies.
+`agentic-gateway` connects to GitHub's official MCP server over two surfaces:
+
+| Surface | Transport | Token | Purpose |
+|---|---|---|---|
+| Device stdio | local `github-mcp-server` binary (MIT, Homebrew) | `GITHUB_PERSONAL_ACCESS_TOKEN` or `gh auth token` | Read-only tool calls on this device under a `$0` reservation |
+| Hosted MCP | `https://api.githubcopilot.com/mcp/` (GitHub's remote server) | GitHub PAT | Read-only discovery/calls for a trusted host |
+
+The two surfaces share no credentials or authority. A local stdio session proves nothing
+about the hosted server, and vice versa. The `vcs/github-mcp` profile declares both as
+routes (`stdio`, `gh-token`, `hosted-mcp`) with explicit prerequisites.
 
 ## Install the local binary (macOS / Linux via Homebrew)
 
@@ -15,6 +22,9 @@ Verify the installed binary:
 ```sh
 github-mcp-server --version
 ```
+
+GitHub Enterprise customers can point the local server at their instance with
+`--gh-host=https://github.example.com` (see `buildGitHubMcpStdioArgs` / the `--host` option).
 
 ## Offline client config (`githubMcpClientConfig`)
 
@@ -64,6 +74,16 @@ const repo = await client.callTool({
   `min(timeoutMs, grantRemainingMs)`, pre-aborted `AbortSignal` calls skip reservation, and the stdio child is always
   terminated on completion, error, timeout, or cancellation.
 - **No silent retries or fallbacks**: Failures surface typed error codes (`MCP_*`) on the single selected call.
+
+## CLI vs MCP-surfaced reads
+
+- **CLI** (`node tools/github-mcp-run.mjs <command>`): `config`, `serve`, `list-tools`, `call`, `e2e`. Best for an
+  operator who owns the terminal and the token. `e2e` runs a live read-only readiness probe; when a caller narrows
+  `--toolsets` below `context` (which serves `get_me`), the identity probe is skipped instead of failing.
+- **MCP surface** (`gateway.github_mcp.call_readonly`, Tier 2): one read-only `tools/call` through an injected host
+  client under the same `$0` reservation. Refuses when no binding is configured (`GITHUB_MCP_NOT_CONFIGURED`) and
+  never exposes `execute`. Use `gateway.github_mcp.describe` (Tier 1, offline) to build a client descriptor without
+  a live call.
 
 ## Exports (`connectors/github-mcp.mjs`)
 

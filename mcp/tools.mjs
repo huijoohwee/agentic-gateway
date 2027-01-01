@@ -337,6 +337,25 @@ function buildTier2Specs(ctx) {
         }
         return { provider: args.provider, tool: args.tool, reply };
       }),
+    spec('gateway.github_mcp.call_readonly', 'Call Read-Only GitHub MCP Tool ($0 Reserved)',
+      'Invoke one read-only GitHub MCP tool through the local FOSS stdio server under a host $0 reservation. The host binding supplies the binary and token; readOnly defaults on and writes stay refused. Copilot toolsets blocked.',
+      obj({ tool: str(128, { pattern: '^[a-z][a-z0-9_]{0,63}$' }), arguments: dynamicBag }, ['tool']),
+      TIER2_READ_ANNOTATIONS, async (args, signal) => {
+        if (args.tool === 'execute') {
+          throw refusal('TIER3_TOOL_BLOCKED', 'Tool "execute" is forbidden on the read-only GitHub MCP surface');
+        }
+        const client = await ctx.getGitHubMcpGateway();
+        const reply = await client.callTool({ tool: args.tool, ...(args.arguments ? { arguments: args.arguments } : {}) }, { signal })
+          .catch(error => { throw hostedMcpFailure(error); });
+        if (reply && reply.isError === true) {
+          const upstreamText = Array.isArray(reply.content)
+            ? reply.content.filter(c => c && c.type === 'text').map(c => c.text).join('\n').slice(0, 1024)
+            : '';
+          throw refusal('GITHUB_MCP_UPSTREAM_ERROR',
+            upstreamText || `GitHub MCP ${args.tool} returned an error result`);
+        }
+        return { provider: 'github-mcp', tool: args.tool, reply };
+      }),
     spec('gateway.audio.transcribe_local', 'Transcribe Audio via Server-Pinned Loopback Endpoint',
       'Transcribe bounded base64 audio on a verified $0 loopback /v1 server configured via AGENTIC_GATEWAY_AUDIO_BASE_URL.',
       obj({ audioBase64: str(240_000), format: { type: 'string', enum: [...AUDIO_FORMATS] }, model: str(160) },
@@ -380,7 +399,7 @@ export function createGatewayToolRegistry(options = {}) {
     ? options.allowDevPresets
     : env?.AGENTIC_GATEWAY_ALLOW_DEV_PRESETS === '1';
 
-  let refPromise = null, presetPromise = null, hostedPromise = null;
+  let refPromise = null, presetPromise = null, hostedPromise = null, githubPromise = null;
   let allNames = [], profileNames = [];
   const ctx = {
     env,
@@ -420,6 +439,19 @@ export function createGatewayToolRegistry(options = {}) {
       }
       hostedPromise ??= createHostedMcpGateway(options.hostedMcpBindings, options.fetchImpl ? { fetchImpl: options.fetchImpl } : {});
       return hostedPromise;
+    },
+    async getGitHubMcpGateway() {
+      if (options.githubMcpGateway) return options.githubMcpGateway;
+      if (!options.githubMcpBindings?.length) {
+        throw refusal('GITHUB_MCP_NOT_CONFIGURED',
+          'Configure a host GitHub MCP binding (binary, token and $0 reservation) before calling GitHub MCP tools');
+      }
+      githubPromise ??= Promise.resolve()
+        .then(async () => {
+          const mod = await import('../connectors/github-mcp.mjs');
+          return mod.createGitHubMcpClient(options.githubMcpBindings[0]);
+        });
+      return githubPromise;
     },
   };
 

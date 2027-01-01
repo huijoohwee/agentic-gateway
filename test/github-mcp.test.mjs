@@ -431,3 +431,39 @@ test('installed github-mcp-server binary answers offline read-only tools/list ov
   assert.ok(!names.has('create_or_update_file'));
   assert.ok(!names.has('delete_file'));
 });
+
+test('gateway.github_mcp.call_readonly is a read-only $0 surface on the MCP registry', async () => {
+  const { createGatewayToolRegistry } = await import('../mcp/tools.mjs');
+  const noCall = () => { throw new Error('unexpected dispatch'); };
+  const stubClient = Object.freeze({
+    describe: () => ({ readOnly: true }),
+    listTools: noCall,
+    callTool(request) {
+      if (request.tool === 'create_or_update_file') {
+        return Promise.resolve({ isError: true, content: [{ type: 'text', text: 'blocked' }] });
+      }
+      return Promise.resolve({ isError: false, content: [{ type: 'text', text: '{"login":"stub-user"}' }] });
+    },
+  });
+
+  // Unconfigured hosts must refuse before any dispatch.
+  const unconfigured = createGatewayToolRegistry({ enableTier2: true, env: {} });
+  const noBindings = await unconfigured.executeRaw('gateway.github_mcp.call_readonly', { tool: 'get_me' })
+    .then(() => { throw new Error('should refuse'); })
+    .catch(error => error);
+  assert.equal(noBindings.code, 'GITHUB_MCP_NOT_CONFIGURED');
+
+  // A host-injected client answers a read while write-shaped tools surface isError upstream.
+  const registry = createGatewayToolRegistry({
+    enableTier2: true, env: {}, githubMcpGateway: stubClient,
+  });
+  const ok = await registry.executeRaw('gateway.github_mcp.call_readonly', { tool: 'get_me' });
+  assert.equal(ok.provider, 'github-mcp');
+  assert.equal(ok.tool, 'get_me');
+  assert.equal(ok.reply.content[0].text, '{"login":"stub-user"}');
+
+  const write = await registry.executeRaw('gateway.github_mcp.call_readonly', { tool: 'create_or_update_file' })
+    .then(() => { throw new Error('should surface upstream error'); })
+    .catch(error => error);
+  assert.equal(write.code, 'GITHUB_MCP_UPSTREAM_ERROR');
+});
