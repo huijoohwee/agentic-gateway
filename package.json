@@ -239,6 +239,22 @@
       "types": "./transfer/copied-page.d.mts",
       "default": "./transfer/copied-page.mjs"
     },
+    "./connectors/file-storage": {
+      "types": "./connectors/file-storage/index.d.mts",
+      "default": "./connectors/file-storage/index.mjs"
+    },
+    "./transfer/file-sync": {
+      "types": "./transfer/file-sync/index.d.mts",
+      "default": "./transfer/file-sync/index.mjs"
+    },
+    "./transfer/file-sync-folder": {
+      "types": "./transfer/file-sync-folder.d.mts",
+      "default": "./transfer/file-sync-folder.mjs"
+    },
+    "./transfer/sync-settings": {
+      "types": "./transfer/sync-settings.d.mts",
+      "default": "./transfer/sync-settings.mjs"
+    },
     "./transfer/record-export": {
       "types": "./transfer/record-export.d.mts",
       "default": "./transfer/record-export.mjs"
