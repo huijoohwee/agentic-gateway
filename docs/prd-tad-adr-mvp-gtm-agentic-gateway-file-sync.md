@@ -28,7 +28,7 @@ agent_id: "integration-engineer"
 load_policy: "on-demand"
 guideline_revision: "3.6.0"
 source_docs:
-  - "huijoohwee.github.io@e487282a10066d70a33c319d4487c49764ba525a:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+  - "gateway://references/entry/guideline%2Fprd-tad-adr-mvp-gtm"
   - "agentic-gateway@c6782da1d007a848a30c2e9c3a54c8404ffd3baa:docs/prd-tad-adr-mvp-gtm-agentic-gateway.md"
   - "agentic-graph@ca26523e3a9009caf38441543174d1de8d748e72:docs/documents/agentic-graph-storage-sync-prd-tad-adr-mvp-gtm.md"
   - "agentic-database@e9a9d8fa903ba8685855b7e9a4705923cf49300b:prd-tad-adr-mvp-gtm-agentic-database.md"
