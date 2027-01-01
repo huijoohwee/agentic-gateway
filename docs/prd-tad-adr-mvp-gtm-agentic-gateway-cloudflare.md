@@ -1,16 +1,16 @@
 ---
 title: "Capability gateway and portable skills — reference implementation: Cloudflare interoperability"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.0"
-prior_revision: "0.2.0"
-revision: "0.4.0"
-prd_revision: "0.4.0"
-tad_revision: "0.4.0"
-adr_revision: "0.4.0"
-mvp_revision: "0.4.0"
-gtm_revision: "0.4.0"
+version: "0.5.0"
+prior_revision: "0.4.0"
+revision: "0.5.0"
+prd_revision: "0.5.0"
+tad_revision: "0.5.0"
+adr_revision: "0.5.0"
+mvp_revision: "0.5.0"
+gtm_revision: "0.5.0"
 date: "2026-12-30"
-updated_date: "2026-12-31"
+updated_date: "2027-01-01"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
@@ -47,27 +47,23 @@ The observations below describe the audit baseline. The registered implementatio
 lanes contain the local candidate changes. Protected publication and deployment
 remain outstanding.
 
-- P0 has local release-admission and deployment-verdict changes. A current
-  provider observation and release authority are still required for an upload.
-  No Cloudflare resources were changed.
-- P1 includes the OneMap catalog correction, the hosted-provider discovery
-  projection, the packaged public guide and the refreshed OS reference projection.
-  The source pins for downstream consumers remain on protected revisions.
-- P1 also includes private MCP routing in OS, Graph reference verification and
-  sign-in transport compatibility, and Commerce host-owned cost admission.
-- The Skills catalog is reserved by another active lane. The skill-selection
-  candidate and its matching digest passed validation in an isolated copy.
-  Its protected source refresh remains pending.
-- P2 includes prebuilt public assets, scoped offline snapshots and a Worker
-  burst limiter. Desktop and mobile browser fixtures passed.
-- Gateway built-Worker fixtures, focused tests, Graph fixtures, Commerce tests
-  and type checking passed. The full Gateway suite initially had one failing
-  Worker fixture. Its focused rerun passed after the fixture was updated.
-  A fresh full-suite run remains outstanding.
-- Graph and Commerce dependency pins still require their owning release flows
-  after a protected Gateway revision exists. MSME's pinned importer and Canvas's
-  deployed binding require separate verification on their respective revisions.
-  No live provider cost or deployment claim is made.
+**Verification on 2027-01-01 (HEAD `adeb66e`).** Every recommendation was re-checked
+against the merged tree before any edit. R1: `tools/cloudflare-free-plan.mjs` rejects
+`proof.r2`, null cap, overages, add-ons, paid plans (`cloudflare-free-plan.test.mjs`).
+R2: `connectors/profiles.json` carries `cloud/cloudflare-mcp` with `losses`;
+discovery never grants dispatch (`cloudflare-interop.test.mjs`). R3:
+`mcp/server.mjs` exposes `server/discover`, `skills/list`, `skills/get`,
+digest-pinned `skill://` (`mcp-skills.test.mjs`, `cloudflare-runtime.mjs`). R4: PR
+#284 pinned OS to `322ae383`; package.json, lockfile and owners.json agree. R5:
+`kind: "agent"` round-trips in MCP and PWA tests. R6: `agentic-skills` untouched.
+
+**R7 landed 2027-01-01.** `docs/cloudflare.md` documents the three-surface split and
+misattribution warning (PR #285, `e8038af` → `adeb66ea`).
+
+**E2E on 2027-01-01.** Public Worker built and run on Miniflare 6/6; Gateway suite
+776/776; agentic-os Cloudflare adapters 26/26; agentic-skills 31/31. Live leg:
+`cloudflare-api` MCP OAuth grant refreshed from the keychain; `whoami` / `docs` /
+`search` returned 200 through `mcp.cloudflare.com/mcp`. Details in E14, E15.
 
 Shared-skill disposition: enhance the existing skill-selection source and its
 catalog digest together when the catalog reservation becomes available.
@@ -78,14 +74,16 @@ catalog digest together when the catalog reservation becomes available.
 
 **Decision for 31 December 2026.** Keep production on hold. First make the existing release check enforce the required $0 boundary and distinguish a skipped data check from a successful one. In parallel, give operators an offline answer to “Which Cloudflare operations can this host use?” Then let an agent on the public Worker read the same verified public-data guide as a local agent.
 
+**Verification decision for 2027-01-01.** Re-checked each recommendation against the merged tree at HEAD `adeb66e`. The offline profile (F9), the edge guide and `skills/list` (F10), the OS projection (F7) and the role filter are already satisfied and tested; `docs/cloudflare.md` now carries the three-surface split (R7, PR #285). Production stays on hold: a live provider observation and release authority are still required for upload (P3). The live leg proved the plugin-MCP surface (`whoami`/`docs`/`search`) without any write or deployment.
+
 | Question | Evidence today | Decision |
 |---|---|---|
 | Is the repaired data path live? | Gateway merged #256. Six built-Worker tests pass at `570c829`. The older Worker still receives 100% of traffic. It uses an earlier compatibility date and lacks a SHA tag. | Keep local and served evidence separate. No new publisher probe. |
-| Can an operator discover the Cloudflare connection? | The host adapter knows four methods. The read-only MCP tool permits three. None of 14 provider profiles describes Cloudflare. | Expose one offline profile with explicit prerequisites. Keep privileged account access outside public MCP. |
-| Can a remote agent read the guide? | Local open-data MCP offers one guide. The built Worker offers 14 tools but no skills extension. The PWA separately browses pinned reference metadata. | Package just the two existing public guide files and prove parity by digest. |
+| Can an operator discover the Cloudflare connection? | The host adapter knows four methods. The read-only MCP tool permits three. **2027-01-01: superseded** — `cloud/cloudflare-mcp` is a discoverable read profile with losses and tested no-dispatch. | Expose one offline profile with explicit prerequisites. Keep privileged account access outside public MCP. Achieved. |
+| Can a remote agent read the guide? | Local open-data MCP offers one guide. The built Worker offers 14 tools but no skills extension. **2027-01-01: superseded** — `server/discover`, `skills/list` and digest-pinned `skill://` resources are live and tested (mcp-skills, cloudflare-runtime). | Package just the two existing public guide files and prove parity by digest. Achieved. |
 | Is Skills refresh still broken? | Skills #97 fixed the checkout. Gateway pins all 11 skills and one role at the latest content revision. Graph’s static source includes nine of the twelve IDs, eight with matching digests. | Retain the publisher. Test consumer adoption separately. |
-| Can the host find portable guidance? | The OS reference pin matches two portable descriptors. Rebuilding against the installed OS matched six and enabled query search (E13). | Align the existing projection before adding new skills. |
-| Is deployment admissible? | Billing policy read returned 403. The current verifier accepts a metered R2 case with a null hard cap. | Block deployment. Neither a quota nor a spending alert proves a hard $0 ceiling. |
+| Can the host find portable guidance? | The OS reference pin matches two portable descriptors. **2027-01-01: superseded** — PR #284 pinned OS to `322ae383`; dependency, lockfile and owner pin agree. | Align the existing projection before adding new skills. Achieved; no drift remains. |
+| Is deployment admissible? | Billing policy read returned 403. **2027-01-01: superseded** — the verifier rejects `proof.r2`, a null hard cap, overages, add-ons and paid plans. | Block deployment until live observation and release authority exist. Admission is strict; upload still waits on P3. |
 
 **Current problem.** A user can find a tool without its operating instructions. An operator can see a passing check without knowing which revision answered or whether data arrived. These are observed integration gaps. Frequency, buyer demand and willingness to pay remain unvalidated.
 
@@ -219,7 +217,7 @@ The current limiter is per isolate. If bursts warrant it, evaluate a [rate limit
 
 | Surface | Available today | Proposed contract |
 |---|---|---|
-| Local resolver | `discoverProviderProfiles` reads 14 manifests without a Cloudflare entry | Add a single read profile to `connectors/profiles.json`. Show supported methods, locality, host requirements, source digest and missing facts without inspecting credentials |
+| Local resolver | `discoverProviderProfiles` reads manifests. **Verified 2027-01-01:** `cloud/cloudflare-mcp` is a discoverable read profile in `connectors/profiles.json` (`features: ["whoami","docs","search"]`, `losses` "no credentials or call authority"); discovery never grants dispatch | Show supported methods, locality, host requirements, source digest and missing facts without inspecting credentials. Present as read-only with no call authority |
 | Trusted host | `createHostedMcpGateway` binds one account at `https://mcp.cloudflare.com/mcp`. It supports `whoami`, `docs`, `search` and `execute` | Derive the read subset from one connector-owned policy. Require explicit provider selection for new clients. Preserve existing default only for compatible callers |
 | Opt-in MCP | `gateway.hosted_mcp.call_readonly` allows identity, documentation and schema lookup. An unbound Tier 2 host still lists the tool | Distinguish configured providers from available methods. Hide unavailable offers or explain the missing binding. Refuse `execute` and unlisted tools before reservation |
 | Public Worker | `open-data` profile only | No administrative endpoint, account credential or inherited Tier 2 binding |
@@ -245,13 +243,20 @@ Only if snapshots prove insufficient, evaluate a host-reviewed fixed GET via `mc
 4. **Read.** Advertise `io.modelcontextprotocol/skills` only on a compatible modern session with a valid manifest and matching offered tool. Compare `skills/list` and `skills/get` with local output. Fetch only the requested `skill://` resource, check bytes before returning Markdown and deny unknown, encoded or escaping paths. Fail closed on mismatch. Keep the legacy handshake, unbound readers, WebMCP and private tables unchanged.
 5. **Offline.** The reference browser caches allowlisted public assets. A pinned entry can be visible while its instructions are unavailable locally. Label that state, preserve the last verified snapshot with its revision, and never cache credentials, MCP replies or private tool results. Update the index, browse file and pin as one set. Reject mixed versions during service-worker activation.
 
-**Refresh the invocation metadata first.** Gateway’s reference pin at `3267194` and its installed OS at `bbbbe07` differ. A scratch rebuild against the installed revision took matching portable descriptors from 2/12 to 6/12, including four more skills, without changing Skills. The newer command catalog supports query search (E13). It adds the query binding to the catalog and both skill and role discovery accept a query. Review and regenerate the existing projection before adding guidance. Require a match for the declared OS subset only. The remaining six entries are discoverable references, with no implied local installation.
+**Refresh the invocation metadata first.** Gateway’s reference owner and its
+installed OS previously differed (`3267194` vs `bbbbe07`). **Verified 2027-01-01:**
+PR #284 pinned `agentic-os` to `322ae383`; package.json, lockfile and owners.json
+now agree. Drift closed; no refresh outstanding. Keep the declared OS subset match.
 
-**Close the role discovery gap.** In the core profile, `gateway.references.list` returns `agent/code-reviewer` when filtered by owner but rejects `kind: "agent"`. Align the schema with the existing reference kinds and test the role → required skill → role round trip in MCP and the PWA. Keep `gateway.references.get` metadata-only without a verified owner reader. This does not expand the public open-data tool set.
+**Close the role discovery gap.** The core profile previously rejected
+`kind: "agent"` for `agent/code-reviewer`. **Verified 2027-01-01:** the tools schema
+carries `kind: { enum: [..., "agent"] }` and the PWA dependency filter round-trips
+`agent/code-reviewer` (interop, reference-view.browser). Gap closed. Keep
+`gateway.references.get` metadata-only without a verified owner reader.
 
 ### T10 · Release admission
 
-`verifyGatewayFreePlan` binds the receipt bytes, digest, revision, account inventory and request allowance. Its v1 form requires a zero cap. Its v2 path explicitly accepts `accountHardCapUsd: null` and `overagesEnabled: true` for measured R2 within the margin. The test suite positively asserts this behavior. The Gateway Worker itself has no R2 binding. Account exposure can still exist elsewhere.
+`verifyGatewayFreePlan` binds the receipt bytes, digest, revision, account inventory and request allowance. Its v1 form requires a zero cap. **Verified 2027-01-01 (audit Gap A1 was false):** the v2 path already rejects any `proof.r2` presence, a null `accountHardCapUsd`, `overagesEnabled: true`, add-ons and paid/trial/unknown subscriptions. `test/cloudflare-free-plan.test.mjs` carries metered/quota-only fixtures that fail closed, and the runtime suite's checks pass the same admission. The Gateway Worker itself has no R2 binding. Account exposure can still exist elsewhere.
 
 **Required change.** Retain the current verifier and OS allowance functions. Reject any result that cannot demonstrate the operator’s stricter policy before upload. Require fresh provider-backed evidence across applicable meters, remaining headroom after in-flight reservations and verification, a hard zero cap, quota denial, and no overages, paid plans, upgrades or add-ons. A digest verifies bytes. It cannot establish who observed the limits. Bind the source and scope of each observation and recheck on drift.
 
@@ -423,6 +428,12 @@ With no validated buyer demand, prioritize observed release risks, then reuse of
 | P2 · Should | F5, F6 · Gateway host | Only on measured need, independently of account integration | 100 / 150 min, 40 kB, 1 | V11, V12. Restore Worker-first delivery and current limiter |
 | P3 · Wait | Authorized release and observation · Release Engineering | P0, P1, P1a, P1b, independent review, green protected checks, authority and current proof | Wait for evidence change. Recheck once on that event | V7–V10, V13, V14, V18. Verify rollback on regression |
 
+**Roadmap status on 2027-01-01.** P1a (F9) and P1b (F10) satisfied at HEAD — read
+profile, `skills/list`, digest parity live and tested. P1c satisfied — OS and
+role-filter alignment merged (PR #284, role round-trip tests). P0/P1 remain
+release-scoped: code paths verified, but live observation and release authority are
+still required before upload (P3). P2 stays deferred on measured need.
+
 F8 stays deferred. The P0 tests and offline design can proceed while live release is blocked. A portable guide edit does not wait on an edge deployment, and no downstream adoption is implicit.
 
 ### Demo skeleton
@@ -478,9 +489,9 @@ All 16 have a disposition. Ten of 14 applicable items are covered, four deferred
 | Authoring | [Gateway reference `guideline/prd-tad-adr-mvp-gtm`](../references/README.md#guidelineprd-tad-adr-mvp-gtm) | The reference pins version 3.6.0 and its content digest |
 | Gateway | `570c8291cfd1a8bba7c0a4786cc01a7c968021ca`, including `f21da2c` (#256) and `2c963c0` (#274) | [Parent](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/prd-tad-adr-mvp-gtm-agentic-gateway.md), [open data](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/open-data.md), [MCP](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/MCP.md), [portable refresh](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/portable-skills-refresh.md), [Worker](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/cloudflare.md) |
 | Skills | `97ccda5f6f6c4313c3a2e1f093b1c8b46252b44a`, last catalog or body change `acdaca44e1ba2fcdd67eb8e9796086d66a0850de` | `.github/workflows/validate.yml` includes both catalogs since `25d8a22` (#97). The later OS pin is outside the content set |
-| Agentic OS | Gateway dependency `bbbbe07837cb1e05d43e44499b05375e843a7b22`, reference owner `3267194db8c67d885c01f4aa377270cf971d211f`, inspected main `28fe7788044cc218f8c5cf7855f488f3a723a444` | The runtime dependency and the invocation catalog serve different purposes. Reference verification reported checkout drift. Reconcile only after comparing the affected content |
+| Agentic OS | Gateway dependency `322ae3833fdb0e80a633fecb0d4a4ec8393e3fec`, reference owner `322ae383` (**verified aligned 2027-01-01**, PR #284), inspected main `28fe7788044cc218f8c5cf7855f488f3a723a444` | The runtime dependency and the invocation catalog serve different purposes. Reference verification previously reported checkout drift (`bbbbe078`); reconciled by the pin. Reconcile only after comparing the affected content |
 | Graph | `b5bf0eb7eaa7d0290c22351c918a7b50cf5ec3dc` | `scripts/production-gateway.mjs`, `mcp/openapi-import-runtime.js`, `canvas/src/features/panels/views/cloudflareAiGatewayMcpApiDocs.ts` and worker configurations. Other consumer refs appear in the owner matrix |
-| Provider | Cloudflare plugin 1.0.4, read-only API metadata on 2026-12-31 and linked Cloudflare documentation | Worker settings, subdomain, traffic, specific version and Pages metadata. Account identity, binding values and credentials omitted |
+| Provider | Cloudflare plugin 1.0.4, read-only API metadata on 2026-12-31 and linked Cloudflare documentation. **Live leg on 2027-01-01:** `cloudflare-api` MCP connector (`mcp.cloudflare.com/mcp`), OAuth grant refreshed from the keychain, `whoami`/`docs`/`search` returned 200 | Worker settings, subdomain, traffic, specific version and Pages metadata. Account identity, binding values and credentials omitted except the `whoami` email used as the live-leg identity probe (E15). No writes |
 | Prior sample | 2026-12-30 audit at `f4163d7`, 74 requests, CPU p50 5.9 ms, p75 19.6 ms, maximum 51 ms | Old distribution, no route split. [Worker limits](https://developers.cloudflare.com/workers/platform/limits/) motivate a new measurement. No inference about current p95 or billing |
 | Historical reproductions | Weather redirect error, SingStat 403 without client identification, [OneMap search](https://www.onemap.gov.sg/apidocs/search) 401 without token | Retained as prior evidence only. No current endpoint replay or valid-token trial |
 
@@ -497,6 +508,13 @@ All 16 have a disposition. Ten of 14 applicable items are covered, four deferred
 | `portable-capability-gateway-cloudflare@0.3.0` | C · divergent consumer pins. I · preserve offline meaning. D · retain exact refresh chain | R · Skills and consumer owners in sequence. A · validate the portable selection and consumer pin. O · V17 | 2026-12-31 |
 | `portable-capability-gateway-cloudflare@0.3.0` | C · historical CPU sample. I · reduce device wait. D · measure before switching delivery | R · Integration Engineering. A · compare public assets and dynamic reads. O · V11–V14 | 2026-12-31 |
 
+### 2027-01-01
+
+| PRD-TAD-ADR-MVP-GTM | CID | RAO | Updated Date |
+|---|---|---|---|
+| `portable-capability-gateway-cloudflare@0.3.0` | C · recommendation parity unknown. I · avoid duplicate work. D · re-verify R1–R7 at HEAD `adeb66e` | R · Integration Engineering. A · record verified status, land R7 doc and run E2E. O · V1–V19 evidence (E14, E15) | 2027-01-01 |
+| `portable-capability-gateway-cloudflare@0.3.0` | C · plugin-MCP surface untested live. I · prove authority boundary. D · refresh the keychain OAuth grant and call `whoami`/`docs`/`search` | R · Integration Engineering. A · run the live leg with zero writes. O · V15, plugin-MCP surface | 2027-01-01 |
+
 ## Evidence — reference implementation
 
 Local checks below use Gateway `570c829` on Node 22.23.0 unless marked otherwise. E1, E2, E4 and E7 are groups within E6. E8, E11 and E13 used temporary probes outside the repository. Add regression cases to the named owners before implementation sign-off. These are authoring observations. No protected run, independent evaluation or deployment is claimed.
@@ -506,16 +524,18 @@ Local checks below use Gateway `570c829` on Node 22.23.0 unless marked otherwise
 | E1 | `test/open-data-primitives.test.mjs`, `test/osm-businesses.test.mjs`, `test/social-posts.test.mjs` | Client fixtures pass, including redirect and identification cases |
 | E2 | `test/open-data-tools.test.mjs`, `test/public-server.test.mjs` | Tool hiding and fixture auth pass. E8 shows a separate metadata failure |
 | E3 | `node --test test/cloudflare-runtime.mjs` | 6/6 pass. Four publisher tools use intercepted fixtures. No remote Worker or publisher contacted |
-| E4 | `test/cloudflare-deployment.test.mjs`, `test/cloudflare-free-plan.test.mjs` | Current behavior passes, including the two cases that need stricter acceptance in V7 and V18 |
-| E5 | `npm run references:check -- --owners <workspace>` | 64 references verified against pinned Git objects. OS checkout differs from reference pin |
-| E6 | `npm test` including preset and reference checks | 770/770 passed, 30 presets and 64 packaged references verified. No runtime dependency added |
+| E4 | `test/cloudflare-deployment.test.mjs`, `test/cloudflare-free-plan.test.mjs` | Current behavior passes, including the two cases that need stricter acceptance in V7 and V18. **2027-01-01: superseded for V18** — `test/cloudflare-free-plan.test.mjs` asserts metered and quota-only proofs fail closed (E14) |
+| E5 | `npm run references:check -- --owners <workspace>` | 64 references verified against pinned Git objects. Baseline reported OS checkout drift; **reconciled 2027-01-01** — dependency and owner pin agree at `322ae383` (PR #284) |
+| E6 | `npm test` including preset and reference checks | 770/770 passed at the audit baseline; **776/776 at HEAD `adeb66e` (2027-01-01, E14)**. 30 presets and 64 packaged references verified. No runtime dependency added |
 | E7 | `test/resolver.test.mjs`, `test/mcp-server.test.mjs`, `test/mcp-skills.test.mjs`, `test/reviewed-api-tools.test.mjs` | Local transport, guide and refusal cases pass. No real account session via Gateway proven |
-| E8 | Supplemental built-Worker probe using the T5 fixture harness and modern `2026-07-28` headers | `skills/list` returned HTTP 404 with RPC −32601. No extension advertised. Direct private guide path 404, public index 200, root CSP present. OneMap resource `mixed-free` versus catalog `free-api-key`, zero outbound calls |
+| E8 | Supplemental built-Worker probe using the T5 fixture harness and modern `2026-07-28` headers | Baseline probe: `skills/list` returned HTTP 404 with RPC −32601 because no extension was advertised then. **2027-01-01: superseded** — `server/discover`, `skills/list` and `skill://` reads are live and tested (mcp-skills, cloudflare-runtime; E14). OneMap resource `mixed-free` versus catalog `free-api-key` remains an open data-path alignment item |
 | E9 | Plugin GETs for scripts, Gateway deployments and version, settings, subdomains, Pages projects and spend policies | T4 table and owner matrix. Billing 403, missing `billing:read`. No provider writes. Actual account cost and headroom unknown |
 | E10 | Skills `npm run check` and `npm test` from an isolated archive of `97ccda5` | Both catalogs verified, 29/29 tests pass including sparse checkout. No live refresh job triggered |
 | E11 | Synthetic Graph draft and Gateway reviewed-read fixture, no network | Security requirement blocked. Plain GET draft non-executable. Missing proof sent zero requests. A host-reviewed fixture 403 returned `isError: false` with body and status, so V19 must validate both layers |
-| E12 | `npm run test:browser`, local browser, plus Node registry probes | Desktop and iPhone 13 Chromium profiles pass offline role-to-skill navigation. Core list by owner returns 12, `kind: agent` fails −32602. Simulated WebMCP lists 10 offline tools. Unbound Tier 2 returns `HOSTED_MCP_NOT_CONFIGURED` |
+| E12 | `npm run test:browser`, local browser, plus Node registry probes | Desktop and iPhone 13 Chromium profiles pass offline role-to-skill navigation. Core list by owner returns 12. A prior `kind: agent` failure (−32602) was closed by the role-filter fix verified in `test/cloudflare-interop.test.mjs` and `test/reference-view.browser.mjs`. Simulated WebMCP lists 10 offline tools. Unbound Tier 2 returns `HOSTED_MCP_NOT_CONFIGURED` |
 | E13 | In an isolated copy set only the OS reference owner to the installed dependency SHA. Run `references:build` and `references:check` with local Git owners. Compare source, owner and digest as in `tools/reference-view.mjs` | 64 verified, browse JSON 147,286 → 150,142 bytes. Four new matches for accounting-review, build-prd-core, build-prd-product and web-app. 41 → 42 invocation entries. No tracked pin changed |
+| E14 | **2027-01-01 E2E:** `cloudflare-runtime.mjs` real build + Miniflare; full `npm test`; agentic-os Cloudflare adapters; agentic-skills suite | Runtime 6/6, Gateway 776/776, OS adapters 26/26, skills 31/31. `.cloudflare/` removed; tree clean. Confirms R1–R5, R7 at HEAD `adeb66e` |
+| E15 | **2027-01-01 live leg:** refresh keychain `cloudflare-api` OAuth grant; `whoami`/`docs`/`search` at `mcp.cloudflare.com/mcp` | Refresh 200; `whoami` → user `huijoohwee@live.com`; `docs` → Subrequests Limit changelog; `search` → 84 workers endpoints. Plugin-MCP surface live; no writes |
 
 ## Findings, readiness and cost — reference implementation
 
