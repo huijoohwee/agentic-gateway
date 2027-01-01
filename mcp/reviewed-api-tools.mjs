@@ -63,6 +63,9 @@ function validateOperation(operation) {
   }
   let base;
   try { base = new URL(operation.serverUrl); } catch { throw schemaError('Reviewed API serverUrl must be a valid fixed HTTPS URL.'); }
+  if (['api.cloudflare.com', 'mcp.cloudflare.com'].includes(base.hostname.replace(/\.+$/, ''))) {
+    throw schemaError('Use the dedicated Cloudflare host for provider operations.');
+  }
   if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) throw schemaError('Reviewed API serverUrl must be a fixed HTTPS URL without credentials, query, or fragment.');
   if (base.hostname.length > 253 || base.href.length > 2048) throw schemaError('Reviewed API serverUrl is out of range.');
   const template = operation.pathTemplate;
@@ -126,7 +129,14 @@ function buildUrl(operation, args) {
 }
 
 async function readResponse(response) {
-  if (response.status >= 300 && response.status < 400) throw refusal('API_REDIRECT_REJECTED', 'Reviewed API redirects are not followed.');
+  if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+    await response.body?.cancel();
+    throw refusal('API_REDIRECT_REJECTED', 'Reviewed API redirects are not followed.');
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw refusal('API_UPSTREAM_FAILED', 'Reviewed API returned an unsuccessful status.');
+  }
   const declaredLength = Number(response.headers?.get?.('content-length'));
   if (Number.isFinite(declaredLength) && declaredLength > REVIEWED_API_MAX_RESPONSE_BYTES) throw refusal('API_RESPONSE_TOO_LARGE', `API response exceeds ${REVIEWED_API_MAX_RESPONSE_BYTES} bytes.`);
   if (!response.body?.getReader) throw refusal('API_RESPONSE_INVALID', 'Reviewed API response has no readable body.');
@@ -180,8 +190,9 @@ async function invokeReviewedOperation(operation, args, { env, fetchImpl, admitC
   else signal?.addEventListener?.('abort', abort, { once: true });
   const timer = setTimeout(() => controller.abort(new Error('Reviewed API call timed out.')), MAX_TIMEOUT_MS);
   try {
-    const response = await fetcher(url, { method: 'GET', headers, redirect: 'error', signal: controller.signal });
+    const response = await fetcher(url, { method: 'GET', headers, redirect: 'manual', signal: controller.signal });
     const parsed = await readResponse(response);
+    if (parsed.body?.success === false) throw refusal('API_UPSTREAM_FAILED', 'Operation refused.');
     return {
       operationId: operation.id,
       status: response.status,

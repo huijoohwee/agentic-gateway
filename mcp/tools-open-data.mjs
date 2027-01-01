@@ -47,19 +47,6 @@ const PROVIDERS = Object.freeze([
 
 const USER_AGENT = 'agentic-gateway/0.1.0 (+https://github.com/huijoohwee/agentic-gateway)';
 
-// OneMap now requires its token on every route, search included, sent as the raw Authorization value.
-function buildToolRequest(input) {
-  const built = buildOpenDataRequest(input);
-  if (built.provider !== 'onemap') return built;
-  return Object.freeze({
-    ...built,
-    authTier: 'free-api-key',
-    credentialRequired: true,
-    credentialEnv: 'ONEMAP_API_TOKEN',
-    symbolicHeaders: Object.freeze({ Authorization: { env: 'ONEMAP_API_TOKEN', required: true } }),
-  });
-}
-
 const obj = (properties, required = []) => ({
   type: 'object',
   properties,
@@ -110,11 +97,7 @@ export function buildOpenDataTier1Specs() {
       TIER1_ANNOTATIONS,
       async args => {
         const section = args.section ?? 'summary';
-        if (section === 'sources') {
-          const listed = listOpenDataSources();
-          const sources = listed.sources.map(source => source.id === 'onemap' ? { ...source, authTier: 'free-api-key' } : source);
-          return { authority: false, ...listed, sources };
-        }
+        if (section === 'sources') return { authority: false, ...listOpenDataSources() };
         if (section === 'datasets') return { authority: false, ...listOpenDataDatasets({ domain: args.domain, query: args.query }) };
         if (section === 'singstat') return { authority: false, count: SG_SINGSTAT_TABLES.length, tables: SG_SINGSTAT_TABLES };
         if (section === 'realtime_feeds') return { authority: false, count: SG_REALTIME_FEEDS.length, feeds: SG_REALTIME_FEEDS };
@@ -144,7 +127,7 @@ export function buildOpenDataTier1Specs() {
       async args => ({
         authority: false,
         networkDispatched: false,
-        request: buildToolRequest({ provider: args.provider, operation: args.operation, params: args.params ?? {} }),
+        request: buildOpenDataRequest({ provider: args.provider, operation: args.operation, params: args.params ?? {} }),
       }),
     ),
     spec(
@@ -530,7 +513,7 @@ export function buildOpenDataTier2Specs(ctx) {
       }, ['operation']),
       TIER2_READ_ANNOTATIONS,
       async (args, signal) => {
-        const built = buildToolRequest({
+        const built = buildOpenDataRequest({
           provider: 'onemap',
           operation: args.operation,
           params: args,

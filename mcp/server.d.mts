@@ -15,6 +15,10 @@ export interface GatewayMcpServerOptions
   serverInfo?: { name: string; version: string };
   instructions?: string;
   toolRegistry?: GatewayToolRegistry;
+  packagedSkills?: {
+    manifest: { text: string; digest: string };
+    read(path: string, size: number): Promise<Uint8Array>;
+  };
 }
 
 export interface HandleRequestOptions {

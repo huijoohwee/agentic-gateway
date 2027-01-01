@@ -204,11 +204,11 @@ function createClientLimiter(source, take, log) {
     throw new TypeError(`${RATE_LIMIT_CLIENT_ENV} must be "socket" or a header name`);
   }
   const logMissing = throttledLog(log, 'mcp_client_address_missing'), logRefused = throttledLog(log, 'mcp_rate_limited');
-  return (request, cost) => {
+  return async (request, cost, initial) => {
     // A proxy appends the address it saw, so only the last entry can be trusted.
     const address = name === 'socket' ? request.socket?.remoteAddress : String(request.headers[name] ?? '').split(',').at(-1);
     if (!canonicalAddress(address)) logMissing();
-    const wait = take(address, cost);
+    const wait = await take(address, cost, initial);
     if (wait) logRefused();
     return wait;
   };
@@ -240,12 +240,12 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
       sendJson(response, 405, { error: 'method_not_allowed' }, { ...headersBase, Allow: 'POST, OPTIONS' });
       return;
     }
-    const refuseOverLimit = cost => {
-      const wait = limit ? limit(request, cost) : 0;
+    const refuseOverLimit = async (cost, initial = false) => {
+      const wait = limit ? await limit(request, cost, initial) : 0;
       if (wait) sendJson(response, 429, { error: 'rate_limited' }, { ...headersBase, 'Retry-After': String(wait) });
       return wait > 0;
     };
-    if (refuseOverLimit(1)) return;
+    if (await refuseOverLimit(1, true)) return;
     if (callerAuth) {
       const authResult = await authenticateCaller(request.headers, callerAuth);
       if (!authResult.ok) {
@@ -299,7 +299,7 @@ export function createGatewayMcpHttpHandler(mcpServer, options = {}) {
 
       const headerVersion = String(request.headers['mcp-protocol-version'] ?? '').trim();
       const items = isBatch ? parsed : [parsed];
-      if (items.length > 1 && refuseOverLimit(items.length - 1)) return;
+      if (items.length > 1 && await refuseOverLimit(items.length - 1)) return;
       const useModern = items.some(item => isModernMessage(item, headerVersion));
 
       // A legacy initialize negotiates its version in the body, so only later requests are held to the header.

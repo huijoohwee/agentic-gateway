@@ -67,3 +67,22 @@ export function createRateLimiter({ now = () => Date.now(), maxClients = MAX_CLI
     return admitted ? 0 : Math.max(1, Math.ceil((cost - tokens) / perSecond));
   };
 }
+
+/** One edge verdict per HTTP request. Batch weight and shared egress still use the native buckets. */
+export function edgeRateLimiter(binding, take) {
+  return async (address, cost, initial) => {
+    const wait = take(address, cost);
+    if (wait || !initial) return wait;
+    if (typeof binding?.limit !== 'function') return 60;
+    const { key } = rateLimitClass(address);
+    if (key === 'shared') return 0;
+    try {
+      const bytes = new TextEncoder().encode('agentic-gateway/mcp/' + key);
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const opaque = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('');
+      return (await binding.limit({ key: opaque }))?.success === true ? 0 : 60;
+    } catch {
+      return 60;
+    }
+  };
+}

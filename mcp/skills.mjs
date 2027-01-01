@@ -30,14 +30,56 @@ async function loadSkill(name) {
     entry: {
       uri: main.uri,
       frontmatter: readFrontmatter(main.bytes.toString('utf8')),
-      resources: files.map(({ uri, bytes }) => ({ uri, digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}`, size: bytes.byteLength })),
+      resources: files.map(({ uri, bytes }) => ({ uri, digest: digestOf(bytes), size: bytes.byteLength })),
     },
   };
 }
 
+const publicGuide = 'skill://open-data-research/';
+const guideUris = ['SKILL.md', 'references/sg-public-catalog.md'].map(path => publicGuide + path);
+const digestOf = bytes => 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+
+// Pin the manifest in the build. No edge directory enumeration or caller-supplied file names.
+export function publicSkillManifest(entry) {
+  const text = JSON.stringify(entry);
+  return { text, digest: digestOf(text) };
+}
+
+function packagedStore(names, manifest, readFileBytes) {
+  if (!names.includes('open-data-research') || typeof readFileBytes !== 'function' ||
+      typeof manifest?.text !== 'string' || manifest.text.length > 4096 || digestOf(manifest.text) !== manifest.digest) return null;
+  let entry;
+  try { entry = JSON.parse(manifest.text); } catch { return null; }
+  if (entry?.uri !== guideUris[0] || entry.frontmatter?.name !== 'open-data-research' ||
+      !Array.isArray(entry.resources) || entry.resources.length !== guideUris.length ||
+      !entry.resources.every((file, i) => file?.uri === guideUris[i] && /^sha256:[a-f0-9]{64}$/.test(file.digest) &&
+        Number.isSafeInteger(file.size) && file.size > 0 && file.size <= 8192)) return null;
+  entry.resources.forEach(Object.freeze);
+  Object.freeze(entry.resources);
+  Object.freeze(entry.frontmatter);
+  Object.freeze(entry);
+  const refused = () => invalidParams('Unknown or unavailable guide', { code: 'UNKNOWN_SKILL' });
+  return Object.freeze({
+    list: async () => [entry],
+    async get(uri) {
+      if (uri !== entry.uri) throw refused();
+      return entry;
+    },
+    async read(uri) {
+      const file = entry.resources.find(resource => resource.uri === uri);
+      if (!file) throw refused();
+      const bytes = await readFileBytes('skills/' + file.uri.slice('skill://'.length), file.size);
+      if (!(bytes instanceof Uint8Array) || bytes.byteLength !== file.size || digestOf(bytes) !== file.digest) throw refused();
+      const text = new TextDecoder('utf8', { fatal: true }).decode(bytes);
+      return { contents: [{ uri, mimeType: 'text/markdown', text: enforceWireCap(text, uri) }] };
+    },
+  });
+}
+
 /** Returns null when none of the offered tools has a skill. */
-export function createGatewaySkillStore(toolNames) {
+export function createGatewaySkillStore(toolNames, packaged) {
   const names = Object.keys(SKILL_TOOLS).filter(name => toolNames.includes(SKILL_TOOLS[name]));
+  if (packaged) return packagedStore(names, packaged.manifest, packaged.read);
   if (!names.length) return null;
   const load = uri => {
     const name = names.find(item => typeof uri === 'string' && uri.startsWith(`skill://${item}/`));

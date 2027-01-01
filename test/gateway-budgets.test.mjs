@@ -53,6 +53,7 @@ const CONNECTOR_SOURCE_BY_PROFILE_ID = Object.freeze({
   'commerce/a2a-x402': 'x402-facilitator.mjs',
   'web/app-manifest': 'web-app-manifest.mjs',
   'web/app-capabilities': 'web-app-capabilities.mjs',
+  'cloud/cloudflare-mcp': 'hosted-mcp.mjs',
   'open-data/public-catalog': 'open-data-catalog.mjs',
   'data/lark-base-database': 'lark-base-database.mjs',
   'ads/tiktok-ads': 'tiktok-ads.mjs',

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const observerKey = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+const signature = receipt => sign(null, Buffer.from(receipt), privateKey).toString('base64');
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -13,7 +16,7 @@ import { MAX_VERIFICATION_REQUESTS, resolveRollbackVersion, verifyGatewayDeploym
 const origin = 'https://agentic-gateway.example.workers.dev';
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 const revision = 'e'.repeat(40);
-const served = { provider: 'data_gov_sg_realtime' };
+const served = { returnedCount: 1, records: [{ value: 1 }], provenance: { publisher: 'Fixture' }, provider: 'data_gov_sg_realtime' };
 const toolError = (code, message = code) => json({ jsonrpc: '2.0', id: 1, result: { isError: true, structuredContent: { ok: false, code, message } } });
 
 /** A remote Gateway on a simulated clock. `override` may answer first. */
@@ -31,7 +34,7 @@ function remote({ override = () => null, bearer = '' } = {}) {
       if (pathname === '/healthz' || pathname === '/readyz') return json({ status: 'ok', revision });
       if (pathname === '/mcp') {
         if (bearer && init.headers.Authorization !== `Bearer ${bearer}`) return json({ error: 'unauthorized' }, 401);
-        return json({ jsonrpc: '2.0', id: 1, result: { structuredContent: served } });
+        return json({ jsonrpc: '2.0', id: 1, result: { structuredContent: init.headers['Mcp-Name']?.endsWith('singstat_query') ? { ...served, provider: 'singstat_tabledata' } : served } });
       }
       return json({}, 404);
     },
@@ -41,14 +44,14 @@ function remote({ override = () => null, bearer = '' } = {}) {
 
 test('a new address that answers 404 for two minutes still passes', async () => {
   const site = remote({ override: ({ time }) => time < 120_000 ? json({}, 404) : null });
-  assert.deepEqual(await site.run(), { requests: 16 });
+  assert.deepEqual(await site.run(), { requests: 16, identity: 'verified', data: 'verified' });
   assert.equal(site.elapsed(), 120_000);
 });
 
 test('network errors, 5xx answers and a late 404 on another route are retried', async () => {
   const failures = { 1: new TypeError('fetch failed'), 2: json({}, 503), 4: json({}, 404), 6: json({}, 522), 7: json({}, 429) };
   const site = remote({ override: ({ count }) => failures[count] });
-  assert.deepEqual(await site.run(), { requests: 9 });
+  assert.deepEqual(await site.run(), { requests: 9, identity: 'verified', data: 'verified' });
 });
 
 test('an address that never works fails within three minutes and the reserved requests', async () => {
@@ -79,7 +82,7 @@ test('wrong answers from the Gateway fail at once', async () => {
 
 test('an earlier revision is retried and a lasting mismatch fails', async () => {
   const site = remote({ override: ({ pathname, count }) => pathname === '/healthz' && count < 3 ? json({ revision: 'f'.repeat(40) }) : null });
-  assert.deepEqual(await site.run(), { requests: 6 });
+  assert.deepEqual(await site.run(), { requests: 6, identity: 'verified', data: 'verified' });
   const stuck = remote({ override: ({ pathname }) => pathname === '/healthz' ? json({ revision: null }) : null });
   await assert.rejects(stuck.run(), /Remote \/healthz failed \(another revision\)/);
   assert.ok(stuck.calls.every(path => path === '/healthz'));
@@ -92,11 +95,15 @@ test('a data tool must work after deployment unless both publishers are down', a
   const busy = () => toolError('OPEN_DATA_HTTP_STATUS', 'Upstream returned HTTP 429');
   const broken = () => toolError('OPEN_DATA_NETWORK_ERROR', 'Invalid redirect value');
 
-  assert.deepEqual(await answering({ [weather]: down }).run(), { requests: 5 });
+  assert.deepEqual(await answering({ [weather]: down }).run(), { requests: 5, identity: 'verified', data: 'verified' });
   const messages = [];
-  assert.deepEqual(await answering({ [weather]: down, [stats]: busy }).run({ log: line => messages.push(line) }), { requests: 5 });
+  assert.deepEqual(await answering({ [weather]: down, [stats]: busy }).run({ log: line => messages.push(line) }), { requests: 5, identity: 'verified', data: 'pending' });
   assert.match(messages.at(-1), /^upstream_unavailable/);
   for (const answers of [
+    { [weather]: broken },
+    { [weather]: () => json({ jsonrpc: '2.0', id: 1, result: { structuredContent: { provider: served.provider } } }) },
+    { [weather]: () => json({ jsonrpc: '2.0', id: 1, result: { structuredContent: { ...served, records: [] } } }) },
+    { [weather]: () => json({ jsonrpc: '2.0', id: 1, result: { structuredContent: { ...served, provider: 'unrecognized' } } }) },
     { [weather]: broken, [stats]: broken },
     { [weather]: down, [stats]: broken },
     { [weather]: down, [stats]: () => toolError('OPEN_DATA_HTTP_STATUS', 'Upstream returned HTTP 403') },
@@ -122,7 +129,7 @@ test('the data checks are accepted by the real MCP handler', async () => {
       const messages = [];
       const result = await verifyGatewayDeployment({ origin, revision, log: line => messages.push(line),
         fetchImpl: (url, init) => new URL(url).pathname === '/mcp' ? fetch(handle.endpoint, init) : json({ status: 'ok', revision }) });
-      assert.deepEqual(result, { requests: expected });
+      assert.deepEqual(result, { requests: expected, identity: 'verified', data: offline === 'all' ? 'pending' : 'verified' });
       assert.equal(messages.some(line => line.startsWith('upstream_unavailable')), offline === 'all');
     } finally {
       await handle.close();
@@ -141,7 +148,7 @@ test('the Worker deployment binds no WhatsApp secret and serves no WhatsApp tool
   const workflow = await readFile(new URL('../.github/workflows/deploy-cloudflare-worker.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(workflow, /whatsapp|secrets-file|ENABLE_TIER2/i);
   const site = remote({ bearer: 'b' });
-  assert.deepEqual(await site.run({ bearer: 'b' }), { requests: 4 });
+  assert.deepEqual(await site.run({ bearer: 'b' }), { requests: 4, identity: 'verified', data: 'verified' });
   assert.deepEqual(site.calls, ['/healthz', '/readyz', '/mcp', '/mcp']);
   const config = await readFile(new URL('../cloudflare.config.ts', import.meta.url), 'utf8');
   const profile = /AGENTIC_GATEWAY_PROFILE: bindings\.text\('([^']+)'\)/.exec(config)[1];
@@ -220,7 +227,7 @@ test('the workflow check step passes a good Gateway and refuses a failing one', 
     if (request.url === '/mcp' && (failing || request.headers.authorization !== 'Bearer b')) response.statusCode = 401;
     response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, revision, result: { structuredContent: served } }));
   });
-  const env = { ORIGIN: origin, MCP_BEARER_TOKEN: 'b', GITHUB_SHA: revision };
+  const env = { UNTIL: String(Date.now() + 900000), ORIGIN: origin, MCP_BEARER_TOKEN: 'b', GITHUB_SHA: revision };
   const step = 'Verify remote health';
   assert.equal((await runStep(step, env)).code, 0);
   failing = true;
@@ -238,11 +245,12 @@ test('the workflow preflight step finds the rollback version of an existing Work
   const directory = await mkdtemp(join(tmpdir(), 'preflight-'));
   t.after(() => rm(directory, { recursive: true }));
   const id = 'd92ac28c-812a-4c48-a8f0-1507efe821ee', account = 'a'.repeat(32), revision = 'b'.repeat(40);
-  const run = async (existing, requested, r2Used = null) => {
-    const now = Date.now(), output = join(directory, `${existing}-${requested}-${r2Used}`), metered = r2Used !== null;
-    const receipt = JSON.stringify({
+  const run = async (existing, requested, r2Used = null, now = Date.UTC(2026, 11, 31, 12)) => {
+    const output = join(directory, `${existing}-${requested}-${r2Used}-${now}`), metered = r2Used !== null;
+    const receipt = JSON.stringify({ origin, rollbackVersion: requested,
       schema: `agentic-gateway/cloudflare-account/v${metered ? 2 : 1}`, revision, workersPlan: 'Free', accountHardCapUsd: metered ? null : 0,
-      paidPlanActive: false, overagesEnabled: metered, ...(metered ? { r2: r2Usage(account, r2Used) } : {}), addOnsActive: false, autoUpgradeEnabled: false, observedAt: now, expiresAt: now + 60_000,
+      paidPlanActive: false, overagesEnabled: metered, ...(metered ? { r2: r2Usage(account, r2Used) } : {}), addOnsActive: false, autoUpgradeEnabled: false, observedAt: now, expiresAt: now + 900_000,
+      evidence: { source: 'cloudflare', accountId: account, worker: 'agentic-gateway', metersComplete: true, quotaDenied: true, billableUsagePossible: false },
       allowance: { scope: 'account', accountId: account, cap: 'provider-deny', unit: 'requests/day', limit: 100_000, used: 0, reserved: 0, requested: 24 },
     });
     const answers = {
@@ -255,18 +263,24 @@ test('the workflow preflight step finds the rollback version of an existing Work
       '/versions?deployable=true': { result: { items: [{ id }] } },
       '/deployments': { result: { deployments: [{ versions: [{ version_id: id, percentage: 100 }] }] } },
     };
-    const prelude = `const answers = ${JSON.stringify(answers)};
+    const prelude = `Date.now = () => ${now};
+      const answers = ${JSON.stringify(answers)};
       globalThis.fetch = async url => { const key = Object.keys(answers).find(end => String(url).endsWith(end));
-        return new Response(JSON.stringify({ success: true, ...answers[key] }), { status: key ? 200 : 404 }); };\n`;
-    const { code } = await runStep('Verify Cloudflare Free plan', {
+        return new Response(JSON.stringify({ success: true, ...answers[key] }), { headers: { 'content-type': 'application/json' }, status: key ? 200 : 404 }); };\n`;
+    const { code, output: log } = await runStep('Verify Cloudflare Free plan', {
+      ORIGIN: origin, RECEIPT_SIGNATURE: signature(receipt), OBSERVER_PUBLIC_KEY: observerKey,
       ACCOUNT_ID: account, API_TOKEN: 't', ACCOUNT_RECEIPT: receipt, RECEIPT_DIGEST: createHash('sha256').update(receipt).digest('hex'),
       ROLLBACK_VERSION_ID: requested, GITHUB_SHA: revision, GITHUB_OUTPUT: output,
     }, prelude);
-    return [code, await readFile(output, 'utf8').catch(() => '')];
+    const result = await readFile(output, 'utf8').catch(() => '');
+    if (code === 0) assert.ok(result.endsWith(`until=${now + 900_000}\n`));
+    if (now === Date.UTC(2026, 11, 31, 23, 55)) assert.match(log, /Insufficient time for upload and verification/);
+    return [code, result.replace(/until=\d+\n$/, '')];
   };
   assert.deepEqual(await run(true, id), [0, `existing_worker=true\nrollback_version_id=${id}\n`]);
+  assert.deepEqual(await run(true, id, null, Date.UTC(2026, 11, 31, 23, 55)), [1, '']);
   assert.deepEqual(await run(false, 'NO_PREVIOUS_WORKER'), [0, 'existing_worker=false\nrollback_version_id=NO_PREVIOUS_WORKER\n']);
   assert.deepEqual(await run(true, 'NO_PREVIOUS_WORKER'), [1, '']);
-  assert.deepEqual(await run(false, 'NO_PREVIOUS_WORKER', 108_796_587), [0, 'existing_worker=false\nrollback_version_id=NO_PREVIOUS_WORKER\n']);
+  assert.deepEqual(await run(false, 'NO_PREVIOUS_WORKER', 108_796_587), [1, '']);
   assert.deepEqual(await run(false, 'NO_PREVIOUS_WORKER', 5_000_000_001), [1, '']);
 });

@@ -12,6 +12,7 @@ export default defineConfig({
     assets: { runWorkerFirst: true },
     env: {
       ASSETS: bindings.assets(),
+      GATEWAY_BURST: bindings.rateLimit({ namespace: '42001', simple: { limit: 120, period: 60 } }),
       // The public Worker serves open data only. Tools that use private accounts stay on stdio.
       AGENTIC_GATEWAY_PROFILE: bindings.text('open-data'),
       AGENTIC_GATEWAY_ENABLE_OPEN_DATA: bindings.text('1'),

@@ -24,7 +24,12 @@ environment variables, or Streamable HTTP headers.
    - **Tier 0 (`resources/*`) & Tier 1 (`openWorldHint: false`)**: Default-on, `$0`, pure offline
      discovery, pinned SHA-256 references, wire builders/projectors, rail lookup, and local math.
    - **Tier 2 (`openWorldHint: true`)**: Opt in with `--enable-open-data` (public `$0` portals) or
-     `--enable-tier2` (adds host-reserved Cloudflare/BytePlus Supabase read-only MCP and loopback `/v1` audio).
+     `--enable-tier2` (offers read-only hosted MCP and loopback `/v1` audio).
+     Tier 2 supplies no provider binding. Discover `cloud/cloudflare-mcp` offline, then select
+     `cloudflare` explicitly. `whoami` reads identity, `docs` finds documentation and `search`
+     inspects the API schema. None proves a deployment. Require a host-bound account, fresh
+     single-call reservation, hard $0 cap, quota denial and known headroom. If any is missing,
+     explain the gap and use offline discovery. Never forward `execute` or credentials.
 4. **Never pass secrets or URLs in tool arguments**: All tool schemas enforce
    `additionalProperties: false` and forbid API keys, tokens, salts, `baseUrl`, or `port` fields.
    Bind optional server keys (`DATA_GOV_SG_API_KEY`, `LTA_ACCOUNT_KEY`, `ONEMAP_API_TOKEN`,

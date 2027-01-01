@@ -162,8 +162,8 @@ test('the Worker answers 503 for anonymous Tier 2 and enforces the token otherwi
 
   const health = await worker.fetch(new Request('https://gateway.example/healthz'), { ASSETS });
   assert.equal(health.status, 200);
-  const env = { ...WITH_TOKEN, ASSETS };
+  const env = { ...WITH_TOKEN, ASSETS, GATEWAY_BURST: { limit: async () => ({ success: true }) } };
   assert.equal((await send(env)).status, 401);
   assert.equal((await send(env, { Authorization: `Bearer ${TOKEN}` })).status, 200);
-  assert.equal((await send({ ASSETS })).status, 200);
+  assert.equal((await send({ ASSETS, GATEWAY_BURST: env.GATEWAY_BURST })).status, 200);
 });

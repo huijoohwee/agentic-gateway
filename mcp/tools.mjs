@@ -1,5 +1,5 @@
 // Tier 1 (offline read-only) and Tier 2 (opt-in env-bound $0) MCP tool registry with profile subsetting.
-import { discoverProviderProfiles, createHostedMcpGateway } from '../provider-profiles.mjs';
+import { cloudflareReadTools, discoverProviderProfiles, createHostedMcpGateway } from '../provider-profiles.mjs';
 import { openPresetCatalog, sha256Text } from '../presets.mjs';
 import { openReferenceIndex } from '../references.mjs';
 import { recordFormats, serializeRecordView } from '../transfer/record-export.mjs';
@@ -46,7 +46,7 @@ import {
 
 const PRESET_POLICY = 'Dev-only until explicit operator approval';
 const HOSTED_ALLOWLIST = Object.freeze({
-  cloudflare: Object.freeze(['whoami', 'docs', 'search']),
+  cloudflare: cloudflareReadTools,
   'byteplus-supabase': Object.freeze(['list_tables', 'list_extensions', 'list_migrations']),
   'tiktok-ads': Object.freeze(tiktokAdsTools),
   [TIKTOK_ADLIB_PROVIDER]: Object.freeze(tiktokAdlibTools),
@@ -161,7 +161,7 @@ function buildTier1Specs(ctx) {
     spec('gateway.references.list', 'List Pinned Workspace References',
       'List SHA-256-pinned guidelines, schemas, route dictionaries, command catalogs, and skills.',
       obj({
-        kind: { type: 'string', enum: ['guideline', 'schema', 'route-dictionary', 'command-catalog', 'skill'] },
+        kind: { type: 'string', enum: ['guideline', 'schema', 'route-dictionary', 'command-catalog', 'skill', 'agent'] },
         owner: str(128), query: str(128),
       }), TIER1_ANNOTATIONS, async (args, signal) => {
         const entries = await ctx.getReferences(signal), q = args.query?.toLowerCase() ?? '';
@@ -302,7 +302,7 @@ function buildTier1Specs(ctx) {
 function buildTier2Specs(ctx) {
   return [
     spec('gateway.hosted_mcp.call_readonly', 'Call Read-Only Hosted MCP Tool ($0 Reserved)',
-      'Invoke allowlisted read-only Cloudflare, BytePlus Supabase, TikTok Business, TikTok Ad Library, TikTok Asset Library, or host-pinned self-hosted MCP tools under a host $0 reservation; execute is hard-blocked.',
+      'Invoke allowlisted read-only Cloudflare, BytePlus Supabase, TikTok Business, TikTok Ad Library, TikTok Asset Library, or host-pinned self-hosted MCP tools under a host $0 reservation. Tier 2 requires a separate host binding per provider. No execute.',
       obj({
         provider: { type: 'string', enum: ['cloudflare', 'byteplus-supabase', 'tiktok-ads', TIKTOK_ADLIB_PROVIDER, TIKTOK_ASSET_PROVIDER, 'self-hosted-mcp'] },
         tool: str(128, { pattern: '^[a-zA-Z][a-zA-Z0-9_./-]*$' }),

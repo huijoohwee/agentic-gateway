@@ -1,6 +1,6 @@
 // Cloudflare Worker adapter for the shared Gateway router.
 import { createGatewayMcpHttpHandler, MCP_HTTP_PATH } from '../mcp/http.mjs';
-import { createRateLimiter } from '../mcp/rate-limit.mjs';
+import { createRateLimiter, edgeRateLimiter } from '../mcp/rate-limit.mjs';
 import { createGatewayMcpServer } from '../mcp/server.mjs';
 import { createGatewayHandler, logFailure, MAX_ASSET_BYTES } from './gateway-http.mjs';
 
@@ -43,20 +43,25 @@ function assetKeyForLabel(label) {
   if (label === '/presets/pin.json') return '__gateway-runtime/catalog/pin.json';
   const bodyMatch = /^\/presets\/bodies\/([a-f0-9]{64})\.txt$/u.exec(label);
   if (bodyMatch) return `__gateway-runtime/catalog/bodies/${bodyMatch[1]}.txt`;
-  if (label.startsWith('/references/')) return `__gateway-runtime${label}`;
+  if (label.startsWith('/references/')) return label.slice(1);
   if (ROUTE_ASSET_PATHS.has(label)) return label.slice(1);
   throw new Error('Worker asset path is not allowlisted');
 }
 
-async function readAsset(env, key) {
+async function readAsset(env, key, bound = MAX_ASSET_BYTES - 1) {
   if (!env?.ASSETS || typeof env.ASSETS.fetch !== 'function') {
     throw new Error('Cloudflare ASSETS binding is unavailable');
   }
   const response = await env.ASSETS.fetch(new Request(`https://gateway-assets.localhost/${key}`));
   if (!response.ok) throw new Error(`Gateway asset is unavailable (${response.status})`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength >= MAX_ASSET_BYTES) throw new RangeError('Gateway asset exceeds the byte budget');
-  return Buffer.from(bytes);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    if (size > bound) throw new RangeError('Gateway asset exceeds the byte budget');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, size);
 }
 
 function createPackageReader(env) {
@@ -67,7 +72,7 @@ function createPackageReader(env) {
     if (!PACKAGE_FILES.has(relativePath) && !PRESET_BODY_PATH.test(relativePath)) {
       throw new Error('Worker package path is not allowlisted');
     }
-    const bytes = await readAsset(env, `__gateway-runtime/${relativePath}`);
+    const bytes = await readAsset(env, relativePath.startsWith('references/') ? relativePath : `__gateway-runtime/${relativePath}`);
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   };
 }
@@ -87,8 +92,12 @@ function mcpOptionsFor(env) {
     ownersDir: null,
     omitUnavailableTools: true,
     rateLimitClient: 'cf-connecting-ip',
-    rateLimiter,
+    rateLimiter: edgeRateLimiter(env.GATEWAY_BURST, rateLimiter),
     readPackageText: createPackageReader(env),
+    packagedSkills: typeof __GATEWAY_GUIDE__ === 'undefined' ? undefined : {
+      manifest: __GATEWAY_GUIDE__,
+      read: (path, size) => readAsset(env, '__gateway-runtime/' + path, size),
+    },
   };
 }
 
@@ -294,6 +303,16 @@ export default {
     const { pathname, search } = new URL(request.url);
     let handler;
     try {
+      // Only the exact prebuilt public paths may bypass dynamic initialization.
+      // Worker-first routing protects the package namespace, including encoded aliases.
+      const route = typeof __GATEWAY_ROUTES__ === 'undefined' ? null : __GATEWAY_ROUTES__[pathname];
+      if (route && (request.method === 'GET' || request.method === 'HEAD')) {
+        if (search && !route.allowQuery) return jsonError(400, 'invalid_query');
+        const asset = await env.ASSETS.fetch(new Request('https://gateway-assets.localhost' + pathname,
+          { method: request.method, redirect: 'manual' }));
+        if (asset.status !== 200) throw Error('Public asset unavailable');
+        return new Response(request.method === 'HEAD' ? null : asset.body, { headers: route.headers });
+      }
       handler = pathname === MCP_HTTP_PATH && !search ? getMcpHandler(env) : (await getGateway(env)).handler;
     } catch (error) {
       return unavailable(error);

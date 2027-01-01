@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { join, relative, sep } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createGatewaySkillStore } from '../mcp/skills.mjs';
 import { verifyGatewayDeployment } from '../tools/cloudflare-deployment.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -115,7 +116,7 @@ test('the built configuration samples traces, closes previews and binds no secre
   assert.equal(config.previewUrls, false);
   assert.deepEqual(config.observability, { enabled: true, redactQueryString: true, traces: { enabled: true, headSamplingRate: 0.1 } });
   assert.deepEqual(Object.fromEntries(Object.entries(config.env).map(([key, binding]) => [key, binding.type])), {
-    ASSETS: 'assets', AGENTIC_GATEWAY_PROFILE: 'text', AGENTIC_GATEWAY_ENABLE_OPEN_DATA: 'text', CF_VERSION_METADATA: 'version-metadata',
+    ASSETS: 'assets', GATEWAY_BURST: 'rate-limit', AGENTIC_GATEWAY_PROFILE: 'text', AGENTIC_GATEWAY_ENABLE_OPEN_DATA: 'text', CF_VERSION_METADATA: 'version-metadata',
   });
 });
 
@@ -128,7 +129,17 @@ test('the Worker serves its pages and keeps runtime files private', async () => 
 });
 
 test('discovery, resources and prompts work and only usable tools are offered', async () => {
-  await rpc('server/discover');
+  const discovery = await rpc('server/discover');
+  assert.ok(discovery.capabilities.extensions['io.modelcontextprotocol/skills']);
+  const local = createGatewaySkillStore(['gateway.open_data.catalog']);
+  const { skills } = await rpc('skills/list');
+  assert.deepEqual(skills, await local.list());
+  assert.equal(skills.length, 1);
+  const [skill] = skills;
+  assert.deepEqual((await rpc('skills/get', { uri: skill.uri })).skill, skill);
+  for (const {uri} of skill.resources) {
+    assert.deepEqual((await rpc('resources/read', { uri })).contents, (await local.read(uri)).contents);
+  }
   const names = (await rpc('tools/list')).tools.map(tool => tool.name);
   assert.equal(names.length, 14);
   assert.deepEqual(names.filter(name => /onemap|lta_query|whatsapp/.test(name)), []);
@@ -162,7 +173,7 @@ test('every offered data tool reads from its publisher with the client identifie
 
 test('the checks that follow a deployment pass on the built Worker', async () => {
   const fetchImpl = (url, init) => runtime.dispatchFetch(String(url), { ...init, headers: { ...init.headers, 'CF-Connecting-IP': '203.0.113.9' } });
-  assert.deepEqual(await verifyGatewayDeployment({ origin: ORIGIN, revision: REVISION, fetchImpl }), { requests: 4 });
+  assert.deepEqual(await verifyGatewayDeployment({ origin: ORIGIN, revision: REVISION, fetchImpl }), { requests: 4, identity: 'verified', data: 'verified' });
 });
 
 test('a redirect from a publisher is refused without being followed', async () => {

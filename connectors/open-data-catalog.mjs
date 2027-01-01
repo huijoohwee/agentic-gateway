@@ -93,7 +93,7 @@ export const OPEN_DATA_SOURCES = Object.freeze({
     jurisdiction: 'sg-public',
     publisher: 'Singapore Land Authority (OneMap)',
     origin: 'https://www.onemap.gov.sg',
-    authTier: 'mixed-free',
+    authTier: 'free-api-key',
     requiredEnv: 'ONEMAP_API_TOKEN',
     headerName: 'Authorization',
     defaultTtlMs: 60_000,
@@ -342,6 +342,9 @@ export function buildOpenDataRequest({ provider, operation, params = {} } = {}) 
       query.$skip = params.skip;
     }
   } else if (provider === 'onemap') {
+    credentialRequired = true;
+    credentialEnv = 'ONEMAP_API_TOKEN';
+    symbolicHeaders = { Authorization: { env: 'ONEMAP_API_TOKEN', required: true } };
     if (operation === 'search') {
       path = '/api/common/elastic/search';
       query.searchVal = cleanQueryText(params.query ?? params.searchVal ?? '', 200);
@@ -353,9 +356,6 @@ export function buildOpenDataRequest({ provider, operation, params = {} } = {}) 
       }
       query.pageNum = pageNum;
     } else {
-      credentialRequired = true;
-      credentialEnv = 'ONEMAP_API_TOKEN';
-      symbolicHeaders = { Authorization: { env: 'ONEMAP_API_TOKEN', scheme: 'Bearer', required: true } };
       if (operation === 'reverse_geocode') {
         path = '/api/public/revgeocode';
         query.location = validateSgLatLng(params.latitude, params.longitude);

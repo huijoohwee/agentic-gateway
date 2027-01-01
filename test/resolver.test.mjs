@@ -59,7 +59,7 @@ const bpSecondary = {provider: 'byteplus-supabase', tool: 'list_tables'};
 const bpBinding = {provider: 'byteplus-supabase', region: bpRegion, workspace_id: bpWorkspace, branch_id: bpBranch};
 const secondary = bpSecondary;
 function freeGrant(effect) {
-  return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1,
+  return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, quotaDenied: true, remainingAfterReservation: 0,
     expiresAt: Date.now() + 60_000, bearerToken: 'fixture-' + effect.provider};
 }
 
@@ -210,13 +210,14 @@ test('self-hosted-mcp binds arbitrary HTTPS endpoint, host-pinned allowlist, and
 });
 
 test('only a current, exact, free-plan, provider-capped one-call reservation can dispatch', async () => {
-  for (const changes of [{effect: {}}, {freeTier: undefined}, {freeTier: false}, {providerHardCapUsd: undefined},
+  for (const changes of [{quotaDenied: false}, {remainingAfterReservation: undefined}, {remainingAfterReservation: -1}, {effect: {}}, {freeTier: undefined}, {freeTier: false}, {providerHardCapUsd: undefined},
     {providerHardCapUsd: '0'}, {providerHardCapUsd: 0.01}, {reservedCalls: 0}, {reservedCalls: 2},
     {expiresAt: 0}, {expiresAt: Infinity}, {bearerToken: ''}]) {
     let sent = 0;
     const gateway = await createHostedMcpGateway(hostedBindings(effect => ({...freeGrant(effect), ...changes})),
       {fetchImpl() { sent++; }});
-    for (const request of [{tool: 'whoami'}, secondary]) await assert.rejects(gateway.callTool(request), /MCP_/);
+    const cfOnly = 'quotaDenied' in changes || 'remainingAfterReservation' in changes;
+    for (const request of [{tool: 'whoami'}, ...cfOnly ? [] : [secondary]]) await assert.rejects(gateway.callTool(request), /MCP_/);
     assert.equal(sent, 0);
   }
 });
@@ -470,7 +471,7 @@ test('google-maps refuses unapproved Pro SKUs, dual/missing credentials, wrong O
   let proSent = 0;
   const proGateway = await createHostedMcpGateway([{
     provider: 'google-maps', allowProSku: true,
-    reserve: effect => { assert.equal(effect.skuTier, 'pro'); return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'}; },
+    reserve: effect => { assert.equal(effect.skuTier, 'pro'); return {effect, freeTier: true, providerHardCapUsd: 0, reservedCalls: 1, quotaDenied: true, remainingAfterReservation: 0, expiresAt: Date.now() + 30_000, apiKey: 'AIzaSyDemoKeyCap0'}; },
   }], {fetchImpl(url, {body}) {
     proSent++;
     assert.equal(url, mapsEndpoint);

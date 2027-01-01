@@ -198,7 +198,7 @@
     ]
   },
   "agentic-os": {
-    "revision": "3267194db8c67d885c01f4aa377270cf971d211f",
+    "revision": "bbbbe07837cb1e05d43e44499b05375e843a7b22",
     "entries": [
       {
         "id": "route-dictionary/command",
@@ -251,7 +251,7 @@
     ]
   },
   "agentic-skills": {
-    "revision": "acdaca44e1ba2fcdd67eb8e9796086d66a0850de",
+    "revision": "2be1bca6b999fdd870f073982354f7887805f125",
     "entries": [
       {
         "id": "skill/accounting-review",
@@ -280,6 +280,10 @@
       {
         "id": "skill/build-prd-product",
         "path": "skills/build-prd-product/SKILL.md"
+      },
+      {
+        "id": "skill/ci-economy",
+        "path": "skills/ci-economy/SKILL.md"
       },
       {
         "id": "skill/code-review",
