@@ -113,6 +113,8 @@ function showGuidance(entry) {
     : declared.digest === 'sha256:' + entry.digest ? 'The pinned OS catalog lists the same digest.'
     : 'The pinned OS catalog lists a different content digest.';
 
+  coverage.textContent += ' Pinned revision ' + entry.revision.slice(0, 12) +
+    '. Instructions are unavailable offline. Open the owner source when connected.';
   if (!Array.isArray(dependencies)) {
     relations.textContent = 'Dependency information unavailable. Refresh the catalog when online.';
     return;

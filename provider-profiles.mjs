@@ -8,6 +8,10 @@ export function discoverProviderProfiles(hostFacts = [], options) {
   return resolver.discover(hostFacts, options).map(({manifest, routes}) => ({manifest, routes}));
 }
 
+// The frozen manifest is the sole public method policy. Discovery never imports the adapter.
+export const cloudflareReadTools = discoverProviderProfiles()
+  .find(({manifest}) => manifest.id === 'cloud/cloudflare-mcp').manifest.features;
+
 // Keep the network adapter outside offline discovery and the default resolver import.
 export async function createHostedMcpGateway(bindings, options) {
   const hosted = await import('./connectors/hosted-mcp.mjs');

@@ -167,7 +167,7 @@ test('resources: static catalog digests, authority: false, and --owners SHA-256 
     assert.ok(read.result.contents[0].text.length > 10);
     if (uri === 'gateway://profiles') {
       const profiles = JSON.parse(read.result.contents[0].text);
-      assert.equal(profiles.length, 14);
+      assert.equal(profiles.length, 15);
       assert.equal(profiles.some(item => item.id === 'data/lark-base-database'), true);
       assert.equal(profiles.some(item => item.id === 'vcs/github-mcp'), true);
       assert.equal(profiles.some(item => item.id === 'open-data/public-catalog'), true);
@@ -477,7 +477,7 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
   const disc = await registered.get('gateway.profiles.discover').execute({
     hostFacts: ['snapshot-replay', 'github-mcp-server-binary', 'gh-auth-session', 'zero-cost-cap'],
   });
-  assert.equal(disc.count, 14);
+  assert.equal(disc.count, 15);
   const ghProfile = disc.profiles.find(p => p.manifest.id === 'vcs/github-mcp');
   assert.ok(ghProfile);
   // A profile ID is not a tool. Discovery must not name one that no registry has, even with every tool on.

@@ -94,7 +94,7 @@ export async function buildPages({ outputDir }) {
       baseUrl: `https://airvio.co${BASE_PATH}manifest.webmanifest`, basePath: BASE_PATH,
     })],
     ['sw.js', buildGatewayServiceWorker({
-      cacheVersion: `pin-${referencePin.indexDigest.slice(0, 16)}`, basePath: BASE_PATH,
+      referencePin, basePath: BASE_PATH,
     })],
     ['icons/icon-any.svg', icons.anySvg],
     ['icons/icon-maskable.svg', icons.maskableSvg],

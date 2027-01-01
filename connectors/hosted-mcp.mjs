@@ -12,9 +12,11 @@ import {
   TIKTOK_ASSET_PROVIDER, tiktokAssetTools, describeTiktokAssetTool, buildTiktokAssetRequest, callTiktokAssetReadonly,
 } from './tiktok-asset.mjs';
 
+import { cloudflareReadTools } from '../provider-profiles.mjs';
+
 const VERSION = '2026-07-28';
 const MAX_BYTES = 480_000;
-const CLOUDFLARE_TOOLS = Object.freeze(['whoami', 'docs', 'search', 'execute']);
+const CLOUDFLARE_TOOLS = Object.freeze([...cloudflareReadTools, 'execute']);
 const BYTEPLUS_SUPABASE_TOOLS = Object.freeze(['list_tables', 'list_extensions', 'list_migrations']);
 const BYTEPLUS_SUPABASE_ENDPOINT = 'https://mcp.supabase.bytepluses.com/mcp';
 const BYTEPLUS_REGION_PATTERN = /^[a-z]{2}-[a-z]+-\d+$/;
@@ -32,7 +34,7 @@ const SELF_HOSTED_MAX_ARG_BYTES = 64_000;
 // global 30s reservation so a slow/hanging host cannot exhaust the grant window.
 const SELF_HOSTED_CALL_TIMEOUT_MS = 10_000;
 // Hosts with their own reviewed contract are not reachable through the generic path.
-const DEDICATED_HOSTS = new Set(['api.x.com', 'mcp.facebook.com', 'mcp.stripe.com']);
+const DEDICATED_HOSTS = new Set(['mcp.cloudflare.com', 'api.x.com', 'mcp.facebook.com', 'mcp.stripe.com']);
 
 /** Whether an endpoint belongs to a provider that the generic self-hosted path must not reach. */
 export function isDedicatedMcpHost(endpoint) {
@@ -375,6 +377,10 @@ export function createHostedMcpGateway(bindings, {fetchImpl = globalThis.fetch} 
     const grant = await binding.reserve(effect);
     requireValue(grant?.effect === effect && grant.freeTier === true && grant.providerHardCapUsd === 0 &&
       grant.reservedCalls === 1, 'MCP_ZERO_COST_RESERVATION_REQUIRED');
+    if (provider === 'cloudflare') {
+      requireValue(grant.quotaDenied === true && Number.isSafeInteger(grant.remainingAfterReservation) &&
+        grant.remainingAfterReservation >= 0, 'MCP_ZERO_COST_RESERVATION_REQUIRED');
+    }
     const remainingMs = grant.expiresAt - Date.now();
     requireValue(Number.isSafeInteger(grant.expiresAt) && remainingMs > 0, 'MCP_RESERVATION_EXPIRED');
     if (provider === TIKTOK_ADS_PROVIDER) {

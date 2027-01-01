@@ -1,38 +1,37 @@
 ---
-title: "Hosted public-data gateway readiness — reference implementation: agentic-gateway Cloudflare"
+title: "Capability gateway and portable skills — reference implementation: Cloudflare interoperability"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.2.0"
-prior_revision: "0.1.0"
-revision: "0.2.0"
-prd_revision: "0.2.0"
-tad_revision: "0.2.0"
-adr_revision: "0.2.0"
-mvp_revision: "0.2.0"
-gtm_revision: "0.2.0"
+version: "0.4.0"
+prior_revision: "0.2.0"
+revision: "0.4.0"
+prd_revision: "0.4.0"
+tad_revision: "0.4.0"
+adr_revision: "0.4.0"
+mvp_revision: "0.4.0"
+gtm_revision: "0.4.0"
 date: "2026-12-30"
-updated_date: "2026-12-30"
+updated_date: "2026-12-31"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Integration Engineering"
 continuity_id: "portable-capability-gateway-cloudflare"
 parent: "portable-capability-gateway"
 parent_version: "1.4.3"
-local_rung: "dev-proven"
+local_rung: "spec-complete"
 delivered_rung: "undocumented"
 lifecycle_status: "proposed"
 demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "device-0232231d4a19--cloudflare"
-agent_id: "integration-engineer"
 load_policy: "on-demand"
 guideline_revision: "3.6.0"
 source_docs:
   - "gateway://references/entry/guideline%2Fprd-tad-adr-mvp-gtm"
-  - "agentic-gateway@f4163d71b1df7115672ca4df917cb32f82190501:docs/prd-tad-adr-mvp-gtm-agentic-gateway.md"
-  - "agentic-gateway@f4163d71b1df7115672ca4df917cb32f82190501:docs/open-data.md"
-  - "agentic-os@bb71395e0b12a5aca2cfebff42bb84e5504bac76:guides/TECH-STACK.md"
+  - "agentic-gateway@570c8291cfd1a8bba7c0a4786cc01a7c968021ca:docs/prd-tad-adr-mvp-gtm-agentic-gateway.md"
+  - "agentic-gateway@570c8291cfd1a8bba7c0a4786cc01a7c968021ca:docs/open-data.md"
+  - "agentic-skills@acdaca44e1ba2fcdd67eb8e9796086d66a0850de:catalog/skills.json"
+  - "agentic-os@bbbbe07837cb1e05d43e44499b05375e843a7b22:runtime/adapters/CLOUDFLARE.md"
 agenticOsCanvasRenderMode: "2d"
 agenticOsCanvas2dRenderer: "local-svg"
 surfaces:
@@ -40,555 +39,493 @@ surfaces:
   - "source-text fallback"
 ---
 
-# Hosted public-data gateway readiness — reference implementation: agentic-gateway Cloudflare
+# Capability gateway and portable skills — reference implementation: Cloudflare interoperability
 
-## Context and authority
+## Implementation status
 
-**Join:** `portable-capability-gateway-cloudflare@0.2.0`. All five roles consume this revision. This is a companion to `portable-capability-gateway@1.4.3`, which is at 598 of 600 lines. It inherits that record's ADR-3, discovery-first federation, ADR-4, one gated channel owner, and its closed deployment and value-movement boundaries.
+The observations below describe the audit baseline. The registered implementation
+lanes contain the local candidate changes. Protected publication and deployment
+remain outstanding.
 
-**0:** An operator asked whether the capability gateway and its related repositories are ready for production on the edge hosting platform. An audit on 2026-12-30 found the hosted gateway deployed and answering health and discovery checks, while every tool that reads live public data failed. The data client asks for a redirect mode that the configured runtime rejects. One statistics source refuses requests that carry no client identifier, and one map source now requires a token for search. Neither the integration checks nor the post-deployment checks exercise a data tool on the hosting runtime. The hosted gateway reports no source revision, has no tracing, and uses more processor time on cold requests than the free allowance. Related repositories have separate hosting defects. Demand, frequency and willingness to pay are unvalidated.
+- P0 has local release-admission and deployment-verdict changes. A current
+  provider observation and release authority are still required for an upload.
+  No Cloudflare resources were changed.
+- P1 includes the OneMap catalog correction, the hosted-provider discovery
+  projection, the packaged public guide and the refreshed OS reference projection.
+  The source pins for downstream consumers remain on protected revisions.
+- P1 also includes private MCP routing in OS, Graph reference verification and
+  sign-in transport compatibility, and Commerce host-owned cost admission.
+- The Skills catalog is reserved by another active lane. The skill-selection
+  candidate and its matching digest passed validation in an isolated copy.
+  Its protected source refresh remains pending.
+- P2 includes prebuilt public assets, scoped offline snapshots and a Worker
+  burst limiter. Desktop and mobile browser fixtures passed.
+- Gateway built-Worker fixtures, focused tests, Graph fixtures, Commerce tests
+  and type checking passed. The full Gateway suite initially had one failing
+  Worker fixture. Its focused rerun passed after the fixture was updated.
+  A fresh full-suite run remains outstanding.
+- Graph and Commerce dependency pins still require their owning release flows
+  after a protected Gateway revision exists. MSME's pinned importer and Canvas's
+  deployed binding require separate verification on their respective revisions.
+  No live provider cost or deployment claim is made.
 
-**1:** An agent connected to the hosted gateway receives live public data from every tool the gateway offers, and the operator can tell which revision is serving and that a data tool worked after deployment. Acceptance for the build is V1–V10 passing in one authoring lane. Observation window: that lane, then seven days after a separately authorized deployment. Source release, deployment, consumer adoption and fixes in related repositories each need separate evidence.
+Shared-skill disposition: enhance the existing skill-selection source and its
+catalog digest together when the catalog reservation becomes available.
 
-**Ranked next outcome:** Build F1–F4. Riskiest uncertainty: whether the hosted gateway stays inside the free processor allowance under real traffic. Cheapest sufficient method: repair the data path and prove it on the hosting runtime first, then measure after deployment before rebuilding asset serving. Threshold: V1–V10 pass with zero external requests in the checks. Stop on any paid plan, new secret, external request from a check, or two alignment cycles without fewer blockers; at most three cycles.
+## Context and authority — reference implementation
 
-**Authority:** The operator asked for implementation. This record authorizes no commit, push, credential, account change, live call or deployment.
+`portable-capability-gateway-cloudflare@0.3.0` joins PRD, TAD, ADR, MVP and GTM. It extends `portable-capability-gateway@1.4.3` under its discovery and channel boundaries. Integration Engineering owns this record. The operator requested an audit, recommendations and this document update. The audit reads provider metadata. Publication, configuration changes, credential changes, live data-tool calls, billing changes, deployments and retirements remain closed.
 
-**Bounds for the build lane:** ETA 150 active minutes, ceiling 210; no new runtime module; at most 60,000 bytes of runtime, type, workflow and test change, excluding the lockfile; every file under 600 lines and every chunk under 500,000 bytes; no new runtime dependency; $0 provider spend; advisory 70,000 authoring tokens. Always-load delta is zero.
+**Decision for 31 December 2026.** Keep production on hold. First make the existing release check enforce the required $0 boundary and distinguish a skipped data check from a successful one. In parallel, give operators an offline answer to “Which Cloudflare operations can this host use?” Then let an agent on the public Worker read the same verified public-data guide as a local agent.
 
-Shared-skill disposition: no-change — the gateway's own skill reference is corrected in place, and no shared portable skill changes.
+| Question | Evidence today | Decision |
+|---|---|---|
+| Is the repaired data path live? | Gateway merged #256. Six built-Worker tests pass at `570c829`. The older Worker still receives 100% of traffic. It uses an earlier compatibility date and lacks a SHA tag. | Keep local and served evidence separate. No new publisher probe. |
+| Can an operator discover the Cloudflare connection? | The host adapter knows four methods. The read-only MCP tool permits three. None of 14 provider profiles describes Cloudflare. | Expose one offline profile with explicit prerequisites. Keep privileged account access outside public MCP. |
+| Can a remote agent read the guide? | Local open-data MCP offers one guide. The built Worker offers 14 tools but no skills extension. The PWA separately browses pinned reference metadata. | Package just the two existing public guide files and prove parity by digest. |
+| Is Skills refresh still broken? | Skills #97 fixed the checkout. Gateway pins all 11 skills and one role at the latest content revision. Graph’s static source includes nine of the twelve IDs, eight with matching digests. | Retain the publisher. Test consumer adoption separately. |
+| Can the host find portable guidance? | The OS reference pin matches two portable descriptors. Rebuilding against the installed OS matched six and enabled query search (E13). | Align the existing projection before adding new skills. |
+| Is deployment admissible? | Billing policy read returned 403. The current verifier accepts a metered R2 case with a null hard cap. | Block deployment. Neither a quota nor a spending alert proves a hard $0 ceiling. |
+
+**Current problem.** A user can find a tool without its operating instructions. An operator can see a passing check without knowing which revision answered or whether data arrived. These are observed integration gaps. Frequency, buyer demand and willingness to pay remain unvalidated.
+
+**Target outcome.** A mobile or desktop user can inspect capabilities offline, select a source and, on an admitted host, obtain one attributed result. The operator can distinguish local evidence, release identity, live data and a blocked action. A missing prerequisite produces a reason and no side effect.
+
+**Bounds.** This increment changes one on-demand document, under 600 lines and 60,000 UTF-8 bytes. No new runtime modules, dependencies or always-loaded bytes. Estimates and ceilings for proposed implementation appear in the roadmap. All paths require FOSS tooling, $0, no paid plans, add-ons or overages, provider-enforced denial at quota, a hard $0 cap and known headroom. Unknowns block affected calls.
+
+The preceding audit recorded no source changes. Implementation status is recorded above.
 
 ## PRD
 
 ### Users and pain
 
-The user is an agent, or a person using one, that asks for public data about a place, a business or the economy. The operator runs the hosted gateway. The buyer is a hypothesis: a small business or researcher who wants public data inside an assistant. The beneficiary is that person.
-
-Current workaround: run the gateway locally, or query each public portal by hand. Problem evidence is the operator's audit request of 2026-12-30 and the failures reproduced on the live gateway and listed under Grounding. Pain is `unvalidated`.
+An assistant user wants a sourced answer from public data. A host integrator wants to know which reads are available on device, via a public edge endpoint or via a private binding. A release operator needs evidence about the exact version and any spend exposure. Today they can use local stdio, inspect source pins or consult publishers individually.
 
 ### Pain-to-feature mapping
 
-| Pain | Feature | Hook → break → fix → close | Priority / reuse split |
+| Pain | Feature | Hook → break → fix → close | Priority and owner |
 |---|---|---|---|
-| PAIN1 Live data tools fail only on the hosted gateway | F1 Working hosted data reads | Ask for today's weather → the read fails before it leaves → refuse redirects in a way every runtime supports and identify the client → the data arrives | Must; extend the existing data client |
-| PAIN2 A tool is offered that cannot work | F2 Honest map tool availability | Search an address → the source now needs a token → require the token and hide the tool without it → every offered tool can answer | Must; extend the existing catalog and tool |
-| PAIN3 Checks pass while data reads are broken | F3 Runtime-proven release | Deploy a release → checks only confirm discovery → run the built gateway on its runtime and call a data tool after deployment → a passing release serves data | Must; extend existing checks |
-| PAIN4 The operator cannot see what is live or trace failures | F4 Identified and observable release | Investigate a failure → no revision, no traces and extra public addresses → tag each release, trace a sample and close preview addresses → each release is identifiable | Must; extend existing configuration |
-| PAIN5 Cold requests exceed the free processor allowance | F5 Direct static serving | Open the reference page → the gateway rebuilds the site on a cold start → serve prebuilt files directly → pages load without gateway work | Should; extend the existing build |
-| PAIN6 One caller can consume the shared daily allowance | F6 Platform rate limit | Many requests arrive → limits reset with each instance → add a platform-level limit → bursts are slowed across instances | Should; extend the existing limiter |
-| PAIN7 Related repositories have hosting defects | F7 Fleet hosting repairs | Inspect the account → other owners expose or break services → hand each finding to its owner → each owner repairs its own surface | Won't (this increment) |
-| PAIN8 Durable messaging and event streams on the edge | F8 Durable edge state | Store message turns or events → needs durable state or a paid stream → defer → no implied capability | Won't (this increment) |
+| PAIN1 Hosted data reads failed | F1 Portable reads | Ask for weather → runtime rejects redirect mode → refuse redirects portably and identify the client → source answers | Must, Gateway client |
+| PAIN2 Unusable map search | F2 Honest catalog | Compare tool and resource → credentials differ → derive both from one catalog → unbound tool stays hidden | Must, Gateway catalog |
+| PAIN3 Discovery can pass during a data outage | F3 Runtime verification | Release → both publishers unavailable → record incomplete evidence → verify on recovery | Must, Gateway release |
+| PAIN4 Operators cannot identify a serving build | F4 Version and exposure | Investigate → no tag → compare traffic, revision and settings → isolate drift | Must, Gateway release |
+| PAIN5 Cold requests cost CPU | F5 Static serving | Open reference view → Worker renders shell → prebuild public files → compare CPU by route | Should, Gateway build |
+| PAIN6 Bursts consume shared capacity | F6 Burst control | Repeat requests → isolate limit resets → throttle locally → return retry hint | Should, Gateway host |
+| PAIN7 Owners deploy different pins | F7 Consumer adoption | Follow a skill → older mirror lacks it → validate pinned artifacts → show exact revision | Should, each consumer |
+| PAIN8 Durable messaging needs state | F8 Hosted state | Resume conversation → public host lacks a turn store → keep it local → avoid new services | Won't (this increment) |
+| PAIN9 A connector is invisible to discovery | F9 Host capability profile | Select a hosting provider → no matching profile → display supported reads and missing facts → choose local help or an admitted read | Must, Gateway |
+| PAIN10 Guide availability differs by host | F10 Verified guidance | Select a tool → guide absent on edge → read allowlisted bytes through MCP → verify source and digest | Must, Gateway with Skills guidance |
+| PAIN11 A passing allowance check can still permit billing | F11 Strict admission | Request release → incomplete cap proof → reject before upload → show the missing proof | Must, Gateway with OS policy |
 
 ### Stories and acceptance criteria
 
-As an agent I want each offered data tool to return data. As an operator I want checks to fail when the hosted runtime cannot run the gateway. As an operator I want to know which revision is live and to trace failed requests. As an operator I want the gateway to stay inside the free allowance.
+As an operator I need to inspect a connection without contacting an account. As an agent I need a guide that matches the tools available here. As a publisher I need each success to identify what was actually verified.
 
-| VCC | Given / when / then | Verify |
+| VCC | Given / when / then | Verification and gate |
 |---|---|---|
-| V1 | Given a data read, when the source answers with a redirect, then the read fails without following it, on both the local and hosting runtimes | Verify the data-client tests pass and the runtime test refuses a redirect |
-| V2 | Given a public-data tool call, when the request is sent, then it carries a fixed client identifier and a caller-supplied one is kept | Verify the data-client and tool tests pass |
-| V3 | Given the map tool, when no token is configured on the hosted gateway, then the tool is not offered; with a token, search sends it | Verify the tool and public-server tests pass |
-| V4 | Given the payment-verification connector, when its source redirects, then it fails without following the redirect | Verify the payment-verification tests pass; deferred to P1b |
-| V5 | Given the built gateway, when it runs on the hosting runtime against fixtures, then health, readiness, discovery, resources, prompts and every offered data tool succeed | Verify the runtime test exits 0 with zero external requests |
-| V6 | Given a candidate, when the integration gate runs, then it builds the gateway and runs the runtime test | Verify the gate workflow invokes the runtime test; the hosted gate run follows at promotion |
-| V7 | Given a deployment, when post-deployment checks run, then the live revision equals the deployed revision and one data tool succeeds | Verify the deployment tests pass for success, mismatch, runtime failure and source outage |
-| V8 | Given an existing gateway, when a rollback target is chosen, then only the currently live version is accepted | Verify the rollback tests pass |
-| V9 | Given the hosting configuration, when it is built, then tracing is sampled, preview addresses are off, and no secret is bound | Verify the configuration assertions and a dry-run deployment |
-| V10 | Given the candidate, when the repository suite runs after a hosting build, then it passes with no new runtime dependency | Verify `npm test` exits 0 and `package.json` has no runtime dependencies |
-| V11 | Given prebuilt static files, when a page or file is requested, then it is served without the gateway and with the same security headers | Verify the runtime test; Should scope |
-| V12 | Given a burst from one caller, when it exceeds the platform limit, then the caller is refused with a retry hint | Verify the runtime test; Should scope |
-| V13 | Given a separately authorized deployment, when seven days of traffic are observed, then 95% of requests stay within the free processor allowance and no data tool fails for a runtime reason | Verify from hosting metrics; deferred to P3 |
-| V14 | Given a clean environment, when a person connects an agent and reads one data tool, then it finishes within its TTV target | Verify by a timed clean-user trial; deferred to P3 |
+| V1 | A redirect on a data read fails without a follow-up request on Node and the Worker | Data-client cases and T5 fixture |
+| V2 | Outbound reads identify the client and preserve an existing caller identifier | Client and tool tests |
+| V3 | The map tool is hidden without a token. With a fixture token, search sends it. Resource, builder, profile and tool describe the same requirement | Extend E2 and E8. Full parity open |
+| V4 | Embedded verification refuses 3xx and opaque redirects on the consumer’s compatibility date | T3 fixture, no settlement. Open |
+| V5 | Built Worker serves pages, discovery, resources, prompts and four live-read tools using only fixtures | E3, zero external calls |
+| V6 | CI runs T5 on the built candidate after the repository suite | Workflow inspection, then protected run on the release SHA |
+| V7 | A release needs matching SHA and a real supplied data result. Both sources unavailable yields incomplete data evidence | Extend E4 with success, mismatch, bad content, outage and recovery |
+| V8 | Rollback targets the sole live predecessor and is verified after restoration | E4 plus proposed race and readback tests |
+| V9 | Build carries no secrets, previews off, redacted queries and sampled traces | E3 locally, provider settings after release |
+| V10 | Repository suite passes with no new runtime dependency or retained build output | E6 |
+| V11 | Public files preserve CSP, MIME, cache and scope. Private paths stay unavailable | T7 route matrix, including stale service worker and offline reload |
+| V12 | A denied burst returns 429 and retry guidance without contacting the publisher | Inject limiter verdicts, test separate clients and missing binding |
+| V13 | Seven days of admitted traffic show p95 CPU ≤10 ms per route and zero runtime-caused data failures | Separate static, MCP and health. No traffic means unknown |
+| V14 | A new user connects and gets a sourced result within three steps and three minutes | Timed clean-user trial, deferred |
+| V15 | Offline discovery describes all three read-only methods. No binding, expired proof, scope mismatch or unknown cost yields no dispatch | Fixture call counter, no token in output, no public or WebMCP account tools |
+| V16 | Modern MCP lists exactly the eligible guide and reads both verified files. A generic package reader, legacy client or bad digest gets no unverified guide | Compare Node and built Worker, deny unknown paths, 0 publisher calls |
+| V17 | A selected portable entry resolves to its owner and digest or shows unavailable offline. Role filters agree with the PWA and a stale mirror cannot claim parity | Catalog checks, browser offline test, Pages manifest and mismatch fixture |
+| V18 | Metered, overage-enabled, quota-only, expired, partial, wrong-account or wrong-SHA proof prevents upload | Invert the current v2 acceptance fixture under the strict policy. Test one valid non-billable case and zero writes on every rejection |
+| V19 | A private metadata observation redacts identity, distinguishes denied and missing, and handles split traffic without declaring a serving SHA | Offline 200, 403, 429, malformed, oversized and multi-version fixtures. No account call in CI |
 
-### Success metrics
+### Success metrics and limits
 
-| Metric | Baseline | Target | Timeline |
-|---|---|---|---|
-| Offered live data tools that work on the hosted gateway | 0 of 5 | 4 of 4 | P3 |
-| Reproduced defects in the hosted data path | 3 | 0 | P1 |
-| External requests in automated checks | 0 | 0 | P1 |
-| Readiness rung (local / delivered) | spec-complete / undocumented | dev-proven / undocumented | P1 |
-| Processor time at the 75th percentile | 19.6 ms | ≤10 ms at the 95th percentile | P3 |
-| TTV F1 connect an agent and read data | Unmeasured | ≤3 steps, ≤3 minutes | P3 |
-| TTV F3 runtime check | Unmeasured | ≤1 command, ≤2 minutes | P1 |
-| TTV F4 identify the live revision | Not possible | ≤1 step, ≤1 minute | P3 |
-| Token cost / month | 0 serving tokens | 0 serving tokens | P1 |
-| Monthly TCO | $0 hosting | $0 hosting | P1 |
-| ROI score | Unmeasured | `(impact × reach) / (build + TCO + token cost)`; not computable before a pilot | P3 |
+| Measure | Baseline | Target and observation |
+|---|---|---|
+| Public reads | Four of four fixtures pass. Live result unknown today | All four verifiable during P3, no deployment claim from fixtures |
+| Discovery | 0 profiles for the hosting provider, 1 unbound Tier 2 route shown | One profile, 0 inadmissible calls, ≤2 actions to see missing facts offline |
+| Guide | Node 1, built Worker 0 for open-data | Same two files on each eligible modern host, no extra tool or model call |
+| Portable references | 12 in the source index, 9 in the consumer’s static pin | Show pinned revision on each surface. Match all 12 only after explicit adoption |
+| Release | Verification can skip data and pass | Zero false positives, ≤24 verification requests per release |
+| Time to value for F1, F2 | Unmeasured | ≤3 minutes to find an eligible tool and get a sourced result |
+| Time to value for F3, F4, F11 | Unmeasured | One command, ≤2 minutes for local readiness and a reason for any block |
+| Time to value for F5, F6, F7 | Unmeasured | Offline selection within 30 seconds of reopening, immediate retry guidance on refusal |
+| Time to value for F9, F10 | Unmeasured | Discover a provider or inspect the matching guide in ≤2 actions and 60 seconds |
+| Economics | CPU sample and gaps under Grounding. Hosting TCO unknown | 0 model tokens in discovery and reads, $0 incremental cost ceiling. Track support minutes and observed cost per completed read |
 
-### Scope and exclusions
-
-Min-viable scope is F1–F4. F5 and F6 are Should and follow in P2. Won't (this increment): repairing related repositories, a custom domain, caller accounts or delegated authorization, credentialed tools on the public gateway, durable message storage on the edge, event streams, a hosted agent framework, new data sources, and any change to the reference page's appearance.
-
-Agent-platform dimensions: Agent Discovery Surface is in scope through F1 and F2. Gateway Federation Contract is in scope through F3. OS Status Surface is out of scope because this slice adds no run state to aggregate.
-
-Dependencies: the existing tool registry, data client, hosting adapter and deployment workflow. Deployment depends on a fresh billing receipt from the operator. Open questions: whether the hosted gateway should move to the operator's own domain; whether the map source accepts the documented token form in production, which was not tested with a valid token; and whether static serving alone brings processor time inside the allowance.
+Minimum scope covers F1–F4, F9–F11. F5–F7 follow on measured need. F8, a custom domain, new accounts, AI inference, live payment, private tools on the public Worker and a second MCP server are excluded. Agent discovery and federation are in scope. No new OS status service is needed.
 
 ## TAD — reference implementation
 
-### Component inventory
+### Component inventory and traceability
 
-| ID | Component | File | Decision | Local rung | Delivered rung |
-|---|---|---|---|---|---|
-| T1 | Open-data client | `connectors/open-data-http.mjs`, `connectors/open-data-http.d.mts` | Extend owner | dev-proven | undocumented |
-| T2 | Open-data tools | `mcp/tools-open-data.mjs`, `mcp/parameter-descriptions.mjs` | Extend owner | dev-proven | undocumented |
-| T3 | Payment-verification connector | `connectors/x402-facilitator.mjs`, `connectors/profiles.json` | Extend owner in P1b | spec-complete | undocumented |
-| T4 | Worker configuration and adapter | `cloudflare.config.ts`, `tools/gateway-worker.mjs` | Extend owner | dev-proven | undocumented |
-| T5 | Runtime test | `test/cloudflare-runtime.mjs`, `.github/workflows/integration.yml` | New test beside the existing build | dev-proven | undocumented |
-| T6 | Deployment checks | `tools/cloudflare-deployment.mjs`, `.github/workflows/deploy-cloudflare-worker.yml` | Extend owner | dev-proven | undocumented |
-| T7 | Static asset build | `tools/build-cloudflare-assets.mjs`, `tools/gateway-http.mjs` | Extend owner in P2 | spec-complete | undocumented |
-
-### Traceability
-
-| Feature | Criterion | Component | Decision | Evidence |
+| ID and existing owner | Feature | Criteria | Decision | Evidence and remaining gap |
 |---|---|---|---|---|
-| F1 | V1, V2, V4 | T1, T2, T3 | ADR-1 | E1, E2, E3 for V1, V2; V4 none yet |
-| F2 | V3 | T2 | ADR-2 | E2 |
-| F3 | V5, V6 | T5 | ADR-3 | E3, E4 |
-| F3, F4 | V7, V8 | T4, T6 | ADR-3, ADR-4 | E3, E4 |
-| F4 | V9 | T4 | ADR-4 | E2, E3, E5 |
-| F1–F4 | V10 | T1–T6 | ADR-1–ADR-4 | E6 |
-| F5, F6 | V11, V12 | T4, T7 | ADR-5 | None yet |
-| F1–F6 | V13, V14 | T1–T7 | ADR-1–ADR-5 | None yet |
+| T1 `connectors/open-data-http.mjs` | F1 | V1, V2 | ADR-1 | E1, E3 |
+| T2 `connectors/open-data-catalog.mjs`, `mcp/tools-open-data.mjs`, `mcp/resources.mjs` | F1, F2 | V2, V3 | ADR-2 | E2, E8. Catalog drift |
+| T3 `connectors/x402-facilitator.mjs` and the pinned profile | F1 | V4 | ADR-1 | Consumer fixture needed |
+| T4 `cloudflare.config.ts`, `tools/gateway-worker.mjs` | F4, F6 | V9, V12, V13 | ADR-4, ADR-5 | E3, E9. Served settings differ |
+| T5 `test/cloudflare-runtime.mjs`, `.github/workflows/integration.yml` | F3, F10 | V5, V6, V10, V16 | ADR-3, ADR-8 | E3, E6, E8. Guide test needed |
+| T6 `tools/cloudflare-deployment.mjs`, deploy workflow | F3, F4 | V7, V8, V13 | ADR-3, ADR-4 | E4. Outage and rollback evidence incomplete |
+| T7 `tools/build-cloudflare-assets.mjs`, `tools/gateway-http.mjs` | F5, F10 | V11, V16 | ADR-5, ADR-8 | E8. Static bypass deferred |
+| T8 `provider-profiles.mjs`, `connectors/hosted-mcp.mjs`, `mcp/tools.mjs` | F9 | V15, V19 | ADR-7 | E7, E11. Profile and sanitized evidence proposed |
+| T9 `mcp/skills.mjs`, `mcp/server.mjs`, `references/owners.json` | F7, F10 | V16, V17 | ADR-8 | E7, E8, E10, E12, E13. Edge guide and consumer checks open |
+| T10 `tools/cloudflare-free-plan.mjs` and OS cost checks | F11 | V18 | ADR-9 | E4, E9. Current v2 insufficient |
+| T1–T10 end-to-end | F1–F7, F9–F11 | V14 | ADR-1–ADR-9 | No user trial. F8 stays deferred under ADR-6 |
 
-### T1: open-data client
+### T1–T3 · Public-data contract
 
-`getJson` sends `redirect: 'manual'`. A response with status 300–399, or `type: 'opaqueredirect'` in a browser, is cancelled and fails with `OPEN_DATA_REDIRECT_REFUSED`. It is not retried. `createOpenDataHttpClient` accepts an optional `userAgent`. When set, requests carry `User-Agent` unless the call's own headers already name one in any letter case. The default stays unset, so browser users of the connector do not add a preflight header. The spacing gate replaces its shared promise chain with a reserved start time: each call takes the next slot and sleeps on its own timer. No request then waits on a timer owned by another request.
+`getJson` uses manual redirects, cancels 3xx or opaque responses and fails with `OPEN_DATA_REDIRECT_REFUSED`. A start-time reservation spaces calls without sharing a request’s timer. The optional client identifier defaults off for browser callers. The MCP tools set a stable `User-Agent` unless the caller already supplied one. Keep publisher attribution, observed period, units, freshness and caveats in the result.
 
-### T2: open-data tools
+**Correct at the catalog.** The MCP wrapper rewrites OneMap to `free-api-key` and requires `ONEMAP_API_TOKEN` even for search. The resource calls `listOpenDataSources()` directly and returns `mixed-free`. The underlying search builder omits the credential and other routes describe a Bearer scheme. The profile still exempts search. Normalize the requirement and symbolic header in T2, remove the tool-specific rewrite, update the profile pin, then compare every surface and the guide. Keep the raw token host-only. Production acceptance of the token form remains unverified.
 
-`buildOpenDataTier2Specs` creates its client with `userAgent: 'agentic-gateway/0.1.0 (+https://github.com/huijoohwee/agentic-gateway)'`. It also applies data.gov.sg's published request limits, so a burst waits its turn or fails with `OPEN_DATA_RATE_LIMITED`. `gateway.open_data.onemap_query` has `requiredEnv: 'ONEMAP_API_TOKEN'` and sends the raw token as `Authorization` for every operation. `gateway.open_data.catalog` reports OneMap as `free-api-key`, and `gateway.open_data.build_request` marks every OneMap request as needing `ONEMAP_API_TOKEN`. The public Worker then offers 14 tools. OneMap tokens last three days, and renewal stays with the host. `connectors/open-data-catalog.mjs`, the `open-data/public-catalog` profile and the `gateway://open-data/sources` resource still describe search as keyless until P1b.
+**Consumer compatibility.** T3 still calls `fetch` with `redirect: 'error'`. Commerce imports the connector at a date before the [redirect compatibility change](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch). Reuse the manual refusal pattern, cancel the body and return `X402_REDIRECT_REFUSED`. Verify with synthetic responses only, then refresh the consumer pin separately. This path is independent of serving public data.
 
-### T3: payment-verification connector (P1b)
+### T4–T6 · What the build and release actually prove
 
-`dispatch` in `createX402VerifierGateway` sends `redirect: 'manual'` and fails a 300–399 or opaque redirect with `X402_REDIRECT_REFUSED` before reading the body. `agentic-commerce-os` bundles this connector into Workers on compatibility date 2026-08-26, so the fix belongs in the connector. The `commerce/a2a-x402` profile pins its revision, so both files change together in P1b.
+The managed build uses `cf` 1.1.0 and `@cloudflare/vite-plugin` 2.0.3. It loads the plugin’s Miniflare runtime with fixture-only outbound service. The integration workflow runs `npm test` followed by `node --test test/cloudflare-runtime.mjs`. The test replaces the version tag with a fixture SHA. A correct local `/healthz` result proves tag handling only.
 
-### T4: Worker configuration and adapter
+| Setting or check | Candidate at `570c829` | Cloudflare observation on 2026-12-31 |
+|---|---|---|
+| Worker | `agentic-gateway`, open-data only | Version 1, `448b63f8-9f6a-4387-9eac-7925932d714a`, created 2026-12-27 02:54 UTC, 100% of traffic |
+| Runtime | `2026-12-22`, `nodejs_compat` | `2026-12-11`, `nodejs_compat` |
+| Bindings | `ASSETS`, profile, open-data flag and `CF_VERSION_METADATA` | Assets and two text bindings, open-data profile, no secrets or version metadata |
+| Identity | Workflow tags the protected SHA. Adapter returns a lowercase 40-hex tag or null | No SHA tag. Historical attribution to `30bceb7` is unconfirmed by the version |
+| Exposure | workers.dev on, previews off, query strings redacted, traces sampled at 10% | workers.dev and previews enabled, logging enabled, tracing disabled |
+| Protocol | 14 tools, 4 publisher reads with fixtures, no OneMap, LTA or WhatsApp | No live data-plane call in this audit |
 
-| Setting | Value |
-|---|---|
-| `compatibilityDate`, `compatibilityFlags` | `2026-12-22`, `['nodejs_compat']`; `fetch_redirect_error` is on by default from that date |
-| `workersDev`, `previewUrls` | `true`, `false` |
-| `observability` | `enabled: true`, `redactQueryString: true`, `traces: { enabled: true, headSamplingRate: 0.1 }` |
-| `env.CF_VERSION_METADATA` | `bindings.versionMetadata()` |
+The manual workflow `.github/workflows/deploy-cloudflare-worker.yml` checks protected CI and the current main SHA, builds and calls the account verifier. It resolves an existing rollback version against the deployable list and the newest deployment at 100%. Upload uses `cf deploy --prebuilt --no-provision` with the commit tag. Keep version identity bound to the [metadata binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/).
 
-`tools/gateway-worker.mjs` passes `revision` to `createGatewayHandler` from `env.CF_VERSION_METADATA?.tag` when that tag is a 40-character lowercase hex SHA, and `null` otherwise. `/healthz` therefore reports the deployed commit.
+1. Current verification checks `/healthz` for the SHA, `/readyz`, `server/discover`, then a two-hour weather forecast and, on failure, SingStat business formations. An answer with a provider field can pass. If both calls encounter recognized rate limits or upstream 429/5xx responses, it logs `upstream_unavailable` and returns the same request count shape as success. The workflow prints a success message.
+2. Return separate identity and data verdicts. Require a valid attributed result, retain any failed primary check and mark double outage as pending. Resume only on recovery evidence within a fresh reservation. A publisher outage alone should neither declare success nor trigger repeated rollbacks. Keep the 24-request ceiling, 180-second retry window and six-minute step limit.
+3. For an actual regression, re-read the current traffic target before rollback. Stop on a concurrent deployment, split traffic or expired authority. The workflow currently checks API acceptance. Also verify the restored version, traffic, exposure settings and health before recording recovery. A predecessor without a SHA tag needs version evidence. Never derive rollback authority from this snapshot.
 
-### T5: runtime test
+### T7 · Static delivery and burst control
 
-`node --test test/cloudflare-runtime.mjs` builds with `tools/build-cloudflare-assets.mjs build`, then loads `.cloudflare/output/v1/workers/default` into Miniflare with the built `worker.config.json`. `dev.outboundService` answers every outbound request from fixtures and records it.
+Keep `runWorkerFirst: true` while testing. Prebuild only public HTML, icons, manifest, service worker and verified reference assets. Generate static `_headers` from the same header policy as the dynamic handler. Enforce CSP on production HTML, use Report-Only only during development and verify enforcement before promotion. Compare CSP, MIME, cache controls, service-worker scope, direct navigation and offline reload at both `/` and the Graph-owned `/agentic-gateway/`.
 
-| Case | Assertion |
-|---|---|
-| Surface | `/healthz`, `/readyz`, `/`, `/sw.js` return 200; `/__gateway-runtime/package.json` returns 404 |
-| Discovery | `server/discover`, `tools/list`, `resources/read` for each resource and `prompts/get` for each prompt succeed |
-| Data tools | `portal_query`, `corporate_lookup`, `realtime_environment` and `singstat_query` succeed against fixtures and send the client identifier |
-| Redirect | A 302 fixture yields `OPEN_DATA_REDIRECT_REFUSED` and one outbound request |
-| Exposure and release | No OneMap, LTA or WhatsApp tool is listed; `verifyGatewayDeployment` passes against the built Worker |
+Keep `/mcp`, health, readiness, profiles, gated presets and `/__gateway-runtime/*` under Worker control. Prefer excluding private files from directly addressable output. Do not enable selective routing until denied paths and both slash variants stay inaccessible. [Routing](https://developers.cloudflare.com/workers/static-assets/binding/), [static headers](https://developers.cloudflare.com/workers/static-assets/headers/) and [billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) differ between static responses and Worker-generated responses.
 
-The installed `cf` 1.1.0 and `@cloudflare/vite-plugin` 2.0.3 stay, and the test loads the `miniflare` that the plugin brings. `.github/workflows/integration.yml` runs the test after `npm test`. The test removes the `.cloudflare` output it created.
+The current limiter is per isolate. If bursts warrant it, evaluate a [rate limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) with a dedicated namespace, separate from shared assistant traffic. Treat it as approximate per location. Require a stable privacy-preserving key, avoid penalizing shared mobile networks and fail closed for affected reads when enforcement is required but unavailable. Never use the limiter for account-wide spend admission.
 
-### T6: deployment checks
+### T8 · Distinguish the operator connection from the public server
 
-The deploy step runs `cf deploy --prebuilt --no-provision --worker agentic-gateway --tag "$GITHUB_SHA" --message "agentic-gateway $GITHUB_SHA"`.
+[Cloudflare API MCP](https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/) is an upstream administrative service. Gateway’s public `POST /mcp` is an open-data server. Connecting to either one grants no rights on the other.
 
-`verifyGatewayDeployment` takes `revision` and checks, in order:
+| Surface | Available today | Proposed contract |
+|---|---|---|
+| Local resolver | `discoverProviderProfiles` reads 14 manifests without a Cloudflare entry | Add a single read profile to `connectors/profiles.json`. Show supported methods, locality, host requirements, source digest and missing facts without inspecting credentials |
+| Trusted host | `createHostedMcpGateway` binds one account at `https://mcp.cloudflare.com/mcp`. It supports `whoami`, `docs`, `search` and `execute` | Derive the read subset from one connector-owned policy. Require explicit provider selection for new clients. Preserve existing default only for compatible callers |
+| Opt-in MCP | `gateway.hosted_mcp.call_readonly` allows identity, documentation and schema lookup. An unbound Tier 2 host still lists the tool | Distinguish configured providers from available methods. Hide unavailable offers or explain the missing binding. Refuse `execute` and unlisted tools before reservation |
+| Public Worker | `open-data` profile only | No administrative endpoint, account credential or inherited Tier 2 binding |
+| WebMCP | `mcp/webmcp.mjs` exposes 10 offline open-data tools on a simulated supported client | Feature-detect, expose metadata through the existing profile tool only, dispose on abort. Use the reference browser when unsupported |
 
-1. `/healthz` returns 200 and its `revision` equals `revision`. A different revision is retried as temporary until the deadline.
-2. `/readyz` returns 200 and `server/discover` succeeds.
-3. `tools/call` on `gateway.open_data.realtime_environment` with `feed: 'two-hr-forecast'` and `limit: 1` succeeds. If it fails, `gateway.open_data.singstat_query` with `table: 'business_formations'` and `limit: 1` is tried.
-4. If both fail with `OPEN_DATA_HTTP_STATUS` for 429 or 5xx, the check logs `upstream_unavailable` and passes. Any other failure fails the deployment and triggers the existing rollback. Each data call may take 35 seconds.
+`search` reads the API schema. It cannot observe a deployment. The Cloudflare plugin used scoped GET requests through `execute` for this audit. This does not establish a working Gateway session. The trusted adapter binds the account argument to `execute` but accepts code. A one-call reservation cannot by itself constrain all operations inside that code. Do not expose it, allow an alternate self-hosted route to that provider, or infer read safety from a method name.
 
-`MAX_VERIFICATION_REQUESTS` stays 24. `resolveRollbackVersion` also takes `deployments` from `/accounts/{account}/workers/scripts/agentic-gateway/deployments` and requires that the newest deployment serves only the requested version at 100%.
+**Private evidence first.** Prefer a sanitized snapshot from the existing release owner. Project observation time, worker, version, traffic share, verified tag or unknown, binding types, previews, traces and separate cost and authorization verdicts. Exclude account IDs, contact details, bodies, keys and binding values. Treat 401/403 as unavailable, 429 as a wait, partial pagination as incomplete and stale or mixed traffic as ambiguous. Refresh once on a relevant event. Never retry a write from a read result.
 
-### T7: static asset build (P2)
+Only if snapshots prove insufficient, evaluate a host-reviewed fixed GET via `mcp/reviewed-api-tools.mjs`. Graph’s `mcp/openapi-import-runtime.js` emits non-executable drafts and blocks unsupported security requirements. Preserve that refusal. Require explicit host review, fixed account and script, recomputed source and operation digests, a short-lived exact reservation and a response allowlist before returning any output. Keep the profile disabled unless this contract is satisfied. Enforce the existing 32 KiB and 10-second limits. Require HTTP success **and** provider success. A returned body alone proves neither. No generic proxy or automatic OpenAPI import.
 
-`tools/build-cloudflare-assets.mjs` renders `/`, `/manifest.webmanifest`, `/sw.js`, the icons and the reference and preset indexes at build time through the existing `createGatewayHandler`, and writes them into the asset directory. It generates `_headers` from `buildSecurityHeaders`, so the policy has one source.
+### T9 · Two kinds of guidance, one owner for each
 
-`assets.runWorkerFirst` becomes `['/mcp', '/healthz', '/readyz', '/profiles', '/presets', '/presets/*', '/__gateway-runtime/*']`. Unmatched paths still reach the Worker. The Worker stops loading static files at startup. `tools/gateway-http.mjs` is at 560 lines, so the rendering export moves to a new `tools/gateway-static.mjs`.
+| Content | Authority | Delivery rule |
+|---|---|---|
+| Portable procedure or role | `agentic-skills` owns `catalog/skills.json`, `catalog/agents.json` and exact bodies | Gateway publishes `skill/<id>` and `agent/<id>` metadata. The host verifies the selected owner, revision, path and SHA-256 before loading a body |
+| Tool instructions | Gateway owns `skills/gateway-mcp`, `skills/open-data-research` and `skills/table-analysis` | `mcp/skills.mjs` selects guides by offered tools. Only `open-data-research` is eligible for the public profile |
+| Provider instructions | Cloudflare owns API semantics and product documentation | Link the official reference on demand. Keep CLI commands, account choices and secrets out of the portable catalog |
 
-For F6, `env.MCP_RATE_LIMIT` is `bindings.rateLimit({ namespace: '42001', simple: { limit: 120, period: 60 } })`, keyed by the canonical client address. The shared hosted-assistant range keeps its own in-memory bucket.
+1. **Select.** Extend `agentic-skills/skills/skill-selection/SKILL.md` only with reusable advice for distinguishing listed, locally verified, host-enabled and authorized capabilities. Give a missing-prerequisite reason and an offline alternative. Reuse `web-app` for device and offline checks and `adlc-closeout` for release evidence. Keep provider-specific instructions in Gateway’s existing `gateway-mcp` guide. Clarify there that enabling Tier 2 does not supply host bindings. Do not add a Cloudflare-branded portable skill or duplicate the plugin.
+2. **Publish.** Keep Skills’ protected `check → test → gateway-refresh` flow. Compare the latest first-parent change to both catalogs and their bodies, skip unchanged content, and rebuild through `tools/refresh-agentic-skills.mjs` and `tools/project-references.mjs`. Validate owner objects and browse links, then review the exact Gateway change. A new Skills commit alone changes no deployed catalog.
+3. **Serve.** Today `mcp/server.mjs` disables the filesystem store whenever `readPackageText` is present. Preserve that safe default. Add an explicit immutable guide manifest to the existing asset build, generated from `skills/open-data-research/SKILL.md` and `skills/open-data-research/references/sg-public-catalog.md`. Together they are 4,864 bytes. Bind URI, size and SHA-256 to the build. Extend the same store with an injected bounded reader. Never enumerate the filesystem on edge.
+4. **Read.** Advertise `io.modelcontextprotocol/skills` only on a compatible modern session with a valid manifest and matching offered tool. Compare `skills/list` and `skills/get` with local output. Fetch only the requested `skill://` resource, check bytes before returning Markdown and deny unknown, encoded or escaping paths. Fail closed on mismatch. Keep the legacy handshake, unbound readers, WebMCP and private tables unchanged.
+5. **Offline.** The reference browser caches allowlisted public assets. A pinned entry can be visible while its instructions are unavailable locally. Label that state, preserve the last verified snapshot with its revision, and never cache credentials, MCP replies or private tool results. Update the index, browse file and pin as one set. Reject mixed versions during service-worker activation.
 
-### Ecosystem contract
+**Refresh the invocation metadata first.** Gateway’s reference pin at `3267194` and its installed OS at `bbbbe07` differ. A scratch rebuild against the installed revision took matching portable descriptors from 2/12 to 6/12, including four more skills, without changing Skills. The newer command catalog supports query search (E13). It adds the query binding to the catalog and both skill and role discovery accept a query. Review and regenerate the existing projection before adding guidance. Require a match for the declared OS subset only. The remaining six entries are discoverable references, with no implied local installation.
 
-| Participant / job | Value exchange / payer | Native owner | Interface / authority | Evidence / gap | Cost, privacy and exit |
-|---|---|---|---|---|---|
-| Agent or person | Public data / none | T1–T4 | Anonymous read-only `/mcp` | Live tools failing | Disconnect the client |
-| Commerce owner | x402 verification / none | `agentic-commerce-os` `src/domain/x402-qualification-and-gateway.ts` | `connectors/x402-facilitator` | Pinned at `d6ddb5c` | Restore prior pin |
-| Pages publisher | Static reference page / none | `agentic-graph` `scripts/production-gateway.mjs` | `tools/build-pages.mjs` output | Live page at `dc6a6a9` | Unchanged |
-| Launch board | Open-data and messaging modules / none | `msme-launch` `owners.json` | Pinned source | Pinned at `f0fa71b` | Restore prior pin |
-| Local store | Durable message turns / none | `agentic-database` `src/message-store.mjs` | `MessageTurnStore` | Local SQLite only | Unchanged |
-| Hosting provider | Compute and assets / none on Free | Cloudflare | Worker, Static Assets | Deployed `30bceb7` | Delete the Worker |
-| Data publishers | Public data / none | data.gov.sg, SingStat, OneMap, LTA | HTTPS JSON | Observed 2026-12-30 | Remove the source |
+**Close the role discovery gap.** In the core profile, `gateway.references.list` returns `agent/code-reviewer` when filtered by owner but rejects `kind: "agent"`. Align the schema with the existing reference kinds and test the role → required skill → role round trip in MCP and the PWA. Keep `gateway.references.get` metadata-only without a verified owner reader. This does not expand the public open-data tool set.
 
-Dependency order: T1, then T2, then T4, then T5 and T6. T3 follows in P1b and T7 in P2. No cycle is introduced.
+### T10 · Release admission
+
+`verifyGatewayFreePlan` binds the receipt bytes, digest, revision, account inventory and request allowance. Its v1 form requires a zero cap. Its v2 path explicitly accepts `accountHardCapUsd: null` and `overagesEnabled: true` for measured R2 within the margin. The test suite positively asserts this behavior. The Gateway Worker itself has no R2 binding. Account exposure can still exist elsewhere.
+
+**Required change.** Retain the current verifier and OS allowance functions. Reject any result that cannot demonstrate the operator’s stricter policy before upload. Require fresh provider-backed evidence across applicable meters, remaining headroom after in-flight reservations and verification, a hard zero cap, quota denial, and no overages, paid plans, upgrades or add-ons. A digest verifies bytes. It cannot establish who observed the limits. Bind the source and scope of each observation and recheck on drift.
+
+Cloudflare’s [spending controls](https://developers.cloudflare.com/billing/manage/spend-management/) apply by product. Enforcement can lag, and a Workers policy excludes R2. The plugin’s spend-policy read failed with HTTP 403. Billing Read would allow policy inspection. The other cost evidence would still be required. Keep release blocked until the complete requirement is satisfied. Do not request broader write access or change plans.
+
+### Ecosystem contract and related owners
+
+| Owner and inspected revision | Observed integration or gap | Minimum change and acceptance |
+|---|---|---|
+| `agentic-os@28fe7788044c` | `runtime/adapters/cloudflare-worker.js` routes an origin match to the host service binding and otherwise can use public fetch. `cloudflare-config.js` supplies optional host configuration | Keep reusable admission and routing here. Offer an explicit private-only requirement for consumers that must fail without a binding. Test absent, mismatched and correct service with a public-fetch spy |
+| `agentic-graph@b5bf0eb7eaa7` | `scripts/agentic-gateway-source.json` pins Gateway `14433b0` for Pages, while `canvas/package.json` pins `2ba5356` for code. Static references omit accounting-review, presentation and skill-selection, and carry older build-prd-agentic bytes | Validate the manifest and pinned reference digests in `scripts/production-gateway.mjs`. Refresh each pin only for its own contract. Test deep links and offline dependencies at the subpath |
+| Same Graph owner | `cloudflareAiGatewayMcpApiDocs.ts` documents a specialized AI Gateway log server and inference endpoints. Graph also owns `agentic-mcp` and `agentic-payment` | Label AI log inspection, inference, Graph control and Gateway public data separately. Show the generic provider profile from Gateway. Never route account logs, bodies or inference through public data tools |
+| Same Graph owner | `agentic-storage` settings show `2026-05-07` without flags. `storageOAuthProviders.ts` still uses redirect error mode. Storage binds D1, R2 and a room object | Test the sign-in transport on its exact runtime with fixtures. Reuse the portable refusal approach. Keep storage, room authorization and identity outside Gateway |
+| `agentic-canvas-os@e528562e2621` | `wrangler.jsonc` names `AGENTIC_OS_MCP_SERVICE`. Deployed dev settings show `KNOWGRPH_MCP_SERVICE` targeting `agentic-mcp-dev` and workers.dev enabled | Compare the actual running adapter with the intended binding before any cutover. Test private service routing and explicit failure. Review dev exposure with its owner, preserve state and migration history |
+| `agentic-commerce-os@45b95770c507` | `src/domain/x402-qualification-and-gateway.ts` consumes Gateway `656f6f3`. Production settings show `2026-08-26` and version metadata | Adopt T3 after V4, compare deployment identity and independently prove readiness. Keep settlement out of the audit |
+| `msme-launch@d6b2d3aa342e` | `owners.json` pins Gateway `f8e7a84`. `scripts/import-venues.mjs` reads the catalog directly. Pages metadata shows source `bdf6f3e0242d` | Replay the fixture import on the corrected pin, preserve attribution and compare the served release separately |
+| `agentic-database@50ef62225126` | `src/message-store.mjs` owns the local store. No hosted turn store is bound on Gateway | Retain local message replay. Require a separate state, retention, cost and recovery decision before edge persistence |
+
+On 30 December the prior record also raised Graph chat-proxy access, room headers, payment authorization, site headers, Canvas credential exposure and Commerce readiness. These are **historical follow-ups** for the named owners. Settings cannot confirm current user-facing behavior or key validity. No endpoint, payment, login or credential was probed. Review under each owner’s workflow before wider exposure.
 
 ### Invocation Register
 
-| Route | Kind | Owner | Typed arguments | Trust boundary | Token cost |
-|---|---|---|---|---|---|
-| `gateway.open_data.portal_query`, `corporate_lookup`, `realtime_environment`, `singstat_query` | Existing tool identities | T2 | Unchanged | read, public data | 0 |
-| `gateway.open_data.onemap_query` | Existing tool identity | T2 | Unchanged | read, host token required | 0 |
-| `/healthz` | Existing HTTP route | T4 | None | read, public | 0 |
+| Route or identity | Owner and inputs | Boundary and result |
+|---|---|---|
+| `/skill.discover`, `/agent.discover`, `/skill.load`, `/agent.load` | OS catalog with `@skill:` or `@agent:`, and `@query:` for supported discovery revisions | Offline metadata or a verified selected body. Existing `#` semantics stay with the OS dictionary |
+| `gateway.profiles.discover`, `gateway.profiles.list`, `gateway.tools.recommend` | Gateway, host facts or query | Offline metadata, 0 model tokens, no authority |
+| `gateway.hosted_mcp.call_readonly` | T8, provider, tool and validated arguments | Private opt-in. Cloudflare `whoami`, `docs` and `search` only. One expiring grant for the exact effect with `providerHardCapUsd: 0`, no retries |
+| `gateway.references.list`, `gateway.references.get` | T9, kind, owner, query or ID | Core or presets profile. Digest verification and optional owner-gated body, no execution |
+| `POST /mcp`, `server/discover`, `tools/list`, `tools/call` | T4, typed protocol headers and payload | Public open-data only on the Worker. No administrative method |
+| `gateway.open_data.catalog`, `build_request`, `portal_query`, `corporate_lookup`, `realtime_environment`, `singstat_query`, `onemap_query` | T2, names share the `gateway.open_data.` prefix | Offline metadata or read from a named source. OneMap excluded without a token |
+| `skills/list`, `skills/get`, `resources/read` | T9, an eligible URI where required | Proposed verified guide on edge. Existing modern Node operations remain the owner |
+| `/healthz`, `/readyz`, `/references/index.json`, `/references/pin.json`, `/references/browse.json` | T4, ordinary GET | Public version, checks and reference metadata only |
 
-No `/`, `#` or `@` route and no new tool is added.
-
-### Quality attributes
-
-| Attribute | Scenario | Pattern | Validation |
-|---|---|---|---|
-| Security | A source redirects to another host | Redirect refused, never followed | V1, V4 |
-| Security | A credentialed tool is exposed publicly | No secret bound; credentialed tools hidden | V3, V9 |
-| Privacy | Query strings reach logs | `redactQueryString` | V9 |
-| Cost | Hosting spend appears | Existing Free-plan gate unchanged | V10 |
-| Reliability | Runtime differs from Node | Runtime test on the built Worker | V5, V6 |
-| Reliability | A data publisher is down | Second publisher tried; outage logged | V7 |
-| Recovery | A bad release is deployed | Rollback to the previously live version | V8 |
-| Device reach | Browser, edge or Node host | Portable connectors with no `node:` import | V10 |
-| Cost of use | Any invocation | No model in the path; TCO in ADR-6 | V5, V10 |
-
-Untrusted content: publisher responses are data and are projected through the existing catalog. Human gates are the operator who authorizes each deployment and the independent evaluator.
+No new slash command, `@` mention, `#` alias or executable tool is proposed for the MVP. Resolve existing invocation tokens via the pinned OS dictionaries. The browser, CLI and MCP clients share the same definitions. Treat provider content and Markdown as untrusted data. Discovery and reads consume zero model tokens. Network allowance is a separate gate.
 
 ### Flows
 
-| Feature | User journey | Workflow | Data flow | Harness | Topology |
-|---|---|---|---|---|---|
-| F1 | JRN-1 | WFL-1 | DAT-1 | N/A: no model | TOP-1 |
-| F2 | JRN-1 | WFL-1 | DAT-1 | N/A: no model | TOP-1 |
-| F3 | N/A: operator check | WFL-1 | DAT-1 | N/A: no model | TOP-1 |
-| F4 | N/A: operator check | WFL-1 | DAT-1 | N/A: no model | TOP-1 |
-| F5 | JRN-1 | WFL-1 | N/A: static bytes only | N/A: no model | TOP-1 |
-| F6 | N/A: traffic guard | WFL-1 | N/A: no data change | N/A: no model | TOP-1 |
+DAT-1 covers the guide selection and data read in JRN-1. No feature runs an agent harness or model loop, so orchestration diagrams are inapplicable. F8 has no active flow.
 
-**Diagram JRN-1** · Class: Journey stage map · Notation: flowchart LR · Surface: local SVG · Version: 1 — 2026-12-30
-**Caption:** An agent connects, picks an offered data tool and receives public data with its source.
+| Feature | Journey | Workflow | Data flow | Topology |
+|---|---|---|---|---|
+| F1, F2, F9, F10 | JRN-1 | WFL-1 | DAT-1 | TOP-1 |
+| F3, F4, F11 | Operator gate | WFL-1 | Release evidence only | TOP-1 |
+| F5, F6, F7 | JRN-1 | WFL-1 | Reference bytes or traffic verdict | TOP-1 |
+
+**JRN-1 · Journey.** The user can complete discovery offline and see what a live read would require.
 
 ```mermaid
 flowchart LR
-  connect["Connect agent<br/>Stage · Entry"]
-  choose["Choose tool<br/>Stage · Default"]
-  read["Read data<br/>Stage · Agent"]
-  use["Use sourced data<br/>Stage · Outcome"]
-  connect -->|"discover"| choose
-  choose -->|"call"| read
-  read -->|"records"| use
+  find["Find capability"] --> check{"Host ready?"}
+  check -->|No| help["Show missing proof and offline guide"]
+  check -->|Yes| select["Select verified guide"]
+  select -->|Admitted read| result["Source, date and result"]
 ```
 
-**Diagram WFL-1** · Class: User workflow · Notation: flowchart LR · Surface: local SVG · Version: 1 — 2026-12-30
-**Caption:** A candidate is proven on the hosting runtime, deployed with its revision, and checked with a data call.
+**WFL-1 · Release workflow.** Unknown cost or drift stops promotion. Verification records which layer passed.
 
 ```mermaid
 flowchart LR
-  candidate["Candidate<br/>Producer · Input"]
-  runtime["Runtime test<br/>Router · Function"]
-  deploy["Deploy workflow<br/>Gateway · Service"]
-  worker["Hosted gateway<br/>Gateway · Service"]
-  source["Data publisher<br/>Producer · Service"]
-  candidate -->|"1 · build"| runtime
-  runtime -->|"2 · pass"| deploy
-  deploy -->|"3 · tagged version"| worker
-  worker -->|"4 · data read"| source
-  source -->|"5 · records"| worker
-  worker -->|"6 · revision and result"| deploy
+  source["Owner revision"] --> fixtures["Build and fixtures"]
+  fixtures --> gate{"CI, grant, cap and headroom?"}
+  gate -->|No| hold["Hold and record reason"]
+  gate -->|Yes| upload["Deploy tagged build"]
+  upload --> verify["Verify version, settings and data"]
+  verify -->|Pending or drift| hold
 ```
 
-**Diagram DAT-1** · Class: Data flow · Notation: flowchart LR · Surface: local SVG · Version: 1 — 2026-12-30
-**Caption:** A tool call becomes one identified request; redirects are refused and replies are projected.
+**DAT-1 · Data flow.** Client and guide have separate trust checks. Neither one supplies account authority.
 
 ```mermaid
 flowchart LR
-  call["Tool call<br/>Producer · Input"]
-  client["Data client<br/>Router · Function"]
-  refused["Refusal<br/>Consumer · Output"]
-  records["Projected records<br/>Consumer · Output"]
-  call -->|"typed fields"| client
-  client -->|"redirect"| refused
-  client -->|"bounded reply"| records
+  host["Host"] -->|URI| guide["Verified guide"]
+  host -->|Typed fields| client["Data client"]
+  client -->|Redirect| stop["Refuse"]
+  client -->|Bounded reply| data["Attributed result"]
 ```
 
-**Diagram TOP-1** · Class: Runtime topology · Notation: flowchart TB · Surface: local SVG · Version: 1 — 2026-12-30
-**Caption:** The public gateway holds no secret and reads only allowlisted publishers.
+**TOP-1 · Proposed runtime topology.** Static references, hosted instructions and account evidence have different readers.
 
 ```mermaid
 flowchart TB
-  subgraph edge["Hosting boundary · Workers Free · global edge"]
-    assets["Static assets<br/>Store · Service"]
-    gateway["Gateway Worker<br/>Gateway · Service"]
-    gateway -->|"sync binding"| assets
+  subgraph sources["Source owners"]
+    skills["Portable Skills"] -->|Pinned metadata| build["Gateway build"]
+    guides["Gateway guides"] -->|Selected bytes| build
   end
-  subgraph publishers["External publisher boundary · read only"]
-    data["Public data APIs<br/>Producer · Service"]
+  subgraph delivery["Public delivery"]
+    worker["Open-data Worker"] -->|Read| assets["Verified assets"]
+    pages["Graph Pages mirror"]
   end
-  subgraph consumers["Consumer boundary · separate repositories"]
-    commerce["Commerce owner<br/>Consumer · Service"]
+  subgraph local["Device and trusted host"]
+    app["Offline browser"]
+    ops["Private operator"]
   end
-  gateway -->|"sync HTTPS"| data
-  commerce -->|"pinned connector source"| gateway
+  build -->|Separate adoption| pages
+  build -->|Gated release| worker
+  pages -->|Static index| app
+  ops -->|Scoped observation| api["Cloudflare API"]
+  worker -->|Allowlisted read| publisher["Public publisher"]
 ```
 
-| Diagram | Class | Notation | Surface | Projects | Nodes | Edges | Clusters | Version |
-|---|---|---|---|---|---|---|---|---|
-| JRN-1 | Journey stage map | flowchart LR | local SVG | yes | 4 | 3 | 0 | 1 |
-| WFL-1 | User workflow | flowchart LR | local SVG | yes | 5 | 6 | 0 | 1 |
-| DAT-1 | Data flow | flowchart LR | local SVG | yes | 4 | 3 | 0 | 1 |
-| TOP-1 | Runtime topology | flowchart TB | local SVG | yes | 4 | 3 | 3 | 1 |
+| ID | Class | Notation | Surface | Nodes | Edges | Clusters | Version / date |
+|---|---|---|---|---|---|---|---|
+| JRN-1 | Journey stage map | flowchart LR | local SVG | 5 | 4 | 0 | 2 / 2026-12-31 |
+| WFL-1 | User workflow | flowchart LR | local SVG | 6 | 6 | 0 | 2 / 2026-12-31 |
+| DAT-1 | Data flow | flowchart LR | local SVG | 5 | 4 | 0 | 2 / 2026-12-31 |
+| TOP-1 | Runtime topology | flowchart TB | local SVG | 10 | 8 | 3 | 2 / 2026-12-31 |
 
 ### Deploy Boundary Register
 
-| Boundary | From lane | To lane | Evidence Reference | Operator instruction | Rollback statement | State |
+| Boundary | From lane | To lane | Evidence required | Instruction | Recovery | State |
 |---|---|---|---|---|---|---|
-| Source promotion | Authoring | Mirror | V6 and V10 on the exact candidate | none | Protected revert to the prior revision | closed |
-| Worker deployment | Mirror | Delivery | Released revision, fresh billing receipt, live rollback version | none | Restore the previously live version | closed |
-| Consumer adoption | Mirror | Delivery | Consumer checks on the released pin | none | Restore the prior consumer pin | closed |
-| Related repository repairs | Authoring | Delivery | Each owner's own record | none | Owned by each repository | closed |
+| Source promotion | Authoring | Mirror | Independent review and green exact-head CI | None | Protected revert | closed |
+| Worker deployment | Mirror | Delivery | Protected push, V18, live predecessor and scoped authority | None | Verified exact predecessor | closed |
+| Owner or consumer adoption | Mirror | Delivery | Exact pins and native checks | None | Restore prior verified set | closed |
+| Provider changes | Authoring | Delivery | Separate owner decision and account evidence | None | Owner-specific recovery | closed |
 
 ## ADR — reference implementation
 
-### ADR-1: Refuse redirects inside the connectors
+### ADR-1 through ADR-6 · Retained decisions
 
-**Status:** Accepted for local implementation. **Date:** 2026-12-30.
+Decisions from 2026-12-30 are scoped to the local candidate. ADR-5 remains proposed. Re-evaluate when a consumer changes runtime, publisher requirements change or measured CPU exceeds budget.
 
-Constraints: $0 spend, no new runtime dependency, one connector source for browser, edge and Node, and no followed redirect.
-
-| Candidate | Disposition | Comparison |
-|---|---|---|
-| `redirect: 'manual'` and refuse 3xx in T1 and T3 | pass | Works on every compatibility date and for consumers |
-| Only enable `fetch_redirect_error` on the gateway Worker | fail-portability | Consumers on older dates still fail |
-| Follow redirects and recheck the final origin | fail-safety | Sends the request to an unchecked host first |
-| FOSS alternative: Node `http` client | fail-portability | Does not run in browsers |
-
-Decision: T1 and, in P1b, T3 refuse redirects themselves, and T4 also moves to 2026-12-22 so the remaining connectors work on this Worker. Consequence: redirect failures get their own codes. Recovery: revert T1 and T3. Revisit when another connector is embedded in a Worker on an older date.
-
-### ADR-2: Require the OneMap token for search
-
-**Status:** Accepted for local implementation. **Date:** 2026-12-30.
-
-| Candidate | Disposition | Comparison |
-|---|---|---|
-| Require `ONEMAP_API_TOKEN` and hide the tool without it | pass | Matches OneMap's documentation and the existing LTA pattern |
-| Bind a token on the public Worker | fail-authority | Anonymous callers would spend a personal token that expires in three days |
-| Keep advertising keyless search | fail-correctness | The source answers 401 |
-| FOSS alternative: existing OSM connector | pass, FOSS alternative | Covers businesses and streets, without OneMap address search |
-
-Decision: apply T2. Consequence: the public Worker offers 14 tools. Recovery: revert T2. Revisit if OneMap restores keyless search.
-
-### ADR-3: Prove the built Worker on its runtime
-
-**Status:** Accepted for local implementation. **Date:** 2026-12-30.
-
-| Candidate | Disposition | Comparison |
-|---|---|---|
-| Miniflare test on the build output plus a post-deploy data call | pass | Catches runtime differences before and after upload |
-| Keep Node-only tests | fail-evidence | Missed the live failure |
-| Vitest Workers pool | pass, heavier | Adds a second test framework |
-| Preview deployment per pull request | fail-authority | Gives pull requests deploy credentials |
-
-Decision: T5 runs in the integration gate and T6 calls a data tool after deployment. Consequence: the gate takes longer and the test relies on the plugin's `miniflare`. Recovery: remove the test and the extra check. Revisit if the gate exceeds its 10-minute timeout.
-
-### ADR-4: Identify releases and limit exposure
-
-**Status:** Accepted for local implementation. **Date:** 2026-12-30.
-
-| Candidate | Disposition | Comparison |
-|---|---|---|
-| Version tag with the commit SHA, sampled traces, previews off | pass | Uses built-in platform features |
-| Bake the SHA into a text binding | pass, alternative | Changes configuration on every build |
-| Leave revision unset | fail-evidence | The live revision cannot be confirmed |
-| Custom domain on `airvio.co` now | deferred | Needs a routing decision with the Pages owner |
-
-Decision: apply T4 and T6. Consequence: the rollback input must be the live version. Recovery: revert T4 and T6. Revisit when the gateway moves to a custom domain.
-
-### ADR-5: Serve static files directly
-
-**Status:** Proposed. **Date:** 2026-12-30.
-
-| Candidate | Disposition | Comparison |
-|---|---|---|
-| Prebuild files and serve them as Static Assets | pass | Asset requests are free and use no Worker processor time |
-| Workers Cache | fail-cost | Charges every request, including static assets |
-| Keep `runWorkerFirst: true` | fail-budget | Cold requests use up to 51 ms |
-| Workers Paid | fail-cost | Forbidden by fleet policy |
-
-Decision: T7 in P2. Consequence: static responses no longer pass through the Worker, so `_headers` must carry the same policy. Recovery: restore `runWorkerFirst: true`. Revisit if V13 still misses its target.
-
-### ADR-6: Keep the gateway stateless and native
-
-**Status:** Accepted for local implementation. **Date:** 2026-12-30.
-
-| Candidate | Disposition | Comparison |
-|---|---|---|
-| Existing stateless Worker and native MCP server | pass | No runtime dependency and no stored state |
-| Agents SDK `createMcpHandler` | fail-policy | Adds a runtime dependency and an external agent SDK |
-| SQLite Durable Object for message turns | deferred | Free within 100,000 requests a day, but messaging is off on the Worker |
-| K2 event stream | fail-cost | Requires Workers Paid |
-| Queues | deferred | Free up to 10,000 operations a day; no current need |
-
-Decision: no new storage or SDK. Consequence: message turns stay on a local host. Recovery: none needed. Revisit when a product needs hosted messaging.
-
-| TCO dimension | Workers Free | Workers Paid | Local Node host |
+| ID | Decision and reason | Alternative and trade-off | Recovery |
 |---|---|---|---|
-| Provider cost | $0 | Monthly fee plus usage | $0 |
-| Infra and egress | Included | Included | Operator's device |
-| Token cost | $0 | $0 | $0 |
-| Ops burden | Low | Low | Medium |
-| Vendor risk | Medium | High | Low |
+| ADR-1 | Refuse redirects inside T1 and proposed T3 across runtimes | A compatibility flag on Gateway alone leaves embedded callers on older dates | Disable affected route and restore tested connector |
+| ADR-2 | Require OneMap token and omit unbound search | Anonymous use of a shared credential is out of scope. The existing OSM street and business lookup covers only part of this need | Keep search unavailable until the contract is verified |
+| ADR-3 | Exercise built output with Miniflare and check live identity and data after an admitted release | Node tests alone missed runtime differences. Preview uploads add authority and cost | Hold promotion on failed runtime checks |
+| ADR-4 | Tag versions, disable previews and sample redacted traces subject to cost proof | A hardcoded version binding duplicates release metadata. A custom domain needs a routing owner | Restore approved exposure settings and re-read provider state |
+| ADR-5 | Prebuild public files only after header and private-path tests | Cache inside a Worker still invokes the script. Static delivery cannot fix dynamic MCP CPU | Restore Worker-first routing |
+| ADR-6 | Keep the public Worker stateless with native MCP and local turns | A second SDK, Durable Objects, KV, D1, R2, Queues, Workflows or an event stream adds lifecycle and cost work without a demonstrated requirement | Keep existing local store and no provider migration |
+
+| Deployment model | Provider and model cost | Operating burden and decision |
+|---|---|---|
+| Local stdio or offline browser | $0 provider calls for local discovery and fixtures, no inference | Uses the existing device. Measure setup and support time first |
+| Static mirror | Actual account cost unknown, no inference | Requires pin, CSP and cache validation on adoption |
+| Hosted edge | Actual account cost unknown, no inference | Requires ongoing headroom, logging, publisher and rollback checks. Blocked under V18 |
+| Paid or overage-enabled hosting | Ineligible regardless of current usage | Excluded from the MVP |
+
+### ADR-7 through ADR-9 · Proposed on 2026-12-31
+
+| ID | Decision and reason | Rejected or deferred | Rollback and revisit |
+|---|---|---|---|
+| ADR-7 | Present one offline profile and a redacted release snapshot through existing owners. Host grants remain per effect | Arbitrary code, a generic proxy, exposing the operator plugin or an additional public server would expand authority. [Service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/) fit existing private Worker calls only | Remove profile projection, keep host disabled. Revisit fixed GET only if a snapshot cannot answer a repeated task |
+| ADR-8 | Use the existing skill store with an explicit manifest and pinned portable references. Eager metadata, lazy bodies | Copying the whole portable catalog into an MCP skill store loses owner and eligibility boundaries. Node filesystem access is an unsuitable package contract | Withdraw the extension and restore the prior verified index. Revisit for a second eligible guide |
+| ADR-9 | Require strict cost proof and separate identity, data and recovery receipts. Unknown means blocked | Neither allowance margin nor product-wide alerts meet the operator’s requirement. An outage is a distinct observation | Retain the last safe release, keep upload disabled. Reopen only with current evidence |
 
 ## MVP
 
-**Projects:** F1–F4, T1–T6 and ADR-1–ADR-4 and ADR-6 at `portable-capability-gateway-cloudflare@0.2.0`.
+**Scope at `portable-capability-gateway-cloudflare@0.3.0`.** The smallest useful release lets an operator inspect availability offline and lets the host show a verified guide beside the eligible tool. Resolve release blockers before any production effect. F1–F4 have local evidence for the existing behavior. New criteria stay open.
 
-| Feature | VCC | Evidence Reference | Local rung | Delivered rung |
+| Workstream | Criteria | Evidence | Local rung | Delivered rung |
 |---|---|---|---|---|
-| F1 | V1, V2 | E1, E2, E3 | dev-proven | undocumented |
-| F1 | V4 | None yet | spec-complete | undocumented |
-| F2 | V3 | E2 | dev-proven | undocumented |
-| F3 | V5, V6, V7 | E3, E4 | dev-proven | undocumented |
-| F4 | V8, V9 | E3, E4, E5 | dev-proven | undocumented |
-| F1–F4 | V10 | E6 | dev-proven | undocumented |
-
-### Demo skeleton
-
-| Feature (90 s each) | Hook 10 s | Probe 15 s | Reveal 25 s | Domain action 30 s | Close 10 s |
-|---|---|---|---|---|---|
-| F1 | Weather lookup failed | Ask for the forecast | V2: the request is identified and data returns | Send a redirecting fixture | Redirects stay refused |
-| F2 | A tool that cannot answer | List the offered tools | V3: the map tool is hidden without a token | Add a fixture token and search | Offered tools can answer |
-| F3 | Green checks, broken data | Run the runtime test | V5: every data tool passes on the runtime | Break the fixture and watch it fail | Checks cover data |
-| F4 | Which version is live? | Read health | V7: the revision matches the release | Offer a stale rollback target | Releases are identifiable |
-
-These beats are planned; no timed demonstration has run. Domain object: a public-data read. The maturity rubric is unassessed until P3.
+| Existing public reads and built configuration | V1, V2, V5, local V6, V9, V10 | E1–E6 | dev-proven | undocumented |
+| Catalog, embedded reads and release proof | V3, V4, V7, V8 | E2, E4, E8 show gaps | spec-complete | undocumented |
+| Profile, guide, cost admission and private evidence | V15–V19 | E4, E7–E13 establish baseline | spec-complete | undocumented |
+| Static delivery, throttling and observation | V11–V14 | Historical CPU only | spec-complete | undocumented |
 
 ### Roadmap
 
-| Phase / outcome | Pain evidence / rank | Reuse / new delta / owner | Prerequisite / exit VCC | Bounds / wait condition | Stop, recovery / next check |
-|---|---|---|---|---|---|
-| P1 working data path | PAIN1–PAIN4, reproduced / 1 | T1–T6 / Integration Engineering | Admitted lane / V1–V10 | 150 min, 60,000 B, 0 new modules, 70k tokens, $0 | Stop on external request in checks; revert lane; review candidate |
-| P1b pinned profiles and tooling | PAIN1, PAIN2 / 2 | T3, catalog, `package.json`, `README.md`, `docs/MCP.md` / Integration Engineering | `stripe` lane closed / V4 | 60 min, 20,000 B, $0 | Revert lane |
-| P2 static serving and limits | PAIN5, PAIN6, measured / 2 | T4, T7 / Integration Engineering | P1 released / V11, V12 | 150 min, 50,000 B, 1 new module, $0 | Header mismatch: keep gateway-first serving |
-| P3 deployment and observation | PAIN1, PAIN5 / 3 | Existing deploy workflow / Release Engineering | P1 released, fresh receipt, operator authority / V13, V14 | Wait for operator authority; observe 7 days | Restore previous version |
-| P4 fleet repairs | PAIN7, observed / 4 | Each owner's surface / each owner | Each owner's record | Wait for each owner | Owned by each repository |
-| P5 hosted messaging | PAIN8, unvalidated / 5 | Existing turn-store contract on durable edge storage / Integration Engineering | A product needing hosted messaging | Wait for that need | Do not build |
+With no validated buyer demand, prioritize observed release risks, then reuse of tested code. Each phase has a $0 ceiling and an advisory cap of 40,000 authoring tokens. Load guides and provider adapters only on demand. Estimates are active minutes, followed by maximum minutes, changed UTF-8 bytes and new runtime modules. Each authorized implementation uses its own owner lane. Keep every file below 600 lines and each chunk below 500,000 bytes. No new runtime dependency, paid feature, model token requirement or always-loaded prompt growth. Refresh estimates on drift. Stop after two alignment cycles without fewer blockers, with three cycles maximum.
 
-P3 may run after P1 without waiting for P2. F7 and F8 remain Won't (this increment).
+| Order | Outcome and owner | Reuse and prerequisite | ETA / caps | Exit and failure action |
+|---|---|---|---|---|
+| P0 · Must | F11, F3, F4 · Gateway release | Extend T10 before T6. Emit the T8 snapshot from the release owner | 75 / 120 min, 28 kB, 0 | V7, V8, V18, V19. Block upload or mark missing data pending |
+| P1 · Must | F1, F2 · Gateway data | Reconcile T2. Repair T3 separately with Commerce fixtures | 60 / 100 min, 22 kB, 0 | V1–V5. Hide unavailable routes, retain prior consumer pin |
+| P1a · Must | F9 · Gateway discovery | T8 can proceed offline without P0. Use existing resolver, read allowlist and guide | 50 / 80 min, 18 kB, 0 | V15. Revert the projection if it grants access or duplicates policy |
+| P1b · Must | F10 · Gateway guide | After V3, add manifest and injected reader to T7 and T9. Test in T5 | 75 / 120 min, 26 kB, 0 | V5, V6, V9, V10, V16. Leave extension absent on failure |
+| P1c · Should | F7 · Gateway first, then Skills and consumers | Align OS projection and role filter. Reuse Skills refresh only for portable changes. Each consumer checks a protected pin | 40 / 65 min, 12 kB, 0 per owner | V17. Stop at first mismatch and retain last coherent pin set |
+| P2 · Should | F5, F6 · Gateway host | Only on measured need, independently of account integration | 100 / 150 min, 40 kB, 1 | V11, V12. Restore Worker-first delivery and current limiter |
+| P3 · Wait | Authorized release and observation · Release Engineering | P0, P1, P1a, P1b, independent review, green protected checks, authority and current proof | Wait for evidence change. Recheck once on that event | V7–V10, V13, V14, V18. Verify rollback on regression |
+
+F8 stays deferred. The P0 tests and offline design can proceed while live release is blocked. A portable guide edit does not wait on an edge deployment, and no downstream adoption is implicit.
+
+### Demo skeleton
+
+| Feature | Hook 10 s | Probe 15 s | Reveal 25 s | Domain action 30 s | Close 10 s |
+|---|---|---|---|---|---|
+| F9 | Find the provider offline | Inspect host facts | See three permitted reads | Try an unbound fixture | Zero dispatches |
+| F10 | Ask how to use a data tool | List skills | Open the public guide | Verify file and fixture result | Source and digest match |
+| F11 | Inspect a release | Select a metered receipt | See missing cap | Check upload counter | Zero writes |
+
+These are planned demonstrations. No timed trial or independent maturity assessment has run. The domain object is one attributed public-data result with its selected guide and source revision.
 
 ## GTM
 
-**Projects:** the MVP slice and PAIN1–PAIN4 at `portable-capability-gateway-cloudflare@0.2.0`.
+**Pilot at `portable-capability-gateway-cloudflare@0.3.0`.** Start with the operator and existing public-data users, then test with a small-business researcher using a mobile assistant. The local reference browser and an existing host are the lowest-cost entry points. No new distribution service is required.
 
-| Stream | Segment exists now | Distance to first dollar | Mechanism | Demand | Collected revenue |
-|---|---|---|---|---|---|
-| S1 Free public-data tools that lead to the existing small-business assistant | Operator only | 1 | no | no | none |
-| S2 Hosted data setup for small businesses | Unverified | 2 | no | no | none |
+| Rank | Path to first dollar | Evidence needed | Cost and risk |
+|---|---|---|---|
+| 1 | Guided setup for an existing assistant using attributed local fixtures | Two of three new users complete the task unaided within three minutes. Ask whether assisted setup would save time and what they would pay | No serving model required. Track setup minutes, failed selections and repeat use |
+| 2 | Hosted public-data integration for an organization | First prove use on a second occasion, willingness to pay and V13–V14 | Support, publisher terms and account-wide cost remain unknown. Do not offer yet |
 
-S1 passes the $0 constraint and S2 needs buyer evidence first, so S1 ranks nearer. Monetization is deferred. Market size, price and channel are unknown. The data covers Singapore.
-
-Learning: before P3, register hypothesis H1 that a person can connect an agent to the hosted gateway and read one data tool unaided. Proposed threshold: at least 2 of 3 trial users complete F1 within the TTV target. Otherwise revise the connection instructions or stop. Measure failed tool calls and support minutes before and after.
-
-Operations: Integration Engineering owns compatibility-date and publisher-contract drift. Publisher licences and attribution are already carried in each result. No hiring, entity or funding is needed for P1.
+Record hypothesis H1 before the pilot. If fewer than two succeed, revise selection or connection instructions once and retest before expanding. Distinguish local fixture completion from the live trial. Monetization is deferred. Neither stream has proven demand or a working sales mechanism. There is no evidence of recognized revenue or payment collected for this proposal. Price and market size are unknown. Compare saved support time with build and ongoing support effort before expanding. No payment or paid infrastructure is authorized.
 
 ## Coverage and continuity
 
-**Join:** `portable-capability-gateway-cloudflare@0.2.0` · **As of:** 2026-12-30 · **Owner:** Integration Engineering
+`portable-capability-gateway-cloudflare@0.3.0` · Integration Engineering · 2026-12-31
 
-| ID | Decision | Source | Evidence / gap | Next check / trigger |
-|---|---|---|---|---|
-| C01 | covered | PRD | Operator request and reproduced failures; pain unvalidated | P3 |
-| C02 | deferred | GTM | Market sizing unknown; needs buyer evidence | Before an offer |
-| C03 | covered | ADR-6, GTM | Alternatives compared | P3 |
-| C04 | covered | PRD | Stories and VCCs | V14 |
-| C05 | covered | TAD | Owners, contracts and flows | V10 |
-| C06 | covered | TAD | Threats, limits and recovery | V1, V3, V8 |
-| C07 | covered | ADR | Six decisions | Lane admission |
-| C08 | covered | MVP | E1–E6; V4 open | P1b |
-| C09 | deferred | GTM | No acquisition or retention data | After P3 |
-| C10 | covered | GTM | Drift owner named | Publisher change |
-| C11 | deferred | GTM | Publisher terms not re-reviewed | Before an offer |
-| C12 | deferred | ADR-6, GTM | Economics incomplete | Before an offer |
-| C13 | not-applicable | GTM | No capital action | Reviewer: Integration Engineering |
-| C14 | covered | Context, TAD | Boundaries closed | Lane admission |
-| C15 | not-applicable | GTM | No audience projection requested | Reviewer: Integration Engineering |
-| C16 | covered | MVP, GTM | Thresholds and successor | P3 |
+| ID | Disposition | Source and gap | Next evidence |
+|---|---|---|---|
+| C01 | covered | PRD, observed operator friction | H1 |
+| C02 | deferred | GTM, market unknown | Buyer interviews |
+| C03 | covered | ADR and alternatives | Revisit on usage |
+| C04 | covered | PRD, V1–V19 | Independent evaluation |
+| C05 | covered | TAD, owner and interface map | V15–V17 |
+| C06 | covered | T6–T10, privacy, cost and recovery | V18–V19 |
+| C07 | covered | ADR-1–ADR-9 | Owner review |
+| C08 | covered | MVP and E1–E13 | Open criteria above |
+| C09 | deferred | GTM, adoption and retention unknown | Repeat use |
+| C10 | covered | Owner matrix and roadmap | Refresh on pin drift |
+| C11 | deferred | Publisher terms not re-reviewed | Before an offer |
+| C12 | deferred | TCO and unit economics unknown | Pilot cost evidence |
+| C13 | not-applicable | No capital action | Integration Engineering |
+| C14 | covered | Deploy Boundary Register | Separate grant |
+| C15 | not-applicable | No audience projection | Integration Engineering |
+| C16 | covered | H1 and successor | Pilot decision |
 
-**Coverage:** 16/16 dispositioned; 10/14 applicable covered; 4 deferred; 2 not applicable. Local / delivered readiness: dev-proven / undocumented.
+All 16 have a disposition. Ten of 14 applicable items are covered, four deferred, two inapplicable. Coverage measures documentation only.
 
 ## Grounding — reference implementation
 
-| Input | Owner and revision | Use |
+| Input | Pinned source or observation | Use and limits |
 |---|---|---|
-| Authoring rules | `huijoohwee.github.io@63cbee844f496692b0f84a9c7e89a5be43cc8927`, guidelines 3.6.0, templates 1.6.1. Gateway reference `guideline/prd-tad-adr-mvp-gtm` still pins 3.5.2 | Structure |
-| Gateway source | `agentic-gateway@f4163d71b1df7115672ca4df917cb32f82190501` | T1–T7 |
-| Parent record | `portable-capability-gateway@1.4.3`, SHA-256 `aa525f97e5f077ff2a279643147013db6e21d9b19a2e5c69c0b75260d3a38061` | ADR-3, ADR-4 and closed boundaries |
-| Open-data contract | `docs/open-data.md`, SHA-256 `408daa871f08df98c4b805bdd5055d5aeb156a8f3b60b77323df88aab870dc54` | T1, T2 |
-| Lifecycle and stack policy | `agentic-os@bb71395e0b12a5aca2cfebff42bb84e5504bac76`, `guides/TECH-STACK.md`, `guides/COSTS.md` | ADR-5, ADR-6 |
-| Commerce owner | `agentic-commerce-os@3968facb9292c6d4ef573a5cf4e3b8bf91a0517c` | T3 |
-| Graph owner | `agentic-graph@1653099a6bb62306f6024559d7bc0125c56c4aba` | F7 |
-| Provider skills | Cloudflare plugin 1.0.1, SHA-256: `cloudflare` `75cff3ebad35ca82eab3a07e2026d434e61b86d6f367c2ed346c3c780adc1ec5`, `workers-best-practices` `8ae8c6e7359171ba6a1688503850fa05ce47199c4e288343bf55b5e277351bae`, `agents-sdk` `95890d0c50e3a1c871b6508f60cd93e1ae10c83732c90f471e985aa5c07d15b0`, `durable-objects` `2468c1795f439f494f076eb13a2202a3c4e579e71e6e2ed98b4d1f5ce62fef1b`, `k2` `906b7269c035872eb3802f810b3475107cc121b55b23533a19efb3e615fb5ef6`, `wrangler` `9d9bd78c79823cdad36a88dbece8e48d8512c7262c66546ccbfac64ae08d310f` | ADR-1–ADR-6 |
-| Hosting docs | [Compatibility flags](https://developers.cloudflare.com/workers/configuration/compatibility-flags/), SHA-256 `fa944f9ab6a8b6cd1946b8b65189e633fa76e5d6d6edd0e91b81e64333a4f619`; [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), SHA-256 `3d81f53d9d42814d6a6531c3b697600e05d8ef3c66560cbf750868a4658b900f`; [version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/); [static asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); [Workers Cache](https://developers.cloudflare.com/workers/cache/); [rate limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/); [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/); [K2 pricing](https://developers.cloudflare.com/k2/platform/pricing/), read 2026-12-30 | T4–T7, ADR-5, ADR-6 |
-| Map source | [OneMap Search](https://www.onemap.gov.sg/apidocs/search) and [authentication](https://www.onemap.gov.sg/apidocs/authentication), read 2026-12-30 | T2 |
-
-Baseline at `f0fa71b`: 74 related tests passed. `f4163d7` only updates the `agentic-os` pin. The live Worker is version `448b63f8-9f6a-4387-9eac-7925932d714a` from `30bceb7`, deployed 2026-12-27. Over 74 requests its CPU time was 5.9 ms at the median, 19.6 ms at the 75th percentile and 51 ms at the peak.
-
-Three defects were reproduced: `realtime_environment` failed on the live Worker with an invalid redirect value; with `fetch_redirect_error` enabled locally, `singstat_query` returned 403 while Node succeeded, and SingStat accepted the proposed `User-Agent`; OneMap search returned 401 without a token. The installed runtime supports compatibility dates up to 2026-12-22.
-
-### Findings handed to other owners
-
-| Owner | Finding | Suggested action |
-|---|---|---|
-| `huijoohwee`, `agentic-graph` | `/api/llm/*` and `/__chat_proxy/*` on `airvio.co` use the server's OpenAI key without caller authentication | Remove the keys or require authentication and a spend cap |
-| `agentic-graph` | Deployed `agentic-storage` verifies Google sign-in with `redirect: 'error'` on 2026-05-07 | Enable `fetch_redirect_error` and test sign-in on the runtime |
-| `agentic-graph` | The canvas room proxy forwards some caller-supplied internal headers | Build a fresh internal header set |
-| `agentic-graph` | `agentic-mcp` and `agentic-payment` run September builds; ACP authorization is open without a token | Release or retire them and fail closed |
-| `agentic-graph` | The `airvio.co` homepage lacks CSP and HSTS | Apply the Graph security headers |
-| `agentic-canvas-os` | `agentic-canvas-os-dev` from July is public with an OpenAI key | Retire the Worker and revoke the key |
-| `agentic-commerce-os` | Live `/readyz` returns 503 and the checkout Worker has no logs | Restore fulfillment and allow sampled logs |
-| `agentic-skills` | The gateway refresh job cannot read `catalog/skills.json` | Include the catalog files in its checkout |
+| Authoring | `huijoohwee.github.io@d34118c89ea2ec70929a5c917734599e4dd63b56`, [guidelines 3.6.0](https://github.com/huijoohwee/huijoohwee.github.io/blob/d34118c89ea2ec70929a5c917734599e4dd63b56/guidelines/prd-tad-adr-mvp-gtm-guidelines.md) | Gateway’s reference now matches the guideline |
+| Gateway | `570c8291cfd1a8bba7c0a4786cc01a7c968021ca`, including `f21da2c` (#256) and `2c963c0` (#274) | [Parent](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/prd-tad-adr-mvp-gtm-agentic-gateway.md), [open data](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/open-data.md), [MCP](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/MCP.md), [portable refresh](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/portable-skills-refresh.md), [Worker](https://github.com/huijoohwee/agentic-gateway/blob/570c8291cfd1a8bba7c0a4786cc01a7c968021ca/docs/cloudflare.md) |
+| Skills | `97ccda5f6f6c4313c3a2e1f093b1c8b46252b44a`, last catalog or body change `acdaca44e1ba2fcdd67eb8e9796086d66a0850de` | `.github/workflows/validate.yml` includes both catalogs since `25d8a22` (#97). The later OS pin is outside the content set |
+| Agentic OS | Gateway dependency `bbbbe07837cb1e05d43e44499b05375e843a7b22`, reference owner `3267194db8c67d885c01f4aa377270cf971d211f`, inspected main `28fe7788044cc218f8c5cf7855f488f3a723a444` | The runtime dependency and the invocation catalog serve different purposes. Reference verification reported checkout drift. Reconcile only after comparing the affected content |
+| Graph | `b5bf0eb7eaa7d0290c22351c918a7b50cf5ec3dc` | `scripts/production-gateway.mjs`, `mcp/openapi-import-runtime.js`, `canvas/src/features/panels/views/cloudflareAiGatewayMcpApiDocs.ts` and worker configurations. Other consumer refs appear in the owner matrix |
+| Provider | Cloudflare plugin 1.0.4, read-only API metadata on 2026-12-31 and linked Cloudflare documentation | Worker settings, subdomain, traffic, specific version and Pages metadata. Account identity, binding values and credentials omitted |
+| Prior sample | 2026-12-30 audit at `f4163d7`, 74 requests, CPU p50 5.9 ms, p75 19.6 ms, maximum 51 ms | Old distribution, no route split. [Worker limits](https://developers.cloudflare.com/workers/platform/limits/) motivate a new measurement. No inference about current p95 or billing |
+| Historical reproductions | Weather redirect error, SingStat 403 without client identification, [OneMap search](https://www.onemap.gov.sg/apidocs/search) 401 without token | Retained as prior evidence only. No current endpoint replay or valid-token trial |
 
 ## Execution planning record — reference implementation
 
-### 2026-12-30
+### 2026-12-31
 
 | PRD-TAD-ADR-MVP-GTM | CID | RAO | Updated Date |
 |---|---|---|---|
-| `portable-capability-gateway-cloudflare@0.2.0` | C: agentic-gateway@f4163d7 connectors/open-data-http.mjs · I: Make hosted data reads work · D: Refuse redirects portably and identify the client in T1 for F1 | R: Integration Engineering · A: T1 sends identified, non-redirecting reads · O: Updated open-data client · check: V1, V2 | 2026-12-30 |
-| `portable-capability-gateway-cloudflare@0.2.0` | C: agentic-gateway@f4163d7 connectors/x402-facilitator.mjs · I: Keep embedded verification working · D: Refuse redirects portably in T3 for F1 | R: Integration Engineering · A: T3 refuses redirects · O: Updated x402 facilitator · check: V4 | 2026-12-30 |
-| `portable-capability-gateway-cloudflare@0.2.0` | C: OneMap Search read 2026-12-30 · I: Offer only working tools · D: Require the OneMap token in T2 for F2 | R: Integration Engineering · A: T2 gates OneMap on its token · O: Updated catalog and tool · check: V3 | 2026-12-30 |
-| `portable-capability-gateway-cloudflare@0.2.0` | C: agentic-gateway@f4163d7 cloudflare.config.ts · I: Identify and observe releases · D: Update T4 for F4 | R: Integration Engineering · A: T4 reports the revision and samples traces · O: Updated Worker configuration · check: V9 | 2026-12-30 |
-| `portable-capability-gateway-cloudflare@0.2.0` | C: agentic-gateway@f4163d7 .github/workflows/integration.yml · I: Catch runtime failures before release · D: Add T5 for F3 | R: Integration Engineering · A: T5 runs the built Worker · O: test/cloudflare-runtime.mjs · check: V5, V6 | 2026-12-30 |
-| `portable-capability-gateway-cloudflare@0.2.0` | C: agentic-gateway@f4163d7 tools/cloudflare-deployment.mjs · I: Confirm a release serves data · D: Extend T6 for F3 and F4 | R: Integration Engineering · A: T6 checks revision, data and rollback target · O: Updated deployment checks · check: V7, V8 | 2026-12-30 |
+| `portable-capability-gateway-cloudflare@0.3.0` | C · metered receipt and skipped publisher check. I · prevent false approval. D · change T10 and T6 | R · Release Engineering. A · enforce proof before upload and record separate verdicts. O · V7, V8, V18, V19 | 2026-12-31 |
+| `portable-capability-gateway-cloudflare@0.3.0` | C · mismatched catalog and consumer dates. I · keep one portable contract. D · fix T2 and T3 at source | R · Gateway Engineering. A · align builders, resources and profiles. O · V1–V5 | 2026-12-31 |
+| `portable-capability-gateway-cloudflare@0.3.0` | C · hidden provider prerequisites. I · expose safe discovery. D · extend T8 | R · Gateway Engineering. A · publish one discoverable read profile. O · V15 | 2026-12-31 |
+| `portable-capability-gateway-cloudflare@0.3.0` | C · Worker lacks guide. I · align local and edge. D · extend T7 and T9 | R · Gateway Engineering. A · stage eligible bytes and test digest parity. O · V5, V6, V9, V10, V16 | 2026-12-31 |
+| `portable-capability-gateway-cloudflare@0.3.0` | C · divergent consumer pins. I · preserve offline meaning. D · retain exact refresh chain | R · Skills and consumer owners in sequence. A · validate the portable selection and consumer pin. O · V17 | 2026-12-31 |
+| `portable-capability-gateway-cloudflare@0.3.0` | C · historical CPU sample. I · reduce device wait. D · measure before switching delivery | R · Integration Engineering. A · compare public assets and dynamic reads. O · V11–V14 | 2026-12-31 |
 
-Handoff: `within 210 min and $0 | Integration Engineering | via agentic-os lane | transforms portable-capability-gateway-cloudflare@0.2.0 | delivers P1 candidate | to evaluator | checked by npm test and test/cloudflare-runtime.mjs | on failure keep the lane and fix the failing check`
+## Evidence — reference implementation
 
-Lane paths used: `cloudflare.config.ts`, `connectors/open-data-http.mjs`, `connectors/open-data-http.d.mts`, `mcp/tools-open-data.mjs`, `mcp/parameter-descriptions.mjs`, `tools/gateway-worker.mjs`, `tools/cloudflare-deployment.mjs`, `.github/workflows/integration.yml`, `.github/workflows/deploy-cloudflare-worker.yml`, `server.json`, `docs/open-data.md`, `docs/cloudflare.md`, `skills/open-data-research/references/sg-public-catalog.md`, this record, `test/cloudflare-runtime.mjs`, and the tests `open-data-primitives`, `open-data-tools`, `osm-businesses`, `social-posts`, `public-server`, `cloudflare-deployment`.
+Local checks below use Gateway `570c829` on Node 22.23.0 unless marked otherwise. E1, E2, E4 and E7 are groups within E6. E8, E11 and E13 used temporary probes outside the repository. Add regression cases to the named owners before implementation sign-off. These are authoring observations. No protected run, independent evaluation or deployment is claimed.
 
-The open `stripe` lane reserves `README.md`, `connectors/profiles.json`, `docs/MCP.md`, `package.json` and `test/mcp-security.test.mjs`. P1b moves the OneMap rule into the catalog, applies T3, pins the newer Cloudflare tooling with `npm run test:cloudflare`, ignores `.cloudflare` in the repository scan and updates those documents.
+| ID | Named check or observed input | Result and limitation |
+|---|---|---|
+| E1 | `test/open-data-primitives.test.mjs`, `test/osm-businesses.test.mjs`, `test/social-posts.test.mjs` | Client fixtures pass, including redirect and identification cases |
+| E2 | `test/open-data-tools.test.mjs`, `test/public-server.test.mjs` | Tool hiding and fixture auth pass. E8 shows a separate metadata failure |
+| E3 | `node --test test/cloudflare-runtime.mjs` | 6/6 pass. Four publisher tools use intercepted fixtures. No remote Worker or publisher contacted |
+| E4 | `test/cloudflare-deployment.test.mjs`, `test/cloudflare-free-plan.test.mjs` | Current behavior passes, including the two cases that need stricter acceptance in V7 and V18 |
+| E5 | `npm run references:check -- --owners <workspace>` | 64 references verified against pinned Git objects. OS checkout differs from reference pin |
+| E6 | `npm test` including preset and reference checks | 770/770 passed, 30 presets and 64 packaged references verified. No runtime dependency added |
+| E7 | `test/resolver.test.mjs`, `test/mcp-server.test.mjs`, `test/mcp-skills.test.mjs`, `test/reviewed-api-tools.test.mjs` | Local transport, guide and refusal cases pass. No real account session via Gateway proven |
+| E8 | Supplemental built-Worker probe using the T5 fixture harness and modern `2026-07-28` headers | `skills/list` returned HTTP 404 with RPC −32601. No extension advertised. Direct private guide path 404, public index 200, root CSP present. OneMap resource `mixed-free` versus catalog `free-api-key`, zero outbound calls |
+| E9 | Plugin GETs for scripts, Gateway deployments and version, settings, subdomains, Pages projects and spend policies | T4 table and owner matrix. Billing 403, missing `billing:read`. No provider writes. Actual account cost and headroom unknown |
+| E10 | Skills `npm run check` and `npm test` from an isolated archive of `97ccda5` | Both catalogs verified, 29/29 tests pass including sparse checkout. No live refresh job triggered |
+| E11 | Synthetic Graph draft and Gateway reviewed-read fixture, no network | Security requirement blocked. Plain GET draft non-executable. Missing proof sent zero requests. A host-reviewed fixture 403 returned `isError: false` with body and status, so V19 must validate both layers |
+| E12 | `npm run test:browser`, local browser, plus Node registry probes | Desktop and iPhone 13 Chromium profiles pass offline role-to-skill navigation. Core list by owner returns 12, `kind: agent` fails −32602. Simulated WebMCP lists 10 offline tools. Unbound Tier 2 returns `HOSTED_MCP_NOT_CONFIGURED` |
+| E13 | In an isolated copy set only the OS reference owner to the installed dependency SHA. Run `references:build` and `references:check` with local Git owners. Compare source, owner and digest as in `tools/reference-view.mjs` | 64 verified, browse JSON 147,286 → 150,142 bytes. Four new matches for accounting-review, build-prd-core, build-prd-product and web-app. 41 → 42 invocation entries. No tracked pin changed |
 
-## Evidence
+## Findings, readiness and cost — reference implementation
 
-All checks ran on the authoring surface of lane `agent/device-0232231d4a19/cloudflare` over base `f4163d7`.
-
-| ID | VCC | Named check | Result |
-|---|---|---|---|
-| E1 | V1, V2 | `node --test test/open-data-primitives.test.mjs test/osm-businesses.test.mjs test/social-posts.test.mjs` | Exit 0 |
-| E2 | V2, V3, V9 | `node --test test/open-data-tools.test.mjs test/public-server.test.mjs` | Exit 0 |
-| E3 | V1, V5, V7, V9 | `node --test test/cloudflare-runtime.mjs` | Exit 0, 6 of 6 passed in about 3 s; restoring the old redirect mode and date fails it |
-| E4 | V6, V7, V8 | `node --test test/cloudflare-deployment.test.mjs` | Exit 0, 14 of 14 passed |
-| E5 | V9 | `cf deploy --prebuilt --no-provision --worker agentic-gateway --tag <sha> --message <text> --dry-run` | Exit 0 |
-| E6 | V10 | `npm test` after the runtime test | Exit 0, 728 of 728 passed |
-
-## Findings, readiness and cost
-
-| Workstream | Local rung | Delivered rung | Gap | Priority | Exit criteria |
+| Finding type | Severity | Rule anchor | Artifact reference | Evidence excerpt | Remediation and owner |
 |---|---|---|---|---|---|
-| F1–F4 | dev-proven | undocumented | Not released; V4 open | none | Source promotion and P1b |
-| F5, F6 | spec-complete | undocumented | Scheduled for P2 | none | V11, V12 |
-| Live observation and timing | spec-complete | undocumented | Unmeasured | major | V13, V14 |
+| unimplemented-guideline | major | PAG-037, timed clean-environment validation | V14 | No user trial | Product owner runs H1 before sign-off |
+| unimplemented-guideline | major | PAG-103, independent evidence and demonstration | MVP and E1–E13 | No independent evaluation or timed demo | Integration Engineering submits the scoped candidate and demonstration to the evaluator |
 
-| Finding Type | Severity | Rule anchor | Artifact reference | Evidence excerpt | Remediation |
-|---|---|---|---|---|---|
-| unimplemented-guideline | major | PAG-037 — "Validate TTV on a clean environment before Phase 3 sign-off" | PRD V14 | "deferred to P3" | Locally reproducible check: timed clean-user trial |
-| unimplemented-guideline | major | PAG-103 — "Require current artifact continuity before baseline sign-off: grounding records, CID-to-RAO coverage, companion joins, artifact revisions, independent evidence, demonstration and successor references" | MVP | "None yet" | Locally reproducible check: run V4 in P1b and record the result |
+This bounded review covers evidence, continuity and the specified interfaces. It does not certify complete guideline conformance. Two known documentation findings remain major. V7, V8 and V18 remain release blockers alongside the other P3 prerequisites. Combined enhancement readiness is `spec-complete` locally and `undocumented` for delivery.
 
-Bounded rule sample: 10 of 12 linked (PAG-006, PAG-007, PAG-009, PAG-033, PAG-036, PAG-042, PAG-047, PAG-052, PAG-080, PAG-083 linked; PAG-037 and PAG-103 open); advisory 0. Open counts: 0 blocker, 2 major, 0 minor. This is not a full conformance audit, and Phase 3 sign-off has not occurred.
+The lockfile records `cf` under MIT or Apache-2.0, the Vite plugin and Miniflare under MIT, and workerd under Apache-2.0. The audit added no service, dependency or runtime module and made no provider writes. Actual provider cost is unknown. The operating ceiling remains $0.
 
-Cost: a few read-only requests to the hosting API and public data publishers while writing this record, 0 writes, $0 provider spend, 0 new runtime modules, about 29,000 bytes of change. Authoring tokens and time are unmetered.
-
-Successor: Integration Engineering reviews this candidate for release, then runs P1b after the `stripe` lane closes.
+**Successor.** Gateway release owner takes P0 first. Gateway discovery and catalog owners may develop offline fixtures within their scopes. On a failed check, keep the prior verified artifact and name the missing evidence. Reopen delivery only after the relevant grant or proof changes.

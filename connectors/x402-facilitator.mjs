@@ -189,7 +189,11 @@ export function createX402VerifierGateway(binding, { fetchImpl = globalThis.fetc
     if (remaining <= 0) fail('X402_RESERVATION_EXPIRED');
     const timeout = AbortSignal.timeout(Math.min(remaining, TIMEOUT_MS));
     const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
-    const res = await fetchImpl(spec.url, { method: spec.method, headers: spec.headers, body: spec.body, redirect: 'error', signal });
+    const res = await fetchImpl(spec.url, { method: spec.method, headers: spec.headers, body: spec.body, redirect: 'manual', signal });
+    if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
+      await res.body?.cancel().catch(() => {});
+      fail('X402_REDIRECT_REFUSED');
+    }
     const raw = await readBoundedResponse(res);
     return typeof raw === 'string' ? raw : JSON.stringify(raw);
   }

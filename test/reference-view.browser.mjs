@@ -213,6 +213,11 @@ test('shared reference views support desktop and mobile annotation, deep links, 
         assert.match(await page.locator('#guidance-summary').textContent(), /bounded change/u);
         assert.match(await source.getAttribute('href'), /skills\/code-review\/SKILL\.md$/u);
         await follow('agent/code-reviewer', 'agent');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await guidance.getByText(/Instructions are unavailable offline/).waitFor();
+        assert.equal(new URL(page.url()).searchParams.get('ref'), 'agent/code-reviewer');
+        await follow('skill/code-review', 'skill');
+        await follow('agent/code-reviewer', 'agent');
         await search.fill('no such role');
         assert.equal(await guidance.isVisible(), false);
         assert.equal(await guidance.getByRole('link').count(), 0);

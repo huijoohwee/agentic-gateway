@@ -63,7 +63,7 @@ test('API call pins origin/path, uses host bearer secret, and requires exact one
   assert.equal(admitted.providerHardCapUsd, undefined);
   assert.equal(requests[0].url, 'https://api.example.test/v1/items/item%2F7?active=true');
   assert.equal(requests[0].init.method, 'GET');
-  assert.equal(requests[0].init.redirect, 'error');
+  assert.equal(requests[0].init.redirect, 'manual');
   assert.equal(requests[0].init.headers.authorization, 'Bearer host-secret');
   assert.equal(JSON.stringify(result).includes('host-secret'), false);
   assert.deepEqual(result.structuredContent.body, { id: 'item/7', ok: true });
@@ -94,4 +94,17 @@ test('tool schema rejects arbitrary inputs and unsafe path values before admissi
   const server = serverFor({ admission: async () => { admitted += 1; return { freeTier: true, providerHardCapUsd: 0, reservedCalls: 1 }; }, fetchImpl: async () => new Response('{}') });
   assert.equal((await callMcp(server, 'gateway.api.catalog-get-item', { id: '..', extra: 'x' })).isError, true);
   assert.equal(admitted, 0);
+});
+
+test('generic GET cannot bypass provider scope or present a denied response as data', async () => {
+  for (const host of ['api.cloudflare.com', 'mcp.cloudflare.com.']) {
+    assert.throws(() => serverFor({ overrides: { serverUrl: 'https://' + host } }), { code: 'API_PROFILE_INVALID' });
+  }
+  for (const status of [200, 403, 429]) {
+    const server = serverFor({ admission: async () => ({ freeTier: true, providerHardCapUsd: 0, reservedCalls: 1 }),
+      fetchImpl: async () => Response.json({ success: false, message: 'private' }, { status }) });
+    const result = await callMcp(server, 'gateway.api.catalog-get-item', { id: '7' });
+    assert.equal(result.structuredContent.code, 'API_UPSTREAM_FAILED');
+    assert.doesNotMatch(JSON.stringify(result), /private/);
+  }
 });

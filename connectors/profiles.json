@@ -336,7 +336,7 @@
     ],
     "losses": [
       "connector holds no API keys and never accepts caller-supplied URLs or credentials",
-      "live LTA DataMall and OneMap non-search routes require host environment credentials",
+      "live LTA DataMall and OneMap routes (including search) require host environment credentials",
       "corporate registry records never establish solvency, active licensing, or endorsement"
     ],
     "routes": [
@@ -358,8 +358,8 @@
         "zero-cost-cap"
       ]
     },
-    "schemaDigest": "5e2b7d28c298d629aeb5b5d0876160912613d50192ec77d89823533ec45503f9",
-    "revision": "1e1ab739b5f9dbd210beb05607eb61bb4b23b3fd"
+    "schemaDigest": "b9caca94e8ffcf02bf0d5a30a68b74d1265c56b8ddc428ca0e4caa2c57008269",
+    "revision": "bbecd43edca68b8c2119eeb21db456b031e446dd"
   },
   {
     "id": "data/lark-base-database",
@@ -542,5 +542,39 @@
     },
     "schemaDigest": "8e84f0c367329b5c848905390c04ed8397d50c8c30746f8ca6a3d4210049bd76",
     "revision": "289ecd78ec768cff090771c6e9b2f9d687c71b40"
+  },
+  {
+    "id": "cloud/cloudflare-mcp",
+    "major": 1,
+    "owner": "agentic-gateway",
+    "operation": "read",
+    "input": "Explicit Cloudflare provider and a read-only method",
+    "output": "Host-scoped identity, documentation or API schema",
+    "mode": "read",
+    "fidelity": "hosted-mcp",
+    "locality": "device",
+    "features": [
+      "whoami",
+      "docs",
+      "search"
+    ],
+    "losses": [
+      "Local discovery supplies no credentials or call authority",
+      "Schema search cannot observe deployments",
+      "No execute on the read-only surface"
+    ],
+    "routes": [
+      "hosted-mcp"
+    ],
+    "requirements": {
+      "hosted-mcp": [
+        "cloudflare-account",
+        "cloudflare-binding",
+        "zero-cost-cap",
+        "quota-headroom"
+      ]
+    },
+    "schemaDigest": "1010556d2a8b5862368805273c152d6ffbc70fe887c38174ca14b1236ad84fad",
+    "revision": "de875a828f84287607bcfd1303d28e10f7e8e9e1"
   }
 ]

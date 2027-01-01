@@ -118,6 +118,7 @@ test('connectors/profiles.json preserves exact Git blob SHA-1 revisions and SHA-
     'vcs/github-mcp': 'github-mcp.mjs',
     'web/app-manifest': 'web-app-manifest.mjs',
     'web/app-capabilities': 'web-app-capabilities.mjs',
+    'cloud/cloudflare-mcp': 'hosted-mcp.mjs',
     'open-data/public-catalog': 'open-data-catalog.mjs',
     'data/lark-base-database': 'lark-base-database.mjs',
     'ads/tiktok-ads': 'tiktok-ads.mjs',

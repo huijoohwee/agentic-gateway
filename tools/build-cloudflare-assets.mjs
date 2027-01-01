@@ -1,4 +1,6 @@
 // Build or run the Worker locally with only the package assets it needs.
+import { createGatewaySkillStore, publicSkillManifest } from '../mcp/skills.mjs';
+import { createGatewayHandler } from './gateway-http.mjs';
 import { spawn } from 'node:child_process';
 import { access, copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -9,9 +11,6 @@ const MAX_ASSET_BYTES = 500_000;
 const MAX_WORKER_CHUNK_BYTES = 500_000;
 const STATIC_PACKAGE_FILES = [
   'package.json',
-  'references/index.json',
-  'references/pin.json',
-  'references/browse.json',
   'catalog/index.json',
   'catalog/pin.json',
   'connectors/profiles.json',
@@ -20,17 +19,6 @@ const STATIC_PACKAGE_FILES = [
   'qualification/hyperframes/index.html',
   'qualification/hyperframes/open-studio/index.html',
 ];
-const ROUTE_ASSETS = [
-  ['/reference-view.css', 'tools/reference-view.css'],
-  ['/reference-view.mjs', 'tools/reference-view.mjs'],
-  ['/resolver.mjs', 'resolver.mjs'],
-  ['/vendor/agentic-base/record-links.mjs', 'vendor/agentic-base/record-links.mjs'],
-  ['/transfer/browser-files.mjs', 'transfer/browser-files.mjs'],
-  ['/transfer/record-export.mjs', 'transfer/record-export.mjs'],
-  ['/connectors/web-app-manifest.mjs', 'connectors/web-app-manifest.mjs'],
-  ['/connectors/web-app-capabilities.mjs', 'connectors/web-app-capabilities.mjs'],
-];
-
 async function copyBounded(source, target) {
   const absoluteSource = resolve(ROOT, source);
   const absoluteTarget = resolve(target);
@@ -54,6 +42,17 @@ async function stageAssets(publicDir) {
     totalBytes += await copyBounded(relativePath, join(runtimeDir, relativePath));
   }
 
+  const tools = ['gateway.open_data.catalog'];
+  const [entry] = await createGatewaySkillStore(tools).list();
+  const manifest = publicSkillManifest(entry);
+  const guide = createGatewaySkillStore(tools, { manifest, read: async path => {
+    const target = join(runtimeDir, path);
+    totalBytes += await copyBounded(path, target);
+    return readFile(target);
+  } });
+  if (!guide) throw Error('Invalid public guide');
+  for (const {uri} of entry.resources) await guide.read(uri);
+
   const presetIndex = JSON.parse(await readFile(resolve(ROOT, 'catalog/index.json'), 'utf8'));
   for (const preset of presetIndex.presets ?? []) {
     if (!/^[a-f0-9]{64}$/u.test(preset.bodyDigest ?? '')) {
@@ -63,33 +62,29 @@ async function stageAssets(publicDir) {
     totalBytes += await copyBounded(path, join(runtimeDir, path));
   }
 
-  const cssPath = fileURLToPath(import.meta.resolve('@agentic-base/views-react/browser.css'));
-  const browserDataPath = resolve(dirname(cssPath), 'browser-data-view.js');
-  const annotationPath = fileURLToPath(import.meta.resolve('agentic-design-system/annotation-targets'));
-  for (const [routePath, sourcePath] of ROUTE_ASSETS) {
-    totalBytes += await copyBounded(sourcePath, join(publicDir, routePath.slice(1)));
-  }
-  for (const [routePath, absolutePath] of [
-    ['/shared/base.css', cssPath],
-    ['/shared/base.js', browserDataPath],
-    ['/shared/annotation-targets.js', annotationPath],
-  ]) {
-    const bytes = await readFile(absolutePath);
-    if (bytes.byteLength >= MAX_ASSET_BYTES) throw new RangeError(`Cloudflare asset exceeds byte budget: ${routePath}`);
-    const target = join(publicDir, routePath.slice(1));
+  const { publicAssets } = await createGatewayHandler({ mcpOptions: { env: {} } });
+  const routes = {};
+  const rules = [];
+  for (const { path, body, headers, allowQuery } of publicAssets()) {
+    const target = join(publicDir, path === '/' ? 'index.html' : path.slice(1));
     await mkdir(dirname(target), { recursive: true });
-    await copyFile(absolutePath, target);
-    totalBytes += bytes.byteLength;
+    await writeFile(target, body, { flag: 'wx' });
+    totalBytes += body.byteLength;
+    routes[path] = { allowQuery, headers };
+    rules.push(path, ...Object.entries(headers).map(([name, value]) => '  ' + name + ': ' + value));
   }
-  return { count: STATIC_PACKAGE_FILES.length + (presetIndex.presets ?? []).length + ROUTE_ASSETS.length + 3, totalBytes };
+  await writeFile(join(publicDir, '_headers'), rules.join('\n') + '\n');
+  return { manifest, routes, count: entry.resources.length + STATIC_PACKAGE_FILES.length +
+    (presetIndex.presets ?? []).length + Object.keys(routes).length + 1, totalBytes };
 }
 
-function viteConfig(publicDir, outDir) {
+function viteConfig(publicDir, outDir, {manifest, routes}) {
   return [
     'import { defineConfig } from "vite";',
     'import { cloudflare } from "@cloudflare/vite-plugin";',
     'export default defineConfig({',
     '  plugins: [cloudflare()],',
+    '  define: ' + JSON.stringify({ __GATEWAY_GUIDE__: manifest, __GATEWAY_ROUTES__: routes }) + ',',
     `  publicDir: ${JSON.stringify(publicDir)},`,
     '  build: {',
     `    outDir: ${JSON.stringify(outDir)},`,
@@ -160,7 +155,7 @@ try {
   const publicDir = join(stageRoot, 'assets');
   const outDir = join(stageRoot, 'client');
   const summary = await stageAssets(publicDir);
-  await writeFile(configPath, viteConfig(publicDir, outDir), { encoding: 'utf8', flag: 'wx' });
+  await writeFile(configPath, viteConfig(publicDir, outDir, summary), { encoding: 'utf8', flag: 'wx' });
   configCreated = true;
   process.stdout.write(`Prepared ${summary.count} allowlisted assets (${summary.totalBytes} bytes) for cf ${command}.\n`);
   const exitCode = await runCloudflare(command);

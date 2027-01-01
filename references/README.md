@@ -248,144 +248,150 @@ Version `1.3.3` · SHA-256 `c9f5d216815c18843cf90df755c29272e1788a5bd5e93137f63a
 
 ### route-dictionary/command
 
-[agentic-os/catalog/dictionaries/DICTIONARY-COMMAND.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/catalog/dictionaries/DICTIONARY-COMMAND.md)
+[agentic-os/catalog/dictionaries/DICTIONARY-COMMAND.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/catalog/dictionaries/DICTIONARY-COMMAND.md)
 
 Version `agentic-os-dictionary-command/v1` · SHA-256 `7693924a80dd93ab9c07849de536cce83bd9b9674587beac8d8d6148104e0a8e`
 
 ### route-dictionary/semantic
 
-[agentic-os/catalog/dictionaries/DICTIONARY-SEMANTIC.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/catalog/dictionaries/DICTIONARY-SEMANTIC.md)
+[agentic-os/catalog/dictionaries/DICTIONARY-SEMANTIC.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/catalog/dictionaries/DICTIONARY-SEMANTIC.md)
 
 Version `agentic-os-dictionary-semantic/v1` · SHA-256 `597abc8cb6256d1a5fbd9910c0b2f30a5131e4aeae64de18e3b6c18d8a763e17`
 
 ### route-dictionary/binding
 
-[agentic-os/catalog/dictionaries/DICTIONARY-BINDING.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/catalog/dictionaries/DICTIONARY-BINDING.md)
+[agentic-os/catalog/dictionaries/DICTIONARY-BINDING.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/catalog/dictionaries/DICTIONARY-BINDING.md)
 
 Version `agentic-os-dictionary-binding/v1` · SHA-256 `98acb5bb7c1f9b3c1e33dc7863c7f5d660bf44442cb4cade27d14342108711bc`
 
 ### command-catalog/invocation
 
-[agentic-os/catalog/invocation.json](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/catalog/invocation.json)
+[agentic-os/catalog/invocation.json](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/catalog/invocation.json)
 
-Version `agentic-os-invocation-catalog/v1` · SHA-256 `48c49efa288a83cbb0e9050f11cce8bd8a21b0abbc169ee51406393fb48dfe74`
+Version `agentic-os-invocation-catalog/v1` · SHA-256 `f442595ff7f675f156a9b54add6847786db4d82e727525f79a8595422d7f4f48`
 
 ### skill/canvas
 
-[agentic-os/skills/canvas/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/canvas/SKILL.md)
+[agentic-os/skills/canvas/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/skills/canvas/SKILL.md)
 
-SHA-256 `ff6dfe6992af87a1fa626a0388276905c2654bd2e85f8bca677377ccdcf7a638`
+SHA-256 `dfea2b30d500d9c6900dc923e50259e83d33d8a0a05a98a856195688a5a790c0`
 
 ### skill/customizations
 
-[agentic-os/skills/customizations/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/customizations/SKILL.md)
+[agentic-os/skills/customizations/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/skills/customizations/SKILL.md)
 
 SHA-256 `1200307f09d5da30c1374d35e0b0a7ba4177fbd59a1de8d9017cb35f47b487be`
 
 ### skill/esp-idf
 
-[agentic-os/skills/esp-idf/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/esp-idf/SKILL.md)
+[agentic-os/skills/esp-idf/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/skills/esp-idf/SKILL.md)
 
 SHA-256 `31a9b451df6bc1e001d89b9a60e507d976ed8cae6d4d78a87eebb89734290cbb`
 
 ### skill/lifecycle
 
-[agentic-os/skills/lifecycle/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/lifecycle/SKILL.md)
+[agentic-os/skills/lifecycle/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/skills/lifecycle/SKILL.md)
 
 SHA-256 `5eadadab1126d3e9d89698464a14801df752bc640117101327268affd9d3447c`
 
 ### skill/orchestration
 
-[agentic-os/skills/orchestration/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/orchestration/SKILL.md)
+[agentic-os/skills/orchestration/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/skills/orchestration/SKILL.md)
 
 SHA-256 `a73e89d1a08685542d21c06ca213e32a2013219d7d06684314a16be81b2ba2ad`
 
 ### skill/software-forensics
 
-[agentic-os/skills/software-forensics/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/software-forensics/SKILL.md)
+[agentic-os/skills/software-forensics/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/skills/software-forensics/SKILL.md)
 
 SHA-256 `0cfa9c5b981e544e9228eb15213a57f2cc60b16e4a994ecd8c0bed94c3076494`
 
 ### skill/trading
 
-[agentic-os/skills/trading/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/skills/trading/SKILL.md)
+[agentic-os/skills/trading/SKILL.md](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/skills/trading/SKILL.md)
 
 SHA-256 `5a10ce4fb2af9382569c8c53eb2534491fcdf054ff2932a6f9e0dcf15a32ec5c`
 
 ### schema/coordination-scheduler-report
 
-[agentic-os/runtime/planning/coordination-scheduler-report.v1.schema.json](https://github.com/huijoohwee/agentic-os/blob/3267194db8c67d885c01f4aa377270cf971d211f/runtime/planning/coordination-scheduler-report.v1.schema.json)
+[agentic-os/runtime/planning/coordination-scheduler-report.v1.schema.json](https://github.com/huijoohwee/agentic-os/blob/bbbbe07837cb1e05d43e44499b05375e843a7b22/runtime/planning/coordination-scheduler-report.v1.schema.json)
 
 SHA-256 `668080187ca5865d522f423c3d07969f63209e5ec6ffdda3e7a7f70aff96750a`
 
 ### skill/accounting-review
 
-[agentic-skills/skills/accounting-review/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/accounting-review/SKILL.md)
+[agentic-skills/skills/accounting-review/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/accounting-review/SKILL.md)
 
 SHA-256 `32c4399728a1e786b8924d8e422f2da67617e49efa3dee23d0b7b3dfcf946b28`
 
 ### skill/adlc-closeout
 
-[agentic-skills/skills/adlc-closeout/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/adlc-closeout/SKILL.md)
+[agentic-skills/skills/adlc-closeout/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/adlc-closeout/SKILL.md)
 
 SHA-256 `fcde44ed77d416bc559b711d4a902f0da9759035f5c7986b3d6bf65152b8200d`
 
 ### skill/build-prd-agentic
 
-[agentic-skills/skills/build-prd-agentic/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/build-prd-agentic/SKILL.md)
+[agentic-skills/skills/build-prd-agentic/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/build-prd-agentic/SKILL.md)
 
 SHA-256 `c184b96a5923c8d0ad58a1fea2bd1bb67d227df897a27560ebec5d5dd19ded73`
 
 ### skill/build-prd-core
 
-[agentic-skills/skills/build-prd-core/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/build-prd-core/SKILL.md)
+[agentic-skills/skills/build-prd-core/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/build-prd-core/SKILL.md)
 
 SHA-256 `6c82ff458e30cdd235a4b18cd03d742daad9cba8aad5edd8ba0f5e76b1261aa1`
 
 ### skill/build-prd-hackathon
 
-[agentic-skills/skills/build-prd-hackathon/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/build-prd-hackathon/SKILL.md)
+[agentic-skills/skills/build-prd-hackathon/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/build-prd-hackathon/SKILL.md)
 
 SHA-256 `631f51d9586a348e98c3710570d49393afe3cbd6550ea72195d994c2d8905dad`
 
 ### skill/build-prd-platform
 
-[agentic-skills/skills/build-prd-platform/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/build-prd-platform/SKILL.md)
+[agentic-skills/skills/build-prd-platform/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/build-prd-platform/SKILL.md)
 
 SHA-256 `071b01367466ae004ffa4096750d47e814e78fd7253a3d3b9645e3ede090136d`
 
 ### skill/build-prd-product
 
-[agentic-skills/skills/build-prd-product/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/build-prd-product/SKILL.md)
+[agentic-skills/skills/build-prd-product/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/build-prd-product/SKILL.md)
 
 SHA-256 `ad928ec5eb745a0dcf830b825e7cb070fa7d911231482eafdba0a8cd5e265494`
 
+### skill/ci-economy
+
+[agentic-skills/skills/ci-economy/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/ci-economy/SKILL.md)
+
+SHA-256 `b9566600f794981a4d6dc3d27b68ecf241fd6092acabbe5f101335f0b27164bb`
+
 ### skill/code-review
 
-[agentic-skills/skills/code-review/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/code-review/SKILL.md)
+[agentic-skills/skills/code-review/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/code-review/SKILL.md)
 
 SHA-256 `29adc9082762cad484eb314c8f64ff6990eec4fcb4301ebdd7fc70558e33b21e`
 
 ### skill/presentation
 
-[agentic-skills/skills/presentation/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/presentation/SKILL.md)
+[agentic-skills/skills/presentation/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/presentation/SKILL.md)
 
 SHA-256 `125d92260667d6b0db935d1aae4ba3260e8436ccd8b48a2abaab7b34dd13fdfe`
 
 ### skill/skill-selection
 
-[agentic-skills/skills/skill-selection/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/skill-selection/SKILL.md)
+[agentic-skills/skills/skill-selection/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/skill-selection/SKILL.md)
 
-SHA-256 `3c94c4abc9c0efd62f96cbfab80817bba84aa2692e5d6231d68b086f28b22b42`
+SHA-256 `0ddbabf65de3d5894c03991cf859d94261bc493b5f0e8f037bed2b2fed70a084`
 
 ### skill/web-app
 
-[agentic-skills/skills/web-app/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/skills/web-app/SKILL.md)
+[agentic-skills/skills/web-app/SKILL.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/skills/web-app/SKILL.md)
 
 SHA-256 `775fc412f5d3d1cc45300fb30311222aad988a7033f9c0fc0a6338800d1ab1c4`
 
 ### agent/code-reviewer
 
-[agentic-skills/agents/code-reviewer/AGENT.md](https://github.com/huijoohwee/agentic-skills/blob/acdaca44e1ba2fcdd67eb8e9796086d66a0850de/agents/code-reviewer/AGENT.md)
+[agentic-skills/agents/code-reviewer/AGENT.md](https://github.com/huijoohwee/agentic-skills/blob/2be1bca6b999fdd870f073982354f7887805f125/agents/code-reviewer/AGENT.md)
 
 SHA-256 `996b0f0a72797458a687de849e99a658543eb1aead34c6fe4c231997153d0719`

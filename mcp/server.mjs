@@ -151,7 +151,8 @@ export function createGatewayMcpServer(options = {}) {
   const instructions = options.instructions ??
     (toolRegistry.servesTables ? `${DEFAULT_INSTRUCTIONS} ${TABLES_INSTRUCTIONS}` : DEFAULT_INSTRUCTIONS);
   // The extension needs 2026-07-28. A host with its own package reader, such as the Worker, may not carry the skill files.
-  const skillStore = options.readPackageText ? null : createGatewaySkillStore(toolRegistry.listTools().map(tool => tool.name));
+  const skillStore = createGatewaySkillStore(toolRegistry.listTools().map(tool => tool.name),
+    options.readPackageText ? options.packagedSkills ?? {} : undefined);
   const modernCapabilities = skillStore ? deepFreeze({ ...capabilities, extensions: { [SKILLS_EXTENSION]: {} } }) : capabilities;
 
   // Default stateful session for direct handleRequest() callers when connection era isn't supplied.

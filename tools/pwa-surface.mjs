@@ -104,37 +104,64 @@ export const GATEWAY_PRECACHE_PATHS = Object.freeze([
   '/connectors/web-app-capabilities.mjs',
   '/shared/base.css',
   '/shared/base.js',
+  '/shared/annotation-targets.js',
   '/references/index.json',
   '/references/pin.json',
   '/references/browse.json',
 ]);
 
-export function buildGatewayServiceWorker({ cacheVersion, basePath = '/' }) {
+export function buildGatewayServiceWorker({ cacheVersion, basePath = '/', referencePin }) {
+  if (referencePin) cacheVersion = 'pin-' + referencePin.indexDigest.slice(0, 24) + '-' + referencePin.browseDigest.slice(0, 24);
   if (typeof cacheVersion !== 'string' || !/^[a-zA-Z0-9._-]{1,80}$/.test(cacheVersion)) {
     throw new TypeError('Invalid Service Worker cacheVersion');
   }
   const appRoot = withBasePath(basePath, '/');
   const urlsJson = JSON.stringify(GATEWAY_PRECACHE_PATHS.map(path => withBasePath(basePath, path)));
   return `// Generated deterministic offline Service Worker for Agentic Gateway references.
-const CACHE_NAME = 'gateway-references-${cacheVersion}';
 const APP_ROOT = ${JSON.stringify(appRoot)};
+const SCOPE = ':' + encodeURIComponent(APP_ROOT);
+const CACHE_NAME = 'gateway-references-${cacheVersion}' + SCOPE;
 const PRECACHE_URLS = ${urlsJson};
+const EXPECTED = ${JSON.stringify(referencePin ?? null)};
+const reference = name => APP_ROOT + 'references/' + name + '.json';
+
+async function verify(read) {
+  const pin = await (await read(reference('pin'))).json();
+  for (const name of ['index', 'browse']) {
+    const bytes = await (await read(reference(name))).arrayBuffer();
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const digest = Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
+    if (digest !== pin[name + 'Digest'] || digest !== EXPECTED?.[name + 'Digest']) throw Error('Unverified reference ' + name);
+    if (name === 'browse' && JSON.parse(new TextDecoder().decode(bytes)).indexDigest !== pin.indexDigest) {
+      throw Error('Mixed reference revisions');
+    }
+  }
+  if (pin.ownersDigest !== EXPECTED.ownersDigest) throw Error('Owner pin drift');
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
+    const staged = new Map();
     for (const path of PRECACHE_URLS) {
-      const response = await fetch(path, { cache: 'no-cache' });
-      if (response.status === 200) await cache.put(path, response.clone());
+      const response = await fetch(path, { cache: 'no-cache', credentials: 'omit', redirect: 'error' });
+      if (!(response.status === 200) || response.redirected) throw Error('Incomplete public snapshot');
+      const body = await response.arrayBuffer();
+      if (body.byteLength >= 500000) throw Error('Oversized public snapshot');
+      staged.set(path, new Response(body, { headers: response.headers }));
     }
+    await verify(path => staged.get(path).clone());
+    const cache = await caches.open(CACHE_NAME);
+    for (const [path, response] of staged) await cache.put(path, response);
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await verify(path => cache.match(path));
     for (const key of await caches.keys()) {
-      if (key.startsWith('gateway-references-') && key !== CACHE_NAME) await caches.delete(key);
+      if (key.startsWith('gateway-references-') && key.endsWith(SCOPE) && key !== CACHE_NAME) await caches.delete(key);
     }
     await self.clients.claim();
   })());
@@ -142,27 +169,15 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const { request } = event;
-  if (request.method !== 'GET' || request.headers.has('range')) return;
+  if (request.method !== 'GET' || request.headers.has('range') || request.headers.has('authorization')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  const cacheKey = url.pathname === APP_ROOT.slice(0, -1) ? APP_ROOT : url.pathname;
+  const key = url.pathname === APP_ROOT.slice(0, -1) ? APP_ROOT : url.pathname;
+  if (!PRECACHE_URLS.includes(key) || (url.search && key !== APP_ROOT)) return;
   event.respondWith((async () => {
-    try {
-      const live = await fetch(request);
-      if (live.status === 200 && PRECACHE_URLS.includes(cacheKey)) {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(cacheKey, live.clone());
-      }
-      return live;
-    } catch {
-      const cached = await caches.match(cacheKey);
-      if (cached) return cached;
-      if (request.mode === 'navigate') {
-        const root = await caches.match(APP_ROOT);
-        if (root) return root;
-      }
-      return new Response('Offline resource unavailable', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-    }
+    const cache = await caches.open(CACHE_NAME);
+    const snapshot = await cache.match(key);
+    return snapshot || new Response('Offline resource unavailable', { status: 503 });
   })());
 });
 `;

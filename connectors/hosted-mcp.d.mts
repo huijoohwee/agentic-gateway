@@ -14,6 +14,9 @@ export interface HostedMcpGrant {
   freeTier: true;
   providerHardCapUsd: 0;
   reservedCalls: 1;
+  /** Mandatory on Cloudflare grants, measured after all concurrent reservations. */
+  quotaDenied?: true;
+  remainingAfterReservation?: number;
   expiresAt: number;
   bearerToken?: string;
   appId?: string;

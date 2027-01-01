@@ -12,7 +12,7 @@ import { createGatewayMcpServer } from '../mcp/server.mjs';
 import { createGatewayServer } from '../tools/gateway-http.mjs';
 import worker from '../tools/gateway-worker.mjs';
 
-const OPEN_DATA = Object.freeze({ AGENTIC_GATEWAY_PROFILE: 'open-data', AGENTIC_GATEWAY_ENABLE_OPEN_DATA: '1' });
+const OPEN_DATA = Object.freeze({ GATEWAY_BURST: { limit: async () => ({ success: true }) }, AGENTIC_GATEWAY_PROFILE: 'open-data', AGENTIC_GATEWAY_ENABLE_OPEN_DATA: '1' });
 const ping = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' });
 
 function parameters(schema, prefix = '') {
@@ -326,4 +326,26 @@ test('Worker environments never share a caller token, and /mcp refuses a query',
   assert.equal((await send('a'.repeat(40), second)).status, 401);
   // A query leaves the fast route, so these missing web assets show which route answered.
   assert.equal((await send('a'.repeat(40), first, '/mcp?a=1')).status, 503);
+});
+
+test('edge burst refusals precede MCP and use distinct opaque keys', async () => {
+  const keys = [], calls = [];
+  const binding = { async limit({key}) { keys.push(key); return { success: false }; } };
+  const send = (ip, GATEWAY_BURST) => worker.fetch(new Request('https://gateway.example/mcp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
+      name: 'gateway.open_data.realtime_environment', arguments: { feed: 'psi' } } }),
+  }), { ...OPEN_DATA, GATEWAY_BURST });
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => { calls.push('unexpected'); throw Error('unexpected'); };
+    for (const selected of [binding, binding, undefined, {}, { limit() { throw Error(); } }]) {
+      const reply = await send('192.0.2.' + (keys.length + 1), selected);
+      assert.equal(reply.status, 429);
+      assert.equal(reply.headers.get('Retry-After'), '60');
+    }
+    assert.equal(new Set(keys).size, 2);
+    for (const key of keys) assert.match(key, /^[a-f0-9]{64}$/);
+    assert.deepEqual(calls, []);
+  } finally { globalThis.fetch = original; }
 });

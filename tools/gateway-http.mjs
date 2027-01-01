@@ -184,7 +184,7 @@ export async function createGatewayHandler({
     anySvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><rect x="6" y="6" width="52" height="52" rx="14" fill="#0f172a"/><circle cx="32" cy="32" r="7" fill="#f8fafc"/></svg>\n',
     maskableSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><rect width="64" height="64" fill="#0f172a"/><circle cx="32" cy="32" r="6" fill="#f8fafc"/></svg>\n',
   };
-  const swText = pwa ? pwa.buildGatewayServiceWorker({ cacheVersion: 'pin-' + referencePin.indexDigest.slice(0, 16) })
+  const swText = pwa ? pwa.buildGatewayServiceWorker({ referencePin })
     : `self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));\n`;
   const relUrl = rel => new URL(rel, import.meta.url);
   const assetSpecs = [
@@ -412,7 +412,17 @@ export async function createGatewayHandler({
     }
   }
 
-  return { handler, checks: checksSummary, service: serviceName, version };
+  // Build the edge assets from the same validated bytes and production policy as HTTP.
+  function* publicAssets() {
+    if (dev || !pwa) throw Error('Production PWA required');
+    for (const path of [...pwa.GATEWAY_PRECACHE_PATHS, '/sw.js']) {
+      const route = staticRoutes.get(path);
+      if (!route || route.body.byteLength >= MAX_ASSET_BYTES) throw Error('Invalid public route ' + path);
+      yield { path, body: route.body, allowQuery: route.allowQuery,
+        headers: buildSecurityHeaders(route.contentType, { html: route.html, worker: route.worker }) };
+    }
+  }
+  return { handler, checks: checksSummary, service: serviceName, version, publicAssets };
 }
 
 const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
