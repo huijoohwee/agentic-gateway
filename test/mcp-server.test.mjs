@@ -373,7 +373,7 @@ test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio 
     },
   });
 
-  assert.equal(server.listTools().length, 57);
+  assert.equal(server.listTools().length, 58);
 
   const blockedExec = await server.handleRequest(modernReq(1, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',
@@ -475,7 +475,7 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
   assert.equal(registered.has('gateway.hosted_mcp.call_readonly'), false);
 
   const disc = await registered.get('gateway.profiles.discover').execute({
-    hostFacts: ['snapshot-replay', 'github-mcp-server-binary', 'gh-auth-session', 'zero-cost-cap'],
+    hostFacts: ['snapshot-replay', 'github-mcp-server-binary', 'gh-auth-session', 'github-pat-env', 'zero-cost-cap'],
   });
   assert.equal(disc.count, 15);
   const ghProfile = disc.profiles.find(p => p.manifest.id === 'vcs/github-mcp');
@@ -485,6 +485,7 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
   const named = disc.profiles.flatMap(profile => Object.entries(profile).filter(([key]) => /tool/iu.test(key)).map(([, value]) => value));
   assert.deepEqual(named.filter(name => !callable.has(name)), []);
   assert.equal(ghProfile.routes.find(r => r.route === 'gh-token').available, true);
+  assert.equal(ghProfile.routes.find(r => r.route === 'hosted-mcp').available, true); // GitHub remote MCP confirmed; same PAT + $0 facts, still read-only
 
   handle.dispose();
   assert.equal(capturedSignal.aborted, true);

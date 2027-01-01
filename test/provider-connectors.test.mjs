@@ -92,6 +92,7 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
   assert.deepEqual(githubRecord.routes, [
     {route: 'stdio', available: true, missing: []},
     {route: 'gh-token', available: false, missing: ['gh-auth-session']},
+    {route: 'hosted-mcp', available: true, missing: []},
   ]);
   const webManifestRecord = records.find(record => record.manifest.id === 'web/app-manifest');
   assert.deepEqual(webManifestRecord.routes, [{route: 'local', available: true, missing: []}]);

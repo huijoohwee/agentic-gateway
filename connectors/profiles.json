@@ -205,7 +205,8 @@
       "read-only-default",
       "toolset-scoping",
       "zero-cost-reservation",
-      "homebrew-binary"
+      "homebrew-binary",
+      "hosted-read"
     ],
     "losses": [
       "connector does not hold credentials or forward arbitrary host environment",
@@ -214,7 +215,8 @@
     ],
     "routes": [
       "stdio",
-      "gh-token"
+      "gh-token",
+      "hosted-mcp"
     ],
     "requirements": {
       "stdio": [
@@ -226,9 +228,13 @@
         "github-mcp-server-binary",
         "gh-auth-session",
         "zero-cost-cap"
+      ],
+      "hosted-mcp": [
+        "github-pat-env",
+        "zero-cost-cap"
       ]
     },
-    "schemaDigest": "285d94c518c3f6d24701b71959e038229f7226f696fb0db0688b4926d286aafd",
+    "schemaDigest": "622f8d317f41de1d798c19267cbe7f0f6a3328684d2df45371d561758abb01c8",
     "revision": "77ae6239e36bca097083cb185d2c2f9684b4cc8d"
   },
   {

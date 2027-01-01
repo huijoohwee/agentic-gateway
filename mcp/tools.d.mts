@@ -36,6 +36,10 @@ export interface GatewayToolRegistryOptions {
   promptStore?: GatewayPromptStore | null;
   hostedMcpBindings?: Array<Record<string, unknown>>;
   hostedMcpGateway?: { callTool(request: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown> };
+  /** One or more host GitHub MCP stdio bindings; the first supplies binary, toolsets, token env and $0 reservation. */
+  githubMcpBindings?: Array<Record<string, unknown>>;
+  /** Pre-built GitHub MCP client (see connectors/github-mcp.mjs createGitHubMcpClient) injected by the host for tests. */
+  githubMcpGateway?: { callTool(request: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown> };
   openDataHttpClient?: OpenDataHttpClient | null;
   fetchImpl?: typeof fetch;
   /** Sends WhatsApp replies. Without it, gateway.whatsapp_cloud.send refuses. */
