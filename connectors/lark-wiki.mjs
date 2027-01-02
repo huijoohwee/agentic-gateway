@@ -32,8 +32,8 @@ export function createLarkWikiClient(binding, { fetchImpl = globalThis.fetch, ti
         operation: 'wiki-node', endpoint: nodeUrl.href, method: 'GET', bodyJson: null });
       const budget = { remaining: LARK_WIKI_LIMITS.maxBytes };
       const nodeData = await requestLarkRead(nodeEffect, effect => reserve.call(binding, effect), fetchImpl, budget, operationSignal);
-      requireLark(plain(nodeData) && plain(nodeData.data) && plain(nodeData.data.node), 'INVALID_NODE');
-      const node = nodeData.data.node;
+      requireLark(plain(nodeData) && plain(nodeData.node), 'INVALID_NODE');
+      const node = nodeData.node;
       requireLark(identifier(node.obj_token) && typeof node.obj_type === 'string' && SUPPORTED_OBJ_TYPES.has(node.obj_type), 'UNSUPPORTED_NODE_TYPE');
       const title = typeof node.title === 'string' ? node.title : '';
       requireLark(title.length <= 1_024, 'TITLE_TOO_LARGE');
@@ -43,8 +43,8 @@ export function createLarkWikiClient(binding, { fetchImpl = globalThis.fetch, ti
         const contentEffect = Object.freeze({ provider: 'lark', sourceId, documentId: node.obj_token, identity, principalId,
           operation: 'doc-raw-content', endpoint: contentUrl.href, method: 'GET', bodyJson: null });
         const contentData = await requestLarkRead(contentEffect, effect => reserve.call(binding, effect), fetchImpl, budget, operationSignal);
-        requireLark(plain(contentData) && plain(contentData.data) && typeof contentData.data.content === 'string', 'INVALID_RESULT');
-        content = contentData.data.content;
+        requireLark(plain(contentData) && typeof contentData.content === 'string', 'INVALID_RESULT');
+        content = contentData.content;
       }
       requireLark(new TextEncoder().encode(content).byteLength <= LARK_WIKI_LIMITS.maxContentBytes, 'CONTENT_TOO_LARGE');
       const snapshot = { contract: 'wiki-node/v1', source, fetchedAt: new Date().toISOString(),
