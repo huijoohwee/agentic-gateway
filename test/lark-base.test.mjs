@@ -184,6 +184,31 @@ test('paginates schema, records and schema again with exact fresh one-call effec
   assert.throws(() => { snapshot.rows[0][text] = 'changed'; }, TypeError);
 });
 
+test('fieldNames selection resolves names to field ids and preserves request order', async () => {
+  const data = fixture();
+  const names = ['Title', 'Amount', 'Done'];
+  const binding = { ...data.binding, fieldIds: undefined, fieldNames: names };
+  let fetchCount = 0;
+  const client = createLarkBaseClient({ ...binding, reserve: grant }, { fetchImpl: async (url, options) => {
+    fetchCount++;
+    if (options.method === 'POST') {
+      assert.deepEqual(JSON.parse(options.body).field_names, names);
+    }
+    return reply(page(options.method === 'GET' ? data.fields : data.records));
+  } });
+  const snapshot = await client.read();
+  assert.equal(fetchCount, 3);
+  assert.deepEqual(snapshot.columns.map(column => column.name), names);
+  assert.deepEqual(snapshot.columns.map(column => column.id), [data.fields[0].field_id, data.fields[1].field_id, data.fields[2].field_id]);
+  assert.equal(snapshot.rows.length, data.records.length);
+});
+
+test('exactly one of fieldIds or fieldNames must be provided', () => {
+  const data = fixture();
+  assert.throws(() => createLarkBaseClient({ ...data.binding, fieldNames: ['Title'], reserve: grant }), /LARK_DATABASE_INVALID_FIELDS/);
+  assert.throws(() => createLarkBaseClient({ ...data.binding, fieldIds: undefined, reserve: grant }), /LARK_DATABASE_INVALID_FIELDS/);
+});
+
 test('optional view is null in effects and source, omitted from search; empty windows are valid', async () => {
   const data = fixture(); delete data.binding.viewId; data.records = [];
   const h = host({ data }), value = await h.client.read();

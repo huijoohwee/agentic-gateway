@@ -25,7 +25,8 @@ export interface LarkBaseBinding {
   viewId?: string;
   identity: 'user';
   principalId: string;
-  fieldIds: readonly string[];
+  fieldIds?: readonly string[];
+  fieldNames?: readonly string[];
   reserve(effect: Readonly<LarkBaseReadEffect>): {
     effect: Readonly<LarkBaseReadEffect>; freeTier: true; providerHardCapUsd: 0;
     reservedCalls: 1; expiresAt: number; bearerToken: string;
@@ -40,7 +41,8 @@ export interface LarkBaseCliBinding {
   tableId: string;
   viewId?: string;
   principalId: string;
-  fieldIds: readonly string[];
+  fieldIds?: readonly string[];
+  fieldNames?: readonly string[];
 }
 export interface LarkBaseCliOptions {
   timeoutMs?: number;
