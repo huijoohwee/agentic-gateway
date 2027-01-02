@@ -53,7 +53,7 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     'browser-dom', 'hyperframes-importer', 'snapshot-replay', 'opend-reader', 'google-maps-api-key',
     'github-mcp-server-binary', 'github-pat-env', 'zero-cost-cap', 'web-standard-runtime', 'web-share',
   ]);
-  assert.equal(records.length, 15);
+  assert.equal(records.length, 19);
   const connectorName = {
     'media/hyperframes-import': 'hyperframes',
     'trading/moomoo-snapshot': 'moomoo',
@@ -67,6 +67,10 @@ test('offline discovery checks pinned contract bytes and lists unmet route requi
     'cloud/cloudflare-mcp': 'hosted-mcp',
     'open-data/public-catalog': 'open-data-catalog',
     'data/lark-base-database': 'lark-base-database',
+    'data/lark-base': 'lark-base',
+    'data/lark-sheets': 'lark-sheets',
+    'data/lark-doc': 'lark-doc',
+    'data/lark-wiki': 'lark-wiki',
     'ads/tiktok-ads': 'tiktok-ads',
     'social/x-mcp': 'x-mcp',
     'messaging/whatsapp-business-tools-mcp': 'whatsapp-business-tools-mcp',
