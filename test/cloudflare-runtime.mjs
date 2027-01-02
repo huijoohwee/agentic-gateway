@@ -189,3 +189,43 @@ test('a redirect from a publisher is refused without being followed', async () =
   }
   assert.deepEqual(unexpected, []);
 });
+
+// Node accepts request options that Cloudflare refuses, so only this runtime proves a Google sign-in can finish.
+test('Google sign-in completes on the Cloudflare runtime', async () => {
+  const { Miniflare } = await import(pathToFileURL(miniflarePath).href);
+  const source = name => readFile(join(ROOT, 'connectors', name), 'utf8');
+  const main = `
+    import { completeSignIn, openSignInCallback, readSignInConfiguration, startSignIn } from './identity-sign-in.mjs';
+    const origin = 'https://app.example.test', audience = 'fixture.apps.googleusercontent.com', now = Date.now();
+    const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    const text = value => encode(new TextEncoder().encode(JSON.stringify(value)));
+    export default { async fetch() {
+      try {
+        const config = readSignInConfiguration({ secret: 'fixture-sealing-'.repeat(3), origins: [origin], clients: { google: { id: audience, secret: 'fixture-google-secret' } } });
+        const binding = { callbackPath: '/callback', cookieName: '__Host-fixture', purpose: 'fixture' }, stored = new Set();
+        const { location, cookie } = await startSignIn({ provider: 'google', origin, returnTo: '/', config, binding, now, saveChallenge: hash => stored.add(hash) });
+        const query = new URL(location).searchParams;
+        const pair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+        const { n, e } = await crypto.subtle.exportKey('jwk', pair.publicKey);
+        const fetcher = async (url, init) => {
+          new Request(url, init); // The runtime checks the options as a real call would.
+          if (url.endsWith('/certs')) return Response.json({ keys: [{ kid: 'k', kty: 'RSA', alg: 'RS256', use: 'sig', n, e }] });
+          const body = text({ alg: 'RS256', kid: 'k' }) + '.' + text({ iss: 'https://accounts.google.com', aud: audience, sub: 'owner', nonce: query.get('nonce'), iat: Math.floor(now / 1000), exp: Math.floor(now / 1000) + 300 });
+          const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(body));
+          return Response.json({ id_token: body + '.' + encode(new Uint8Array(signature)) });
+        };
+        const request = new Request(origin + '/callback?code=fixture&state=' + query.get('state'), { headers: { cookie: cookie.split(';')[0] } });
+        const state = await openSignInCallback({ request, config, binding, now });
+        return Response.json(await completeSignIn({ request, state, config, binding, fetcher, now, consumeChallenge: hash => stored.delete(hash) }));
+      } catch (error) { return Response.json({ error: String(error) }); }
+    } };`;
+  const modules = { 'index.js': { type: 'esm', contents: main } };
+  for (const name of ['identity-sign-in.mjs', 'signed-identity-token.mjs']) modules[name] = { type: 'esm', contents: await source(name) };
+  const worker = new Miniflare({ host: '127.0.0.1', port: 0, cf: false, enableDevRegistry: false, telemetry: { enabled: false },
+    workers: [{ config: { name: 'sign-in', compatibilityDate: config.compatibilityDate,
+      manifest: { mainModule: 'index.js', modulesRoot: join(ROOT, 'connectors'), modules } } }] });
+  try {
+    assert.deepEqual(await (await worker.dispatchFetch('http://sign-in.test/')).json(),
+      { provider: 'google', issuer: 'https://accounts.google.com', subject: 'owner' });
+  } finally { await worker.dispose(); }
+});

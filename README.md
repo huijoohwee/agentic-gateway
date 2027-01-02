@@ -145,6 +145,7 @@ Protocol and tool references: [Notion MCP clients](https://developers.notion.com
 - **Commerce & Market Replay**: `connectors/hitpay`, `connectors/stripe-payment-link` ([Guide](docs/stripe.md)), `connectors/x402-{wire,qualification,facilitator}` ([Guide](docs/a2a-x402.md)), and offline `connectors/moomoo*` ([Qualification](qualification/provider-handoff.md)).
 - **Commerce Protocol Interoperability**: `connectors/{commerce-interoperability,ucp-commerce,acp-commerce,stripe-directory}` provide offline, version-pinned UCP and ACP checkout descriptors and Stripe Directory route inspection in the `commerce` MCP profile. The adapters do not fetch profiles, add credentials, dispatch requests, complete checkouts, or authorize settlement. See [the protocol boundary and source pins](docs/protocol-interoperability.md).
 - **Web App / PWA & Transfer**: `connectors/web-app-{manifest,capabilities}` ([Guide](docs/web-app-pwa.md)), `transfer/{copied-page,browser-files,record-export}`.
+- **Sign-in**: `connectors/{identity-sign-in,signed-identity-token}` ([Guide](docs/identity-sign-in.md)): the one Google and GitHub sign-in for every repo.
 - **File sync & storage**: `transfer/{file-sync,file-sync-folder,sync-settings}`, `connectors/file-storage` ([Guide](docs/file-sync.md)): preview, two-way sync and conflict-safe transfers for Cloudflare, GitHub, Google Drive and OneDrive.
 
 ## Offline transit inputs
