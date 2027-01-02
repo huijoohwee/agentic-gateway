@@ -139,7 +139,7 @@ test('server: legacy 2025-11-25 initialize handshake and modern-interleave rejec
   assert.equal(await server.handleRequest({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
 
   const listed = await server.handleRequest({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} });
-  assert.equal(listed.result.tools.length, 41);
+  assert.equal(listed.result.tools.length, 42);
   assert.equal(listed.result.resultType, undefined);
 
   const interleaved = await server.handleRequest(modernReq(5, 'tools/list'));
@@ -167,7 +167,7 @@ test('resources: static catalog digests, authority: false, and --owners SHA-256 
     assert.ok(read.result.contents[0].text.length > 10);
     if (uri === 'gateway://profiles') {
       const profiles = JSON.parse(read.result.contents[0].text);
-      assert.equal(profiles.length, 15);
+      assert.equal(profiles.length, 19);
       assert.equal(profiles.some(item => item.id === 'data/lark-base-database'), true);
       assert.equal(profiles.some(item => item.id === 'vcs/github-mcp'), true);
       assert.equal(profiles.some(item => item.id === 'open-data/public-catalog'), true);
@@ -260,7 +260,7 @@ test('tools: Tier 1 read-only guarantees, secret-free schemas, sandbox/test lock
   const secretSalt = 'webhook_endpoint_salt_fixture_12345';
   const server = createGatewayMcpServer({ env: { HITPAY_WEBHOOK_SALT: secretSalt } });
   const tools = server.listTools();
-  assert.equal(tools.length, 41);
+  assert.equal(tools.length, 42);
 
   const forbiddenArgNames = ['apiKey', 'endpointSalt', 'apiKeySalt', 'bearerToken', 'secretKey', 'baseUrl', 'endpoint', 'port', 'filePath', 'webhook', 'redirect_url', 'acc_id'];
   for (const tool of tools) {
@@ -373,7 +373,7 @@ test('tools: Tier 2 opt-in enforces hosted-mcp execute block and loopback audio 
     },
   });
 
-  assert.equal(server.listTools().length, 58);
+  assert.equal(server.listTools().length, 60);
 
   const blockedExec = await server.handleRequest(modernReq(1, 'tools/call', {
     name: 'gateway.hosted_mcp.call_readonly',
@@ -470,14 +470,14 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
 
   const handle = await registerGatewayWebMcp(fakeWindow, { env: { AGENTIC_GATEWAY_ENABLE_TIER2: '1' } });
   assert.equal(handle.supported, true);
-  assert.equal(handle.names.length, 37);
+  assert.equal(handle.names.length, 38);
   assert.equal(registered.has('gateway.commerce.protocol.inspect'), false);
   assert.equal(registered.has('gateway.hosted_mcp.call_readonly'), false);
 
   const disc = await registered.get('gateway.profiles.discover').execute({
     hostFacts: ['snapshot-replay', 'github-mcp-server-binary', 'gh-auth-session', 'github-pat-env', 'zero-cost-cap'],
   });
-  assert.equal(disc.count, 15);
+  assert.equal(disc.count, 19);
   const ghProfile = disc.profiles.find(p => p.manifest.id === 'vcs/github-mcp');
   assert.ok(ghProfile);
   // A profile ID is not a tool. Discovery must not name one that no registry has, even with every tool on.
@@ -489,7 +489,7 @@ test('webmcp: feature-detects document.modelContext before navigator.modelContex
 
   handle.dispose();
   assert.equal(capturedSignal.aborted, true);
-  assert.equal(unregistered.length, 37);
+  assert.equal(unregistered.length, 38);
 
   const commerceNames = [];
   const commerceHandle = await registerGatewayWebMcp({

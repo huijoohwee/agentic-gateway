@@ -40,6 +40,18 @@
       "types": "./connectors/lark-cli.d.mts",
       "default": "./connectors/lark-cli.mjs"
     },
+    "./connectors/lark-doc": {
+      "types": "./connectors/lark-doc.d.mts",
+      "default": "./connectors/lark-doc.mjs"
+    },
+    "./connectors/lark-sheets": {
+      "types": "./connectors/lark-sheets.d.mts",
+      "default": "./connectors/lark-sheets.mjs"
+    },
+    "./connectors/lark-wiki": {
+      "types": "./connectors/lark-wiki.d.mts",
+      "default": "./connectors/lark-wiki.mjs"
+    },
     "./docs/lark-cli-host-example": {
       "types": "./docs/lark-cli-host-example.d.mts",
       "default": "./docs/lark-cli-host-example.mjs"
