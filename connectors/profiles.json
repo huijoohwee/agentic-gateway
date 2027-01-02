@@ -373,7 +373,7 @@
     "features": ["fixed-table-identity","per-call-zero-cost-reservation","bounded-query-window","schema-drift-rejection","typed-scalar-projection"],
     "losses": ["host controls credentials, caller visibility and deployment stability","query windows are not complete Base snapshots; schema drift between reads is rejected","no writes, AI functions, automatic authentication, persistence or retries","offline discovery facts never authorize live calls"],
     "routes": ["https"], "requirements": {"https":["web-standard-runtime","lark-base-table","lark-authenticated-principal","zero-cost-cap"]},
-    "schemaDigest": "f31bf3d32ef01de4bb250ea58e6b42d04779ecaef1cd3f701a0424c117032993", "revision": "9aaee59623b9d4e8384641de982ed5f7f46b3ec0" },
+    "schemaDigest": "f31bf3d32ef01de4bb250ea58e6b42d04779ecaef1cd3f701a0424c117032993", "revision": "8b7ccc250c1dbcfa6ecf389b92af1e3991898649" },
   { "id": "data/lark-base-database", "major": 1, "owner": "agentic-gateway", "operation": "read",
     "input": "host-allowlisted Lark Base Database SQL function and declared business parameters", "output": "bounded query-window rows with source, function and fetch-time provenance",
     "mode": "read", "fidelity": "provider-json-query-window", "locality": "device",

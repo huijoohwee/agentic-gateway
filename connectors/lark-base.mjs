@@ -24,17 +24,23 @@ function cell(value, kind, fieldId, losses) {
 }
 
 export function createLarkBaseClient(binding, { fetchImpl = globalThis.fetch, timeoutMs = LARK_BASE_LIMITS.timeoutMs } = {}) {
-  keys(binding, ['sourceId', 'baseToken', 'tableId', 'viewId', 'identity', 'principalId', 'fieldIds', 'reserve']);
+  keys(binding, ['sourceId', 'baseToken', 'tableId', 'viewId', 'identity', 'principalId', 'fieldIds', 'fieldNames', 'reserve']);
   requireLark(identifier(binding.sourceId) && identifier(binding.baseToken) && identifier(binding.tableId), 'INVALID_BINDING');
   requireLark(binding.viewId === undefined || identifier(binding.viewId), 'INVALID_BINDING');
   requireLark(binding.identity === 'user' && text(binding.principalId, 256) && binding.principalId.trim().length > 0
     && !['__proto__', 'constructor', 'prototype'].includes(binding.principalId.trim()) && !/[\uD800-\uDFFF]/u.test(binding.principalId), 'IDENTITY_REQUIRED');
   requireLark(typeof binding.reserve === 'function' && typeof fetchImpl === 'function', 'HOST_REQUIRED');
   requireLark(Number.isSafeInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= LARK_BASE_LIMITS.timeoutMs, 'INVALID_TIMEOUT');
-  requireLark(Array.isArray(binding.fieldIds) && binding.fieldIds.length > 0 && binding.fieldIds.length <= LARK_BASE_LIMITS.maxColumns
-    && binding.fieldIds.every(id => identifier(id) && id !== 'id') && new Set(binding.fieldIds).size === binding.fieldIds.length, 'INVALID_FIELDS');
+  const hasFieldIds = Array.isArray(binding.fieldIds) && binding.fieldIds.length > 0;
+  const hasFieldNames = Array.isArray(binding.fieldNames) && binding.fieldNames.length > 0;
+  requireLark(hasFieldIds !== hasFieldNames, 'INVALID_FIELDS');
+  const fieldSelectors = hasFieldIds ? binding.fieldIds : binding.fieldNames;
+  requireLark(fieldSelectors.length <= LARK_BASE_LIMITS.maxColumns
+    && new Set(fieldSelectors).size === fieldSelectors.length, 'INVALID_FIELDS');
+  if (hasFieldIds) requireLark(fieldSelectors.every(id => identifier(id) && id !== 'id'), 'INVALID_FIELDS');
+  else requireLark(fieldSelectors.every(name => text(name, LARK_BASE_LIMITS.maxStringBytes)), 'INVALID_FIELDS');
   const { sourceId, baseToken, tableId, identity, principalId, reserve } = binding;
-  const viewId = binding.viewId ?? null, fieldIds = [...binding.fieldIds];
+  const viewId = binding.viewId ?? null, selectById = hasFieldIds, selectedKeys = [...fieldSelectors];
   const source = freeze({ provider: 'lark-base', sourceId, tableId, viewId, identity, principalId });
   let cached = null, active = false;
 
@@ -83,7 +89,8 @@ export function createLarkBaseClient(binding, { fetchImpl = globalThis.fetch, ti
         requireLark(plain(field) && identifier(field.field_id) && text(field.field_name, LARK_BASE_LIMITS.maxStringBytes)
           && !ids.has(field.field_id) && !names.has(field.field_name.trim()), 'INVALID_SCHEMA');
         ids.add(field.field_id); names.add(field.field_name.trim());
-        if (fieldIds.includes(field.field_id)) {
+        const matches = selectById ? field.field_id : field.field_name.trim();
+        if (selectedKeys.includes(matches)) {
           requireLark(field.field_name.trim().length > 0 && encoder.encode(field.field_name).byteLength <= LARK_BASE_LIMITS.maxStringBytes
             && !['__proto__', 'constructor', 'prototype'].includes(field.field_name.trim()) && !/[\uD800-\uDFFF]/u.test(field.field_name), 'INVALID_SCHEMA');
           requireLark(kinds.has(field.type), 'UNSUPPORTED_FIELD');
@@ -91,8 +98,15 @@ export function createLarkBaseClient(binding, { fetchImpl = globalThis.fetch, ti
           definitions.set(field.field_id, field);
         }
       }
-      requireLark(selected.size === fieldIds.length, 'MISSING_FIELD');
-      return { columns: fieldIds.map(id => selected.get(id)), signature: json(fieldIds.map(id => definitions.get(id)), LARK_BASE_LIMITS.maxBytes) };
+      requireLark(selected.size === selectedKeys.length, 'MISSING_FIELD');
+      const orderedColumns = selectedKeys.map(key => {
+        const match = selectById
+          ? [...selected.values()].find(column => column.id === key)
+          : [...selected.values()].find(column => column.name === key);
+        return match;
+      });
+      requireLark(orderedColumns.every(Boolean), 'MISSING_FIELD');
+      return { columns: orderedColumns, signature: json(orderedColumns.map(column => definitions.get(column.id)), LARK_BASE_LIMITS.maxBytes) };
     }
 
     const { columns, signature } = await schema();
@@ -153,13 +167,19 @@ export function createLarkBaseCliClient(binding, {
   execFileImpl,
   authorize,
 } = {}) {
-  keys(binding, ['sourceId', 'baseToken', 'tableId', 'viewId', 'principalId', 'fieldIds']);
+  keys(binding, ['sourceId', 'baseToken', 'tableId', 'viewId', 'principalId', 'fieldIds', 'fieldNames']);
   requireLark(identifier(binding.sourceId) && identifier(binding.baseToken) && identifier(binding.tableId), 'INVALID_BINDING');
   requireLark(binding.viewId === undefined || identifier(binding.viewId), 'INVALID_BINDING');
   requireLark(text(binding.principalId, 256) && binding.principalId.trim().length > 0
     && !['__proto__', 'constructor', 'prototype'].includes(binding.principalId.trim()) && !/[\uD800-\uDFFF]/u.test(binding.principalId), 'IDENTITY_REQUIRED');
-  requireLark(Array.isArray(binding.fieldIds) && binding.fieldIds.length > 0 && binding.fieldIds.length <= LARK_BASE_LIMITS.maxColumns
-    && binding.fieldIds.every(id => identifier(id) && id !== 'id') && new Set(binding.fieldIds).size === binding.fieldIds.length, 'INVALID_FIELDS');
+  const hasCliFieldIds = Array.isArray(binding.fieldIds) && binding.fieldIds.length > 0;
+  const hasCliFieldNames = Array.isArray(binding.fieldNames) && binding.fieldNames.length > 0;
+  requireLark(hasCliFieldIds !== hasCliFieldNames, 'INVALID_FIELDS');
+  const cliFieldSelectors = hasCliFieldIds ? binding.fieldIds : binding.fieldNames;
+  requireLark(cliFieldSelectors.length <= LARK_BASE_LIMITS.maxColumns
+    && new Set(cliFieldSelectors).size === cliFieldSelectors.length, 'INVALID_FIELDS');
+  if (hasCliFieldIds) requireLark(cliFieldSelectors.every(id => identifier(id) && id !== 'id'), 'INVALID_FIELDS');
+  else requireLark(cliFieldSelectors.every(name => text(name, LARK_BASE_LIMITS.maxStringBytes)), 'INVALID_FIELDS');
   const cliOptions = { identity: 'user', binary, profile, cwd, env, timeoutMs, execFileImpl };
   return createLarkBaseClient({
     ...binding,
