@@ -20,6 +20,7 @@ import { tiktokAdsTools } from '../connectors/tiktok-ads.mjs';
 import { buildWhatsAppTikTokTier1Specs, buildWhatsAppTikTokTier2Specs, hostedMcpFailure } from './tools-messaging.mjs';
 import { buildAlibabaCloudCoreTier1Specs, buildAlibabaCloudCoreTier2Specs } from './tools-cloud.mjs';
 import { buildCommerceTier1Specs } from './tools-commerce.mjs';
+import { buildLarkTier1Specs, buildLarkTier2Specs } from './lark-tools.mjs';
 import { TIKTOK_ADLIB_PROVIDER, tiktokAdlibTools } from '../connectors/tiktok-adlib.mjs';
 import { TIKTOK_ASSET_PROVIDER, tiktokAssetTools } from '../connectors/tiktok-asset.mjs';
 import { transcribeAudio, synthesizeSpeech } from '../connectors/openai-audio.mjs';
@@ -283,6 +284,7 @@ function buildTier1Specs(ctx) {
         const mod = await import('../connectors/github-mcp.mjs');
         return { descriptor: mod.githubMcp, clientConfig: mod.githubMcpClientConfig({ ...args, readOnly: true, allowCopilotToolsets: false }) };
       }),
+    ...buildLarkTier1Specs({ spec, obj, TIER1_ANNOTATIONS }),
     spec('gateway.google_maps_mcp.describe', 'Describe Google Maps MCP Tools and SKUs',
       'Inspect offline Google Maps MCP tool contracts, SKU tiers, and attribution rules.',
       obj({ tool: { type: 'string', enum: [...googleMapsMcpTools] } }), TIER1_ANNOTATIONS, async args => args.tool
@@ -337,6 +339,26 @@ function buildTier2Specs(ctx) {
         }
         return { provider: args.provider, tool: args.tool, reply };
       }),
+    spec('gateway.github_mcp.call_readonly', 'Call Read-Only GitHub MCP Tool ($0 Reserved)',
+      'Invoke one read-only GitHub MCP tool through the local FOSS stdio server under a host $0 reservation. The host binding supplies the binary and token; readOnly defaults on and writes stay refused. Copilot toolsets blocked.',
+      obj({ tool: str(128, { pattern: '^[a-z][a-z0-9_]{0,63}$' }), arguments: dynamicBag }, ['tool']),
+      TIER2_READ_ANNOTATIONS, async (args, signal) => {
+        if (args.tool === 'execute') {
+          throw refusal('TIER3_TOOL_BLOCKED', 'Tool "execute" is forbidden on the read-only GitHub MCP surface');
+        }
+        const client = await ctx.getGitHubMcpGateway();
+        const reply = await client.callTool({ tool: args.tool, ...(args.arguments ? { arguments: args.arguments } : {}) }, { signal })
+          .catch(error => { throw hostedMcpFailure(error); });
+        if (reply && reply.isError === true) {
+          const upstreamText = Array.isArray(reply.content)
+            ? reply.content.filter(c => c && c.type === 'text').map(c => c.text).join('\n').slice(0, 1024)
+            : '';
+          throw refusal('GITHUB_MCP_UPSTREAM_ERROR',
+            upstreamText || `GitHub MCP ${args.tool} returned an error result`);
+        }
+        return { provider: 'github-mcp', tool: args.tool, reply };
+      }),
+    ...buildLarkTier2Specs({ spec, obj, dynamicBag, TIER2_READ_ANNOTATIONS, ctx }),
     spec('gateway.audio.transcribe_local', 'Transcribe Audio via Server-Pinned Loopback Endpoint',
       'Transcribe bounded base64 audio on a verified $0 loopback /v1 server configured via AGENTIC_GATEWAY_AUDIO_BASE_URL.',
       obj({ audioBase64: str(240_000), format: { type: 'string', enum: [...AUDIO_FORMATS] }, model: str(160) },
@@ -380,7 +402,9 @@ export function createGatewayToolRegistry(options = {}) {
     ? options.allowDevPresets
     : env?.AGENTIC_GATEWAY_ALLOW_DEV_PRESETS === '1';
 
-  let refPromise = null, presetPromise = null, hostedPromise = null;
+  let refPromise = null, presetPromise = null, hostedPromise = null, githubPromise = null,
+    larkBasePromise = null, larkDatabasePromise = null, larkSheetsPromise = null,
+    larkDocPromise = null, larkWikiPromise = null;
   let allNames = [], profileNames = [];
   const ctx = {
     env,
@@ -420,6 +444,95 @@ export function createGatewayToolRegistry(options = {}) {
       }
       hostedPromise ??= createHostedMcpGateway(options.hostedMcpBindings, options.fetchImpl ? { fetchImpl: options.fetchImpl } : {});
       return hostedPromise;
+    },
+    async getGitHubMcpGateway() {
+      if (options.githubMcpGateway) return options.githubMcpGateway;
+      if (!options.githubMcpBindings?.length) {
+        throw refusal('GITHUB_MCP_NOT_CONFIGURED',
+          'Configure a host GitHub MCP binding (binary, token and $0 reservation) before calling GitHub MCP tools');
+      }
+      githubPromise ??= Promise.resolve()
+        .then(async () => {
+          const mod = await import('../connectors/github-mcp.mjs');
+          return mod.createGitHubMcpClient(options.githubMcpBindings[0]);
+        });
+      return githubPromise;
+    },
+    async getLarkBaseClient() {
+      if (options.larkBaseClient) return options.larkBaseClient;
+      if (!options.larkBaseBindings?.length) {
+        throw refusal('LARK_BASE_NOT_CONFIGURED',
+          'Configure a host Lark Base binding (baseToken, tableId, fieldIds, principalId and $0 reservation) before calling Lark Base tools');
+      }
+      larkBasePromise ??= Promise.resolve()
+        .then(async () => {
+          const mod = await import('../connectors/lark-base.mjs');
+          return mod.createLarkBaseCliClient(options.larkBaseBindings[0], {
+            ...(options.larkCliOptions ?? {}),
+            execFileImpl: options.execFileImpl ?? undefined,
+          });
+        });
+      return larkBasePromise;
+    },
+    async getLarkDatabaseClient() {
+      if (options.larkDatabaseClient) return options.larkDatabaseClient;
+      if (!options.larkDatabaseBindings?.length) {
+        throw refusal('LARK_DATABASE_NOT_CONFIGURED',
+          'Configure a host Lark Base Database binding (siteToken, functions, principalId and $0 reservation) before calling Lark Database tools');
+      }
+      larkDatabasePromise ??= Promise.resolve()
+        .then(async () => {
+          const mod = await import('../connectors/lark-base-database.mjs');
+          return mod.createLarkDatabaseCliClient(options.larkDatabaseBindings[0], {
+            ...(options.larkCliOptions ?? {}),
+            execFileImpl: options.execFileImpl ?? undefined,
+          });
+        });
+      return larkDatabasePromise;
+    },
+    async getLarkSheetsClient() {
+      if (options.larkSheetsClient) return options.larkSheetsClient;
+      if (!options.larkSheetsBindings?.length) {
+        throw refusal('LARK_SHEETS_NOT_CONFIGURED',
+          'Configure a host Lark Sheets binding (spreadsheetToken, sheetId, range, principalId and $0 reservation) before calling Lark Sheets tools');
+      }
+      larkSheetsPromise ??= Promise.resolve().then(async () => {
+        const mod = await import('../connectors/lark-sheets.mjs');
+        return mod.createLarkSheetsCliClient(options.larkSheetsBindings[0], { ...(options.larkCliOptions ?? {}), execFileImpl: options.execFileImpl ?? undefined });
+      });
+      return larkSheetsPromise;
+    },
+    async getLarkDocClient() {
+      if (options.larkDocClient) return options.larkDocClient;
+      if (!options.larkDocBindings?.length) {
+        throw refusal('LARK_DOC_NOT_CONFIGURED',
+          'Configure a host Lark Docs binding (documentId, principalId and $0 reservation) before calling Lark Docs tools');
+      }
+      larkDocPromise ??= Promise.resolve()
+        .then(async () => {
+          const mod = await import('../connectors/lark-doc.mjs');
+          return mod.createLarkDocCliClient(options.larkDocBindings[0], {
+            ...(options.larkCliOptions ?? {}),
+            execFileImpl: options.execFileImpl ?? undefined,
+          });
+        });
+      return larkDocPromise;
+    },
+    async getLarkWikiClient() {
+      if (options.larkWikiClient) return options.larkWikiClient;
+      if (!options.larkWikiBindings?.length) {
+        throw refusal('LARK_WIKI_NOT_CONFIGURED',
+          'Configure a host Lark Wiki binding (spaceId, nodeToken, principalId and $0 reservation) before calling Lark Wiki tools');
+      }
+      larkWikiPromise ??= Promise.resolve()
+        .then(async () => {
+          const mod = await import('../connectors/lark-wiki.mjs');
+          return mod.createLarkWikiCliClient(options.larkWikiBindings[0], {
+            ...(options.larkCliOptions ?? {}),
+            execFileImpl: options.execFileImpl ?? undefined,
+          });
+        });
+      return larkWikiPromise;
     },
   };
 

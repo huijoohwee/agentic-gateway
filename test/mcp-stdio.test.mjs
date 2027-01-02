@@ -184,9 +184,9 @@ test('CLI bin: executable permissions, --version, --help, stderr-only errors, an
   assert.equal(modernMessages.length, 5);
   const modernById = new Map(modernMessages.map(m => [m.id, m]));
   assert.equal(modernById.get(1).result.resultType, 'complete');
-  assert.equal(modernById.get(2).result.tools.length, 41);
+  assert.equal(modernById.get(2).result.tools.length, 42);
   assert.equal(modernById.get(3).result.isError, false);
-  assert.equal(modernById.get(3).result.structuredContent.count, 15);
+  assert.equal(modernById.get(3).result.structuredContent.count, 19);
   assert.equal(
     modernById.get(3).result.structuredContent.profiles.some(
       p => p.manifest.id === 'vcs/github-mcp',

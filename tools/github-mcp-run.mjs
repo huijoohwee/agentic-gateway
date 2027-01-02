@@ -355,16 +355,21 @@ export async function runGitHubMcpCli(argv, deps = {}) {
     stderr.write(`unexpected write tools exposed in read-only mode: ${writeTools.join(', ')}\n`);
     return 1;
   }
-  const me = await client.callTool({ tool: 'get_me', arguments: {} });
-  if (me.isError) {
+  const me = names.includes('get_me') ? await client.callTool({ tool: 'get_me', arguments: {} }) : null;
+  if (me && me.isError) {
     stderr.write('get_me failed\n');
     return 1;
   }
   let login = null;
   try {
-    const firstText = me.content.find(item => item?.type === 'text')?.text;
+    const firstText = me?.content.find(item => item?.type === 'text')?.text;
     login = firstText ? JSON.parse(firstText).login ?? null : null;
   } catch {}
+  // get_me is served by the 'context' toolset. When the caller narrows toolsets,
+  // omit the identity probe instead of failing the whole readiness check.
+  if (!me && !names.includes('get_me')) {
+    stderr.write('get_me unavailable (context toolset not enabled); identity probe skipped\n');
+  }
 
   let fileChunks = null;
   if (runnerOptions.repo && runnerOptions.path) {

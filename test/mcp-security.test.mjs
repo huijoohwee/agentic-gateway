@@ -82,6 +82,7 @@ test('portable library and connector modules have zero external npm or node:* im
     || rel === 'connectors/lark-cli.mjs'
     || rel === 'connectors/alibaba-cloud-core.mjs'
     || rel === 'connectors/alibaba-cloud-core-mcp.mjs'
+    || rel === 'transfer/file-sync-folder.mjs'
     || (rel.startsWith('mcp/') && rel !== 'mcp/webmcp.mjs');
   const files = walkRepo().filter(file => {
     const rel = relative(repoRoot, file).replaceAll('\\', '/');
@@ -121,6 +122,10 @@ test('connectors/profiles.json preserves exact Git blob SHA-1 revisions and SHA-
     'cloud/cloudflare-mcp': 'hosted-mcp.mjs',
     'open-data/public-catalog': 'open-data-catalog.mjs',
     'data/lark-base-database': 'lark-base-database.mjs',
+    'data/lark-base': 'lark-base.mjs',
+    'data/lark-sheets': 'lark-sheets.mjs',
+    'data/lark-doc': 'lark-doc.mjs',
+    'data/lark-wiki': 'lark-wiki.mjs',
     'ads/tiktok-ads': 'tiktok-ads.mjs',
     'social/x-mcp': 'x-mcp.mjs',
     'messaging/whatsapp-business-tools-mcp': 'whatsapp-business-tools-mcp.mjs',
