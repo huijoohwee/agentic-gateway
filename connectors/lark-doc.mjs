@@ -30,8 +30,8 @@ export function createLarkDocClient(binding, { fetchImpl = globalThis.fetch, tim
         operation: 'doc-raw-content', endpoint: url.href, method: 'GET', bodyJson: null });
       const budget = { remaining: LARK_DOC_LIMITS.maxBytes };
       const data = await requestLarkRead(effect, effect => reserve.call(binding, effect), fetchImpl, budget, operationSignal);
-      requireLark(plain(data) && plain(data.data) && typeof data.data.content === 'string', 'INVALID_RESULT');
-      const content = data.data.content;
+      requireLark(plain(data) && typeof data.content === 'string', 'INVALID_RESULT');
+      const content = data.content;
       requireLark(new TextEncoder().encode(content).byteLength <= LARK_DOC_LIMITS.maxContentBytes, 'CONTENT_TOO_LARGE');
       const snapshot = { contract: 'doc-content/v1', source, fetchedAt: new Date().toISOString(),
         completeness: 'query-window', transactionallyConsistent: false, documentId, content, losses: [] };

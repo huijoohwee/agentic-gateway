@@ -70,7 +70,8 @@ export function createLarkBaseClient(binding, { fetchImpl = globalThis.fetch, ti
         items.push(...data.items);
         requireLark(items.length <= maximum, 'ROW_LIMIT');
         if (!data.has_more) {
-          requireLark(data.page_token === undefined || data.page_token === null || data.page_token === '', 'INVALID_CURSOR');
+          // has_more=false is the authoritative end-of-pagination signal;
+          // Lark may still return a non-empty page_token on the last page.
           requireLark(total === null || total === items.length, 'INCOMPLETE_RESULT');
           return items;
         }

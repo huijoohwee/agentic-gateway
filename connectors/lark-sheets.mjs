@@ -43,8 +43,8 @@ export function createLarkSheetsClient(binding, { fetchImpl = globalThis.fetch, 
         operation: 'sheet-values', endpoint: url.href, method: 'GET', bodyJson: null });
       const budget = { remaining: LARK_SHEETS_LIMITS.maxBytes };
       const data = await requestLarkRead(effect, effect => reserve.call(binding, effect), fetchImpl, budget, operationSignal);
-      requireLark(plain(data) && plain(data.data), 'INVALID_RESULT');
-      const { valueRange } = data.data;
+      requireLark(plain(data) && plain(data.valueRange), 'INVALID_RESULT');
+      const { valueRange } = data;
       requireLark(plain(valueRange) && Array.isArray(valueRange.values), 'INVALID_RESULT');
       requireLark(valueRange.range === a1Range, 'RANGE_MISMATCH');
       const values = valueRange.values;
