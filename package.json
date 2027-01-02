@@ -251,6 +251,14 @@
       "types": "./transfer/copied-page.d.mts",
       "default": "./transfer/copied-page.mjs"
     },
+    "./connectors/identity-sign-in": {
+      "types": "./connectors/identity-sign-in.d.mts",
+      "default": "./connectors/identity-sign-in.mjs"
+    },
+    "./connectors/signed-identity-token": {
+      "types": "./connectors/signed-identity-token.d.mts",
+      "default": "./connectors/signed-identity-token.mjs"
+    },
     "./connectors/file-storage": {
       "types": "./connectors/file-storage/index.d.mts",
       "default": "./connectors/file-storage/index.mjs"
